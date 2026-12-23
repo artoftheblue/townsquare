@@ -1,7 +1,18 @@
+function relayUrl() {
+  const relay = new URLSearchParams(window.location.search).get("relay");
+  if (!relay) {
+    return (
+      process.env.VUE_APP_RELAY_URL || "wss://live.clocktower.online:8080/"
+    );
+  }
+  let url = relay.trim().replace(/^http(s?):\/\//i, "ws$1://");
+  if (!/^wss?:\/\//i.test(url)) url = "wss://" + url;
+  return url.endsWith("/") ? url : url + "/";
+}
+
 class LiveSession {
   constructor(store) {
-    this._wss = "wss://live.clocktower.online:8080/";
-    // this._wss = "ws://localhost:8081/"; // uncomment if using local server with NODE_ENV=development
+    this._wss = relayUrl();
     this._socket = null;
     this._isSpectator = true;
     this._gamestate = [];

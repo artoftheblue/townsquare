@@ -294,8 +294,14 @@ export default {
       let sessionId = prompt(
         "Enter the channel number / name of the session you want to join"
       );
-      if (sessionId.match(/^https?:\/\//i)) {
-        sessionId = sessionId.split("#").pop();
+      if (sessionId && sessionId.match(/^https?:\/\//i)) {
+        const link = new URL(sessionId);
+        const here = new URLSearchParams(window.location.search);
+        if (link.searchParams.get("relay") !== here.get("relay")) {
+          window.location.assign(link.href);
+          return;
+        }
+        sessionId = link.hash.substr(1);
       }
       if (sessionId) {
         this.$store.commit("session/clearVoteHistory");
