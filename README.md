@@ -1,3 +1,30 @@
+# Town Square — self-hosted fork
+
+A fork of [bra1n/townsquare](https://github.com/bra1n/townsquare), the unofficial Blood on the Clocktower grimoire behind clocktower.online.
+
+**Play:** https://artoftheblue.github.io/townsquare/
+
+The page works on its own through the public clocktower.online relay. To run a game through your own PC instead:
+
+1. Install [Node.js](https://nodejs.org) (once).
+2. Double-click `host.bat` (or run `npm run host`).
+3. The Storyteller page opens. Choose **Live Session → Host (Storyteller)**. The player link it copies includes your relay, so players just open it.
+4. Keep the window open during the game. Close it, or press Ctrl+C, to stop hosting.
+
+The relay runs on your PC and reaches players through a free tunnel. The default tunnel is [localhost.run](https://localhost.run) over `ssh`, which is built into Windows 10 and 11. Free tunnel addresses change between runs and can rotate mid-game. If that happens, the window prints a new Storyteller link: open it, copy the player link again, and send it to the players. Your grimoire is kept.
+
+| Option | |
+| --- | --- |
+| `--tunnel cloudflare` | Use a Cloudflare quick tunnel instead (downloaded on first use) |
+| `--public-url wss://…` | Skip the tunnel and use your own public address |
+| `--no-tunnel` | Relay for this PC only, for testing |
+| `--port 8090` | Use another local port |
+| `--no-open` | Don't open the browser |
+
+Pushing to `main` rebuilds the site through GitHub Actions.
+
+---
+
 # Blood on the Clocktower Grimoire & Town Square
 
 > :warning: **This project is no longer actively maintained** and will only receive critical bug fixes. :warning:

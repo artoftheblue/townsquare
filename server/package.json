@@ -1,0 +1,14 @@
+{
+  "name": "townsquare-relay",
+  "private": true,
+  "description": "Live session relay for Town Square, plus a launcher that hosts it from your own PC",
+  "license": "GPL-3.0",
+  "scripts": {
+    "host": "node host.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "prom-client": "^13.0.0",
+    "ws": "^7.4.6"
+  }
+}

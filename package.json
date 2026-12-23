@@ -7,7 +7,8 @@
     "serve": "vue-cli-service serve",
     "build": "vue-cli-service build ./src/main.js",
     "lint": "vue-cli-service lint",
-    "lint-ci": "vue-cli-service lint --no-fix --max-warnings=0"
+    "lint-ci": "vue-cli-service lint --no-fix --max-warnings=0",
+    "host": "npm --prefix server install --omit=dev --no-audit --no-fund && node server/host.js"
   },
   "main": "App.vue",
   "dependencies": {
@@ -42,5 +43,6 @@
   "repository": {
     "type": "git",
     "url": "https://github.com//bra1n/townsquare.git"
-  }
+  },
+  "homepage": "https://artoftheblue.github.io/townsquare/"
 }
