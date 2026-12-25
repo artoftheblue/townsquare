@@ -5,7 +5,7 @@
       <span class="nominator" :style="nominatorStyle"></span>
     </div>
     <div class="overlay">
-      <audio src="../assets/sounds/countdown.mp3" preload="auto"></audio>
+      <audio :src="countdownSound" preload="auto"></audio>
       <em class="blue">{{ nominator.name }}</em> nominated
       <em>{{ nominee.name }}</em>!
       <br />
@@ -22,24 +22,24 @@
         <div v-if="!session.isVoteInProgress && session.lockedVote < 1">
           Time per player:
           <font-awesome-icon
-            @mousedown.prevent="setVotingSpeed(-500)"
             icon="minus-circle"
+            @mousedown.prevent="setVotingSpeed(-500)"
           />
           {{ session.votingSpeed / 1000 }}s
           <font-awesome-icon
-            @mousedown.prevent="setVotingSpeed(500)"
             icon="plus-circle"
+            @mousedown.prevent="setVotingSpeed(500)"
           />
         </div>
         <div class="button-group">
           <div
-            class="button townsfolk"
             v-if="!session.isVoteInProgress"
+            class="button townsfolk"
             @click="countdown"
           >
             Countdown
           </div>
-          <div class="button" v-if="!session.isVoteInProgress" @click="start">
+          <div v-if="!session.isVoteInProgress" class="button" @click="start">
             {{ session.lockedVote ? "Restart" : "Start" }}
           </div>
           <template v-else>
@@ -54,7 +54,7 @@
           </template>
           <div class="button demon" @click="finish">Close</div>
         </div>
-        <div class="button-group mark" v-if="nominee.role.team !== 'traveler'">
+        <div v-if="nominee.role.team !== 'traveler'" class="button-group mark">
           <div
             class="button"
             :class="{
@@ -74,15 +74,15 @@
         <div class="button-group">
           <div
             class="button townsfolk"
-            @click="vote(false)"
             :class="{ disabled: !currentVote }"
+            @click="vote(false)"
           >
             Hand DOWN
           </div>
           <div
             class="button demon"
-            @click="vote(true)"
             :class="{ disabled: currentVote }"
+            @click="vote(true)"
           >
             Hand UP
           </div>
@@ -92,8 +92,8 @@
     </div>
     <transition name="blur">
       <div
-        class="countdown"
         v-if="session.isVoteInProgress && !session.lockedVote"
+        class="countdown"
       >
         <span>3</span>
         <span>2</span>
@@ -101,7 +101,7 @@
         <span>GO</span>
         <audio
           :autoplay="!grimoire.isMuted"
-          src="../assets/sounds/countdown.mp3"
+          :src="countdownSound"
           :muted="grimoire.isMuted"
         ></audio>
       </div>
@@ -111,6 +111,7 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
+import countdownSound from "../assets/sounds/countdown.mp3";
 
 export default {
   computed: {
@@ -181,6 +182,7 @@ export default {
   },
   data() {
     return {
+      countdownSound,
       voteTimer: null,
     };
   },
@@ -255,7 +257,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../vars.scss";
+@use "../vars.scss" as *;
 
 #vote {
   position: absolute;

@@ -19,8 +19,8 @@
       <div class="life" @click="toggleStatus()"></div>
 
       <div
-        class="night-order first"
         v-if="nightOrder.get(player).first && grimoire.isNightOrder"
+        class="night-order first"
       >
         <em>{{ nightOrder.get(player).first }}.</em>
         <span v-if="player.role.firstNightReminder">{{
@@ -28,8 +28,8 @@
         }}</span>
       </div>
       <div
-        class="night-order other"
         v-if="nightOrder.get(player).other && grimoire.isNightOrder"
+        class="night-order other"
       >
         <em>{{ nightOrder.get(player).other }}.</em>
         <span v-if="player.role.otherNightReminder">{{
@@ -65,38 +65,38 @@
         <font-awesome-icon
           icon="exchange-alt"
           class="swap"
-          @click="swapPlayer(player)"
           title="Swap seats with this player"
+          @click="swapPlayer(player)"
         />
         <font-awesome-icon
           icon="redo-alt"
           class="move"
-          @click="movePlayer(player)"
           title="Move player to this seat"
+          @click="movePlayer(player)"
         />
         <font-awesome-icon
           icon="hand-point-right"
           class="nominate"
-          @click="nominatePlayer(player)"
           title="Nominate this player"
+          @click="nominatePlayer(player)"
         />
       </div>
 
       <!-- Claimed seat icon -->
       <font-awesome-icon
-        icon="chair"
         v-if="player.id && session.sessionId"
+        icon="chair"
         class="seat"
         :class="{ highlight: session.isRolesDistributed }"
       />
 
       <!-- Ghost vote icon -->
       <font-awesome-icon
+        v-if="player.isDead && !player.isVoteless"
         icon="vote-yea"
         class="has-vote"
-        v-if="player.isDead && !player.isVoteless"
-        @click="updatePlayer('isVoteless', true)"
         title="Ghost vote"
+        @click="updatePlayer('isVoteless', true)"
       />
 
       <!-- On block icon -->
@@ -105,24 +105,24 @@
       </div>
       <div
         class="name"
-        @click="isMenuOpen = !isMenuOpen"
         :class="{ active: isMenuOpen }"
+        @click="isMenuOpen = !isMenuOpen"
       >
         <span>{{ player.name }}</span>
-        <font-awesome-icon icon="venus-mars" v-if="player.pronouns" />
-        <div class="pronouns" v-if="player.pronouns">
+        <font-awesome-icon v-if="player.pronouns" icon="venus-mars" />
+        <div v-if="player.pronouns" class="pronouns">
           <span>{{ player.pronouns }}</span>
         </div>
       </div>
 
       <transition name="fold">
-        <ul class="menu" v-if="isMenuOpen">
+        <ul v-if="isMenuOpen" class="menu">
           <li
-            @click="changePronouns"
             v-if="
               !session.isSpectator ||
               (session.isSpectator && player.id === session.playerId)
             "
+            @click="changePronouns"
           >
             <font-awesome-icon icon="venus-mars" />Change Pronouns
           </li>
@@ -130,21 +130,21 @@
             <li @click="changeName">
               <font-awesome-icon icon="user-edit" />Rename
             </li>
-            <li @click="movePlayer()" :class="{ disabled: session.lockedVote }">
+            <li :class="{ disabled: session.lockedVote }" @click="movePlayer()">
               <font-awesome-icon icon="redo-alt" />
               Move player
             </li>
-            <li @click="swapPlayer()" :class="{ disabled: session.lockedVote }">
+            <li :class="{ disabled: session.lockedVote }" @click="swapPlayer()">
               <font-awesome-icon icon="exchange-alt" />
               Swap seats
             </li>
-            <li @click="removePlayer" :class="{ disabled: session.lockedVote }">
+            <li :class="{ disabled: session.lockedVote }" @click="removePlayer">
               <font-awesome-icon icon="times-circle" />
               Remove
             </li>
             <li
-              @click="updatePlayer('id', '', true)"
               v-if="player.id && session.sessionId"
+              @click="updatePlayer('id', '', true)"
             >
               <font-awesome-icon icon="chair" />
               Empty seat
@@ -157,9 +157,9 @@
             </template>
           </template>
           <li
-            @click="claimSeat"
             v-if="session.isSpectator"
             :class="{ disabled: player.id && player.id !== session.playerId }"
+            @click="claimSeat"
           >
             <font-awesome-icon icon="chair" />
             <template v-if="!player.id"> Claim seat </template>
@@ -174,9 +174,9 @@
 
     <template v-if="player.reminders">
       <div
-        class="reminder"
-        :key="reminder.role + ' ' + reminder.name"
         v-for="reminder in player.reminders"
+        :key="reminder.role + ' ' + reminder.name"
+        class="reminder"
         :class="[reminder.role]"
         @click="removeReminder(reminder)"
       >
@@ -186,11 +186,7 @@
             backgroundImage: `url(${
               reminder.image && grimoire.isImageOptIn
                 ? reminder.image
-                : require(
-                    '../assets/icons/' +
-                      (reminder.imageAlt || reminder.role) +
-                      '.png',
-                  )
+                : $iconUrl(reminder.imageAlt || reminder.role)
             })`,
           }"
         ></span>
@@ -205,7 +201,7 @@
 </template>
 
 <script>
-import Token from "./Token";
+import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
 export default {
@@ -218,6 +214,7 @@ export default {
       required: true,
     },
   },
+  emits: ["trigger"],
   computed: {
     ...mapState("players", ["players"]),
     ...mapState(["grimoire", "session"]),
@@ -350,7 +347,7 @@ export default {
 </script>
 
 <style lang="scss">
-@import "../vars.scss";
+@use "../vars.scss" as *;
 
 .fold-enter-active,
 .fold-leave-active {
@@ -358,7 +355,7 @@ export default {
   transform-origin: left center;
   transform: perspective(200px);
 }
-.fold-enter,
+.fold-enter-from,
 .fold-leave-to {
   transform: perspective(200px) rotateY(90deg);
 }
@@ -550,25 +547,25 @@ export default {
       fill: url(#default);
     }
     &:hover *,
-    &.fa-hand-paper * {
+    &.fa-hand * {
       fill: url(#demon);
     }
-    &.fa-times * {
+    &.fa-xmark * {
       fill: url(#townsfolk);
     }
   }
 }
 
 // other player voted yes, but is not locked yet
-#townsquare.vote .player.vote-yes .overlay svg.vote.fa-hand-paper {
+#townsquare.vote .player.vote-yes .overlay svg.vote.fa-hand {
   opacity: 0.5;
   transform: scale(1);
 }
 
 // you voted yes | a locked vote yes | a locked vote no
-#townsquare.vote .player.you.vote-yes .overlay svg.vote.fa-hand-paper,
-#townsquare.vote .player.vote-lock.vote-yes .overlay svg.vote.fa-hand-paper,
-#townsquare.vote .player.vote-lock:not(.vote-yes) .overlay svg.vote.fa-times {
+#townsquare.vote .player.you.vote-yes .overlay svg.vote.fa-hand,
+#townsquare.vote .player.vote-lock.vote-yes .overlay svg.vote.fa-hand,
+#townsquare.vote .player.vote-lock:not(.vote-yes) .overlay svg.vote.fa-xmark {
   opacity: 1;
   transform: scale(1);
 }

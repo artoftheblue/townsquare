@@ -8,29 +8,29 @@
           : "bluffing"
       }}
     </h3>
-    <ul class="tokens" v-if="tab === 'editionRoles' || !otherTravelers.size">
+    <ul v-if="tab === 'editionRoles' || !otherTravelers.size" class="tokens">
       <li
         v-for="role in availableRoles"
-        :class="[role.team]"
         :key="role.id"
+        :class="[role.team]"
         @click="setRole(role)"
       >
         <Token :role="role" />
       </li>
     </ul>
-    <ul class="tokens" v-if="tab === 'otherTravelers' && otherTravelers.size">
+    <ul v-if="tab === 'otherTravelers' && otherTravelers.size" class="tokens">
       <li
         v-for="role in otherTravelers.values()"
-        :class="[role.team]"
         :key="role.id"
+        :class="[role.team]"
         @click="setRole(role)"
       >
         <Token :role="role" />
       </li>
     </ul>
     <div
-      class="button-group"
       v-if="playerIndex >= 0 && otherTravelers.size && !session.isSpectator"
+      class="button-group"
     >
       <span
         class="button"
@@ -50,12 +50,12 @@
 
 <script>
 import { mapMutations, mapState } from "vuex";
-import Modal from "./Modal";
-import Token from "../Token";
+import Modal from "./Modal.vue";
+import Token from "../Token.vue";
 
 export default {
   components: { Token, Modal },
-  props: ["playerIndex"],
+  props: { playerIndex: { type: [Number, String], default: undefined } },
   computed: {
     availableRoles() {
       const availableRoles = [];
@@ -113,7 +113,7 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 ul.tokens li {
   border-radius: 50%;

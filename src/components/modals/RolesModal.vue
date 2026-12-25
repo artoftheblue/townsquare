@@ -1,24 +1,24 @@
 <template>
   <Modal
-    class="roles"
     v-if="modals.roles && nonTravelers >= 5"
+    class="roles"
     @close="toggleModal('roles')"
   >
     <h3>Select the characters for {{ nonTravelers }} players:</h3>
-    <ul class="tokens" v-for="(teamRoles, team) in roleSelection" :key="team">
+    <ul v-for="(teamRoles, team) in roleSelection" :key="team" class="tokens">
       <li class="count" :class="[team]">
         {{ teamRoles.reduce((a, { selected }) => a + selected, 0) }} /
         {{ game[nonTravelers - 5][team] }}
       </li>
       <li
         v-for="role in teamRoles"
-        :class="[role.team, role.selected ? 'selected' : '']"
         :key="role.id"
+        :class="[role.team, role.selected ? 'selected' : '']"
         @click="role.selected = role.selected ? 0 : 1"
       >
         <Token :role="role" />
-        <font-awesome-icon icon="exclamation-triangle" v-if="role.setup" />
-        <div class="buttons" v-if="allowMultiple">
+        <font-awesome-icon v-if="role.setup" icon="exclamation-triangle" />
+        <div v-if="allowMultiple" class="buttons">
           <font-awesome-icon
             icon="minus-circle"
             @click.stop="role.selected--"
@@ -28,7 +28,7 @@
         </div>
       </li>
     </ul>
-    <div class="warning" v-if="hasSelectedSetupRoles">
+    <div v-if="hasSelectedSetupRoles" class="warning">
       <font-awesome-icon icon="exclamation-triangle" />
       <span>
         Warning: there are characters selected that modify the game setup! The
@@ -37,16 +37,16 @@
     </div>
     <label class="multiple" :class="{ checked: allowMultiple }">
       <font-awesome-icon :icon="allowMultiple ? 'check-square' : 'square'" />
-      <input type="checkbox" name="allow-multiple" v-model="allowMultiple" />
+      <input v-model="allowMultiple" type="checkbox" name="allow-multiple" />
       Allow duplicate characters
     </label>
     <div class="button-group">
       <div
         class="button"
-        @click="assignRoles"
         :class="{
           disabled: selectedRoles > nonTravelers || !selectedRoles,
         }"
+        @click="assignRoles"
       >
         <font-awesome-icon icon="people-arrows" />
         Assign {{ selectedRoles }} characters randomly
@@ -60,9 +60,9 @@
 </template>
 
 <script>
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 import gameJSON from "./../../game";
-import Token from "./../Token";
+import Token from "./../Token.vue";
 import { mapGetters, mapMutations, mapState } from "vuex";
 
 const randomElement = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -99,10 +99,10 @@ export default {
       this.roleSelection = {};
       this.roles.forEach((role) => {
         if (!this.roleSelection[role.team]) {
-          this.$set(this.roleSelection, role.team, []);
+          this.roleSelection[role.team] = [];
         }
         this.roleSelection[role.team].push(role);
-        this.$set(role, "selected", 0);
+        role.selected = 0;
       });
       delete this.roleSelection["traveler"];
       const playerCount = Math.max(5, this.nonTravelers);
@@ -149,21 +149,21 @@ export default {
     },
     ...mapMutations(["toggleModal"]),
   },
-  mounted: function () {
-    if (!Object.keys(this.roleSelection).length) {
-      this.selectRandomRoles();
-    }
-  },
   watch: {
     roles() {
       this.selectRandomRoles();
     },
   },
+  mounted: function () {
+    if (!Object.keys(this.roleSelection).length) {
+      this.selectRandomRoles();
+    }
+  },
 };
 </script>
 
 <style lang="scss" scoped>
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 ul.tokens {
   padding-left: 5%;
@@ -178,7 +178,7 @@ ul.tokens {
       .buttons {
         display: flex;
       }
-      .fa-exclamation-triangle {
+      .fa-triangle-exclamation {
         display: block;
       }
     }
@@ -211,7 +211,7 @@ ul.tokens {
       transform: scale(1.2);
       z-index: 10;
     }
-    .fa-exclamation-triangle {
+    .fa-triangle-exclamation {
       position: absolute;
       color: red;
       filter: drop-shadow(0 0 3px black) drop-shadow(0 0 3px black);

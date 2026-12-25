@@ -1,30 +1,30 @@
 <template>
-  <div class="token" @click="setRole" :class="[role.id]">
+  <div class="token" :class="[role.id]" @click="setRole">
     <span
-      class="icon"
       v-if="role.id"
+      class="icon"
       :style="{
         backgroundImage: `url(${
           role.image && grimoire.isImageOptIn
             ? role.image
-            : require('../assets/icons/' + (role.imageAlt || role.id) + '.png')
+            : $iconUrl(role.imageAlt || role.id)
         })`,
       }"
     ></span>
     <span
-      class="leaf-left"
       v-if="role.firstNight || role.firstNightReminder"
+      class="leaf-left"
     ></span>
     <span
-      class="leaf-right"
       v-if="role.otherNight || role.otherNightReminder"
+      class="leaf-right"
     ></span>
     <span v-if="reminderLeaves" :class="['leaf-top' + reminderLeaves]"></span>
-    <span class="leaf-orange" v-if="role.setup"></span>
+    <span v-if="role.setup" class="leaf-orange"></span>
     <svg viewBox="0 0 150 150" class="name">
       <path
-        d="M 13 75 C 13 160, 138 160, 138 75"
         id="curve"
+        d="M 13 75 C 13 160, 138 160, 138 75"
         fill="transparent"
       />
       <text
@@ -32,7 +32,7 @@
         x="66.6%"
         text-anchor="middle"
         class="label mozilla"
-        :font-size="role.name | nameToFontSize"
+        :font-size="nameToFontSize(role.name)"
       >
         <textPath xlink:href="#curve">
           {{ role.name }}
@@ -40,7 +40,7 @@
       </text>
     </svg>
     <div class="edition" :class="[`edition-${role.edition}`, role.team]"></div>
-    <div class="ability" v-if="role.ability">
+    <div v-if="role.ability" class="ability">
       {{ role.ability }}
     </div>
   </div>
@@ -66,13 +66,12 @@ export default {
     },
     ...mapState(["grimoire"]),
   },
+  emits: ["set-role"],
   data() {
     return {};
   },
-  filters: {
-    nameToFontSize: (name) => (name && name.length > 10 ? "90%" : "110%"),
-  },
   methods: {
+    nameToFontSize: (name) => (name && name.length > 10 ? "90%" : "110%"),
     setRole() {
       this.$emit("set-role");
     },

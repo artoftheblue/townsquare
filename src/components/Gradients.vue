@@ -2,10 +2,10 @@
   <!-- SVG Gradients -->
   <div id="gradients">
     <svg
-      width="0"
-      height="0"
       v-for="(gradient, index) in gradients"
       :key="index"
+      width="0"
+      height="0"
     >
       <linearGradient :id="gradient[0]" x1="50%" y1="100%" x2="50%" y2="0%">
         <stop

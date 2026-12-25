@@ -13,20 +13,20 @@
         v-for="(player, index) in players"
         :key="index"
         :player="player"
-        @trigger="handleTrigger(index, $event)"
         :class="{
           from: Math.max(swap, move, nominate) === index,
           swap: swap > -1,
           move: move > -1,
           nominate: nominate > -1,
         }"
+        @trigger="handleTrigger(index, $event)"
       ></Player>
     </ul>
 
     <div
-      class="bluffs"
       v-if="players.length"
       ref="bluffs"
+      class="bluffs"
       :class="{ closed: !isBluffsOpen }"
     >
       <h3>
@@ -46,7 +46,7 @@
       </ul>
     </div>
 
-    <div class="fabled" :class="{ closed: !isFabledOpen }" v-if="fabled.length">
+    <div v-if="fabled.length" class="fabled" :class="{ closed: !isFabledOpen }">
       <h3>
         <span>Fabled</span>
         <font-awesome-icon icon="times-circle" @click.stop="toggleFabled" />
@@ -59,8 +59,8 @@
           @click="removeFabled(index)"
         >
           <div
-            class="night-order first"
             v-if="nightOrder.get(role).first && grimoire.isNightOrder"
+            class="night-order first"
           >
             <em>{{ nightOrder.get(role).first }}.</em>
             <span v-if="role.firstNightReminder">{{
@@ -68,8 +68,8 @@
             }}</span>
           </div>
           <div
-            class="night-order other"
             v-if="nightOrder.get(role).other && grimoire.isNightOrder"
+            class="night-order other"
           >
             <em>{{ nightOrder.get(role).other }}.</em>
             <span v-if="role.otherNightReminder">{{
@@ -88,10 +88,10 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
-import Player from "./Player";
-import Token from "./Token";
-import ReminderModal from "./modals/ReminderModal";
-import RoleModal from "./modals/RoleModal";
+import Player from "./Player.vue";
+import Token from "./Token.vue";
+import ReminderModal from "./modals/ReminderModal.vue";
+import RoleModal from "./modals/RoleModal.vue";
 
 export default {
   components: {
@@ -258,7 +258,7 @@ export default {
 
 <style lang="scss">
 @use "sass:math";
-@import "../vars.scss";
+@use "../vars.scss" as *;
 
 #townsquare {
   width: 100%;
@@ -328,7 +328,7 @@ export default {
         .fold-leave-active {
           transform-origin: right center;
         }
-        .fold-enter,
+        .fold-enter-from,
         .fold-leave-to {
           transform: perspective(200px) rotateY(-90deg);
         }
@@ -440,10 +440,10 @@ export default {
     svg {
       cursor: pointer;
       flex-grow: 0;
-      &.fa-times-circle {
+      &.fa-circle-xmark {
         margin-left: 1vh;
       }
-      &.fa-plus-circle {
+      &.fa-circle-plus {
         margin-left: 1vh;
         display: none;
       }
@@ -467,10 +467,10 @@ export default {
     }
   }
   &.closed {
-    svg.fa-times-circle {
+    svg.fa-circle-xmark {
       display: none;
     }
-    svg.fa-plus-circle {
+    svg.fa-circle-plus {
       display: block;
     }
     ul li {

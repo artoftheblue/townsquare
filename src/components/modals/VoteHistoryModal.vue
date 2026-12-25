@@ -1,15 +1,15 @@
 <template>
   <Modal
-    class="vote-history"
     v-if="modals.voteHistory && (session.voteHistory || !session.isSpectator)"
+    class="vote-history"
     @close="toggleModal('voteHistory')"
   >
     <font-awesome-icon
-      @click="clearVoteHistory"
+      v-if="session.isSpectator"
       icon="trash-alt"
       class="clear"
       title="Clear vote history"
-      v-if="session.isSpectator"
+      @click="clearVoteHistory"
     />
 
     <h3>Vote history</h3>
@@ -79,7 +79,7 @@
 </template>
 
 <script>
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
 export default {
@@ -105,7 +105,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 .clear {
   position: absolute;

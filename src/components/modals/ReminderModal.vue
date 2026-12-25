@@ -7,9 +7,9 @@
     <ul class="reminders">
       <li
         v-for="reminder in availableReminders"
+        :key="reminder.role + ' ' + reminder.name"
         class="reminder"
         :class="[reminder.role]"
-        :key="reminder.role + ' ' + reminder.name"
         @click="addReminder(reminder)"
       >
         <span
@@ -18,11 +18,7 @@
             backgroundImage: `url(${
               reminder.image && grimoire.isImageOptIn
                 ? reminder.image
-                : require(
-                    '../../assets/icons/' +
-                      (reminder.imageAlt || reminder.role) +
-                      '.png',
-                  )
+                : $iconUrl(reminder.imageAlt || reminder.role)
             })`,
           }"
         ></span>
@@ -33,7 +29,7 @@
 </template>
 
 <script>
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
 /**
@@ -52,7 +48,7 @@ const mapReminder =
 
 export default {
   components: { Modal },
-  props: ["playerIndex"],
+  props: { playerIndex: { type: [Number, String], default: undefined } },
   computed: {
     availableReminders() {
       let reminders = [];

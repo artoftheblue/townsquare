@@ -11,8 +11,8 @@
 
 <script>
 import { mapMutations, mapState } from "vuex";
-import Modal from "./Modal";
-import Token from "../Token";
+import Modal from "./Modal.vue";
+import Token from "../Token.vue";
 
 export default {
   components: { Token, Modal },
@@ -46,7 +46,7 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 ul.tokens li {
   border-radius: 50%;

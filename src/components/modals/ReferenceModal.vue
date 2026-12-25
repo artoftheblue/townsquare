@@ -1,14 +1,14 @@
 <template>
   <Modal
+    v-if="modals.reference && roles.size"
     class="characters"
     @close="toggleModal('reference')"
-    v-if="modals.reference && roles.size"
   >
     <font-awesome-icon
-      @click="toggleModal('nightOrder')"
       icon="cloud-moon"
       class="toggle"
       title="Show Night Order"
+      @click="toggleModal('nightOrder')"
     />
     <h3>
       Character Reference
@@ -24,24 +24,20 @@
         <h4>{{ team }}</h4>
       </aside>
       <ul>
-        <li v-for="role in teamRoles" :class="[team]" :key="role.id">
+        <li v-for="role in teamRoles" :key="role.id" :class="[team]">
           <span
-            class="icon"
             v-if="role.id"
+            class="icon"
             :style="{
               backgroundImage: `url(${
                 role.image && grimoire.isImageOptIn
                   ? role.image
-                  : require(
-                      '../../assets/icons/' +
-                        (role.imageAlt || role.id) +
-                        '.png',
-                    )
+                  : $iconUrl(role.imageAlt || role.id)
               })`,
             }"
           ></span>
           <div class="role">
-            <span class="player" v-if="Object.keys(playersByRole).length">{{
+            <span v-if="Object.keys(playersByRole).length" class="player">{{
               playersByRole[role.id] ? playersByRole[role.id].join(", ") : ""
             }}</span>
             <span class="name">{{ role.name }}</span>
@@ -53,7 +49,7 @@
       </ul>
     </div>
 
-    <div class="team jinxed" v-if="jinxed.length">
+    <div v-if="jinxed.length" class="team jinxed">
       <aside>
         <h4>Jinxed</h4>
       </aside>
@@ -62,17 +58,13 @@
           <span
             class="icon"
             :style="{
-              backgroundImage: `url(${require(
-                '../../assets/icons/' + jinx.first.id + '.png',
-              )})`,
+              backgroundImage: `url(${$iconUrl(jinx.first.id)})`,
             }"
           ></span>
           <span
             class="icon"
             :style="{
-              backgroundImage: `url(${require(
-                '../../assets/icons/' + jinx.second.id + '.png',
-              )})`,
+              backgroundImage: `url(${$iconUrl(jinx.second.id)})`,
             }"
           ></span>
           <div class="role">
@@ -90,7 +82,7 @@
 </template>
 
 <script>
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
 export default {
@@ -152,7 +144,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 .toggle {
   position: absolute;

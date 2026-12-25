@@ -1,36 +1,35 @@
 <template>
-  <transition name="modal-fade">
-    <div class="modal-backdrop" @click="close">
-      <div
-        class="modal"
-        :class="{ maximized: isMaximized }"
-        role="dialog"
-        aria-labelledby="modalTitle"
-        aria-describedby="modalDescription"
-        @click.stop=""
-      >
-        <div class="top-right-buttons">
-          <font-awesome-icon
-            @click="isMaximized = !isMaximized"
-            class="top-right-button"
-            :icon="['fas', isMaximized ? 'window-minimize' : 'window-maximize']"
-          />
-          <font-awesome-icon
-            @click="close"
-            class="top-right-button"
-            icon="times-circle"
-          />
-        </div>
-        <div class="slot">
-          <slot></slot>
-        </div>
+  <div class="modal-backdrop" @click="close">
+    <div
+      class="modal"
+      :class="{ maximized: isMaximized }"
+      role="dialog"
+      aria-labelledby="modalTitle"
+      aria-describedby="modalDescription"
+      @click.stop=""
+    >
+      <div class="top-right-buttons">
+        <font-awesome-icon
+          class="top-right-button"
+          :icon="['fas', isMaximized ? 'window-minimize' : 'window-maximize']"
+          @click="isMaximized = !isMaximized"
+        />
+        <font-awesome-icon
+          class="top-right-button"
+          icon="times-circle"
+          @click="close"
+        />
+      </div>
+      <div class="slot">
+        <slot></slot>
       </div>
     </div>
-  </transition>
+  </div>
 </template>
 
 <script>
 export default {
+  emits: ["close"],
   data: function () {
     return {
       isMaximized: false,
@@ -130,13 +129,13 @@ export default {
   }
 }
 
-.modal-fade-enter,
-.modal-fade-leave-active {
-  opacity: 0;
+.modal-backdrop {
+  animation: modal-fade 0.2s ease;
 }
 
-.modal-fade-enter-active,
-.modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
 }
 </style>

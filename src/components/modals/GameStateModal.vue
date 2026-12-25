@@ -1,7 +1,7 @@
 <template>
   <Modal
-    class="game-state"
     v-if="modals.gameState"
+    class="game-state"
     @close="toggleModal('gameState')"
   >
     <h3>Current Game State</h3>
@@ -15,7 +15,7 @@
       <div class="button townsfolk" @click="copy">
         <font-awesome-icon icon="copy" /> Copy JSON
       </div>
-      <div class="button demon" @click="load" v-if="!session.isSpectator">
+      <div v-if="!session.isSpectator" class="button demon" @click="load">
         <font-awesome-icon icon="cog" /> Load State
       </div>
     </div>
@@ -23,7 +23,7 @@
 </template>
 
 <script>
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
 export default {
@@ -112,7 +112,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 h3 {
   margin: 0 40px;

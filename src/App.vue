@@ -1,7 +1,6 @@
 <template>
   <div
     id="app"
-    @keyup="keyup"
     tabindex="-1"
     :class="{
       night: grimoire.isNight,
@@ -12,10 +11,11 @@
         ? `url('${grimoire.background}')`
         : '',
     }"
+    @keyup="keyup"
   >
     <video
-      id="background"
       v-if="grimoire.background && grimoire.background.match(/\.(mp4|webm)$/i)"
+      id="background"
       :src="grimoire.background"
       autoplay
       loop
@@ -23,11 +23,11 @@
     <div class="backdrop"></div>
     <transition name="blur">
       <Intro v-if="!players.length"></Intro>
-      <TownInfo v-if="players.length && !session.nomination"></TownInfo>
-      <Vote v-if="session.nomination"></Vote>
+      <Vote v-else-if="session.nomination"></Vote>
+      <TownInfo v-else></TownInfo>
     </transition>
     <TownSquare></TownSquare>
-    <Menu ref="menu"></Menu>
+    <AppMenu ref="menu"></AppMenu>
     <EditionModal />
     <FabledModal />
     <RolesModal />
@@ -43,19 +43,19 @@
 <script>
 import { mapState } from "vuex";
 import { version } from "../package.json";
-import TownSquare from "./components/TownSquare";
-import TownInfo from "./components/TownInfo";
-import Menu from "./components/Menu";
-import RolesModal from "./components/modals/RolesModal";
-import EditionModal from "./components/modals/EditionModal";
-import Intro from "./components/Intro";
-import ReferenceModal from "./components/modals/ReferenceModal";
-import Vote from "./components/Vote";
-import Gradients from "./components/Gradients";
-import NightOrderModal from "./components/modals/NightOrderModal";
-import FabledModal from "@/components/modals/FabledModal";
-import VoteHistoryModal from "@/components/modals/VoteHistoryModal";
-import GameStateModal from "@/components/modals/GameStateModal";
+import TownSquare from "./components/TownSquare.vue";
+import TownInfo from "./components/TownInfo.vue";
+import AppMenu from "./components/Menu.vue";
+import RolesModal from "./components/modals/RolesModal.vue";
+import EditionModal from "./components/modals/EditionModal.vue";
+import Intro from "./components/Intro.vue";
+import ReferenceModal from "./components/modals/ReferenceModal.vue";
+import Vote from "./components/Vote.vue";
+import Gradients from "./components/Gradients.vue";
+import NightOrderModal from "./components/modals/NightOrderModal.vue";
+import FabledModal from "@/components/modals/FabledModal.vue";
+import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
+import GameStateModal from "@/components/modals/GameStateModal.vue";
 
 export default {
   components: {
@@ -68,7 +68,7 @@ export default {
     Intro,
     TownInfo,
     TownSquare,
-    Menu,
+    AppMenu,
     EditionModal,
     RolesModal,
     Gradients,
@@ -130,23 +130,24 @@ export default {
 </script>
 
 <style lang="scss">
-@import "vars";
+@use "vars.scss" as *;
+@use "media.scss";
 
 @font-face {
   font-family: "Papyrus";
-  src: url("assets/fonts/papyrus.eot"); /* IE9*/
+  src: url("./assets/fonts/papyrus.eot"); /* IE9*/
   src:
-    url("assets/fonts/papyrus.eot?#iefix") format("embedded-opentype"),
-    /* IE6-IE8 */ url("assets/fonts/papyrus.woff2") format("woff2"),
-    /* chrome firefox */ url("assets/fonts/papyrus.woff") format("woff"),
-    /* chrome firefox */ url("assets/fonts/papyrus.ttf") format("truetype"),
+    url("./assets/fonts/papyrus.eot?#iefix") format("embedded-opentype"),
+    /* IE6-IE8 */ url("./assets/fonts/papyrus.woff2") format("woff2"),
+    /* chrome firefox */ url("./assets/fonts/papyrus.woff") format("woff"),
+    /* chrome firefox */ url("./assets/fonts/papyrus.ttf") format("truetype"),
     /* chrome firefox opera Safari, Android, iOS 4.2+*/
-      url("assets/fonts/papyrus.svg#PapyrusW01") format("svg"); /* iOS 4.1- */
+      url("./assets/fonts/papyrus.svg#PapyrusW01") format("svg"); /* iOS 4.1- */
 }
 
 @font-face {
   font-family: PiratesBay;
-  src: url("assets/fonts/piratesbay.ttf");
+  src: url("./assets/fonts/piratesbay.ttf");
   font-display: swap;
 }
 
@@ -154,7 +155,7 @@ html,
 body {
   font-size: 1.2em;
   line-height: 1.4;
-  background: url("assets/background.jpg") center center;
+  background: url("./assets/background.jpg") center center;
   background-size: cover;
   color: white;
   height: 100%;
@@ -165,8 +166,6 @@ body {
   margin: 0;
   overflow: hidden;
 }
-
-@import "media";
 
 * {
   box-sizing: border-box;
@@ -196,6 +195,14 @@ ul {
   list-style-type: none;
   margin: 0;
   padding: 0;
+}
+
+#root {
+  height: 100%;
+}
+
+#app svg.svg-inline--fa:not(:root) {
+  box-sizing: border-box;
 }
 
 #app {
@@ -230,7 +237,7 @@ ul {
   transition: all 250ms;
   filter: blur(0);
 }
-.blur-enter,
+.blur-enter-from,
 .blur-leave-to {
   opacity: 0;
   filter: blur(20px);
@@ -354,7 +361,7 @@ video#background {
     width: 100%;
     padding-right: 2000px;
     height: 100%;
-    background: url("assets/clouds.png") repeat;
+    background: url("./assets/clouds.png") repeat;
     background-size: 2000px auto;
     animation: move-background 120s linear infinite;
     opacity: 0.3;

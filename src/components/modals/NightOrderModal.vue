@@ -1,14 +1,14 @@
 <template>
   <Modal
+    v-if="modals.nightOrder && roles.size"
     class="night-reference"
     @close="toggleModal('nightOrder')"
-    v-if="modals.nightOrder && roles.size"
   >
     <font-awesome-icon
-      @click="toggleModal('reference')"
       icon="address-card"
       class="toggle"
       title="Show Character Reference"
+      @click="toggleModal('reference')"
     />
     <h3>
       Night Order
@@ -25,12 +25,12 @@
         >
           <span class="name">
             {{ role.name }}
-            <span class="player" v-if="role.players.length">
+            <span v-if="role.players.length" class="player">
               <br />
               <small
                 v-for="(player, index) in role.players"
-                :class="{ dead: player.isDead }"
                 :key="index"
+                :class="{ dead: player.isDead }"
                 >{{
                   player.name + (role.players.length > index + 1 ? "," : "")
                 }}</small
@@ -38,21 +38,17 @@
             </span>
           </span>
           <span
-            class="icon"
             v-if="role.id"
+            class="icon"
             :style="{
               backgroundImage: `url(${
                 role.image && grimoire.isImageOptIn
                   ? role.image
-                  : require(
-                      '../../assets/icons/' +
-                        (role.imageAlt || role.id) +
-                        '.png',
-                    )
+                  : $iconUrl(role.imageAlt || role.id)
               })`,
             }"
           ></span>
-          <span class="reminder" v-if="role.firstNightReminder">
+          <span v-if="role.firstNightReminder" class="reminder">
             {{ role.firstNightReminder }}
           </span>
         </li>
@@ -65,35 +61,31 @@
           :class="[role.team]"
         >
           <span
-            class="icon"
             v-if="role.id"
+            class="icon"
             :style="{
               backgroundImage: `url(${
                 role.image && grimoire.isImageOptIn
                   ? role.image
-                  : require(
-                      '../../assets/icons/' +
-                        (role.imageAlt || role.id) +
-                        '.png',
-                    )
+                  : $iconUrl(role.imageAlt || role.id)
               })`,
             }"
           ></span>
           <span class="name">
             {{ role.name }}
-            <span class="player" v-if="role.players.length">
+            <span v-if="role.players.length" class="player">
               <br />
               <small
                 v-for="(player, index) in role.players"
-                :class="{ dead: player.isDead }"
                 :key="index"
+                :class="{ dead: player.isDead }"
                 >{{
                   player.name + (role.players.length > index + 1 ? "," : "")
                 }}</small
               >
             </span>
           </span>
-          <span class="reminder" v-if="role.otherNightReminder">
+          <span v-if="role.otherNightReminder" class="reminder">
             {{ role.otherNightReminder }}
           </span>
         </li>
@@ -103,7 +95,7 @@
 </template>
 
 <script>
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
 export default {
@@ -179,7 +171,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../../vars.scss";
+@use "../../vars.scss" as *;
 
 .toggle {
   position: absolute;

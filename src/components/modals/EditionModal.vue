@@ -1,34 +1,32 @@
 <template>
-  <Modal class="editions" v-if="modals.edition" @close="toggleModal('edition')">
+  <Modal v-if="modals.edition" class="editions" @close="toggleModal('edition')">
     <div v-if="!isCustom">
       <h3>Select an edition:</h3>
       <ul class="editions">
         <li
           v-for="edition in editions"
+          :key="edition.id"
           class="edition"
           :class="['edition-' + edition.id]"
           :style="{
-            backgroundImage: `url(${require(
-              '../../assets/editions/' + edition.id + '.png',
-            )})`,
+            backgroundImage: `url(${$editionUrl(edition.id)})`,
           }"
-          :key="edition.id"
           @click="setEdition(edition)"
         >
           {{ edition.name }}
         </li>
         <li
           class="edition edition-custom"
-          @click="isCustom = true"
           :style="{
-            backgroundImage: `url(${require('../../assets/editions/custom.png')})`,
+            backgroundImage: `url(${$editionUrl('custom')})`,
           }"
+          @click="isCustom = true"
         >
           Custom Script / Characters
         </li>
       </ul>
     </div>
-    <div class="custom" v-else>
+    <div v-else class="custom">
       <h3>Load custom script / characters</h3>
       To play with a custom script, you need to select the characters you want
       to play with in the official
@@ -57,8 +55,8 @@
         </li>
       </ul>
       <input
-        type="file"
         ref="upload"
+        type="file"
         accept="application/json"
         @change="handleUpload"
       />
@@ -83,7 +81,7 @@
 <script>
 import editionJSON from "../../editions";
 import { mapMutations, mapState } from "vuex";
-import Modal from "./Modal";
+import Modal from "./Modal.vue";
 
 export default {
   components: {

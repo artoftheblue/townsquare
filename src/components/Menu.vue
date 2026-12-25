@@ -1,27 +1,27 @@
 <template>
   <div id="controls">
     <span
-      class="nomlog-summary"
       v-show="session.voteHistory.length && session.sessionId"
-      @click="toggleModal('voteHistory')"
+      class="nomlog-summary"
       :title="`${session.voteHistory.length} recent ${
         session.voteHistory.length == 1 ? 'nomination' : 'nominations'
       }`"
+      @click="toggleModal('voteHistory')"
     >
       <font-awesome-icon icon="book-dead" />
       {{ session.voteHistory.length }}
     </span>
     <span
+      v-if="session.sessionId"
       class="session"
       :class="{
         spectator: session.isSpectator,
         reconnecting: session.isReconnecting,
       }"
-      v-if="session.sessionId"
-      @click="leaveSession"
       :title="`${session.playerCount} other players in this session${
         session.ping ? ' (' + session.ping + 'ms latency)' : ''
       }`"
+      @click="leaveSession"
     >
       <font-awesome-icon icon="broadcast-tower" />
       {{ session.playerCount }}
@@ -33,8 +33,8 @@
           <font-awesome-icon icon="book-open" @click="tab = 'grimoire'" />
           <font-awesome-icon icon="broadcast-tower" @click="tab = 'session'" />
           <font-awesome-icon
-            icon="users"
             v-if="!session.isSpectator"
+            icon="users"
             @click="tab = 'players'"
           />
           <font-awesome-icon icon="theater-masks" @click="tab = 'characters'" />
@@ -44,17 +44,17 @@
         <template v-if="tab === 'grimoire'">
           <!-- Grimoire -->
           <li class="headline">Grimoire</li>
-          <li @click="toggleGrimoire" v-if="players.length">
+          <li v-if="players.length" @click="toggleGrimoire">
             <template v-if="!grimoire.isPublic">Hide</template>
             <template v-if="grimoire.isPublic">Show</template>
             <em>[G]</em>
           </li>
-          <li @click="toggleNight" v-if="!session.isSpectator">
+          <li v-if="!session.isSpectator" @click="toggleNight">
             <template v-if="!grimoire.isNight">Switch to Night</template>
             <template v-if="grimoire.isNight">Switch to Day</template>
             <em>[S]</em>
           </li>
-          <li @click="toggleNightOrder" v-if="players.length">
+          <li v-if="players.length" @click="toggleNightOrder">
             Night order
             <em>
               <font-awesome-icon
@@ -69,13 +69,13 @@
             Zoom
             <em>
               <font-awesome-icon
-                @click="setZoom(grimoire.zoom - 1)"
                 icon="search-minus"
+                @click="setZoom(grimoire.zoom - 1)"
               />
               {{ Math.round(100 + grimoire.zoom * 10) }}%
               <font-awesome-icon
-                @click="setZoom(grimoire.zoom + 1)"
                 icon="search-plus"
+                @click="setZoom(grimoire.zoom + 1)"
               />
             </em>
           </li>
@@ -111,10 +111,10 @@
 
         <template v-if="tab === 'session'">
           <!-- Session -->
-          <li class="headline" v-if="session.sessionId">
+          <li v-if="session.sessionId" class="headline">
             {{ session.isSpectator ? "Playing" : "Hosting" }}
           </li>
-          <li class="headline" v-else>Live Session</li>
+          <li v-else class="headline">Live Session</li>
           <template v-if="!session.sessionId">
             <li @click="hostSession">Host (Storyteller)<em>[H]</em></li>
             <li @click="joinSession">Join (Player)<em>[J]</em></li>
@@ -148,12 +148,12 @@
         <template v-if="tab === 'players' && !session.isSpectator">
           <!-- Users -->
           <li class="headline">Players</li>
-          <li @click="addPlayer" v-if="players.length < 20">Add<em>[A]</em></li>
-          <li @click="randomizeSeatings" v-if="players.length > 2">
+          <li v-if="players.length < 20" @click="addPlayer">Add<em>[A]</em></li>
+          <li v-if="players.length > 2" @click="randomizeSeatings">
             Randomize
             <em><font-awesome-icon icon="dice" /></em>
           </li>
-          <li @click="clearPlayers" v-if="players.length">
+          <li v-if="players.length" @click="clearPlayers">
             Remove all
             <em><font-awesome-icon icon="trash-alt" /></em>
           </li>
@@ -167,8 +167,8 @@
             <em>[E]</em>
           </li>
           <li
-            @click="toggleModal('roles')"
             v-if="!session.isSpectator && players.length > 4"
+            @click="toggleModal('roles')"
           >
             Choose & Assign
             <em>[C]</em>
@@ -177,7 +177,7 @@
             Add Fabled
             <em><font-awesome-icon icon="dragon" /></em>
           </li>
-          <li @click="clearRoles" v-if="players.length">
+          <li v-if="players.length" @click="clearRoles">
             Remove all
             <em><font-awesome-icon icon="trash-alt" /></em>
           </li>
@@ -360,7 +360,7 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "../vars.scss";
+@use "../vars.scss" as *;
 
 // success animation
 @keyframes greenToWhite {
@@ -494,8 +494,8 @@ export default {
         }
         &.grimoire .fa-book-open,
         &.players .fa-users,
-        &.characters .fa-theater-masks,
-        &.session .fa-broadcast-tower,
+        &.characters .fa-masks-theater,
+        &.session .fa-tower-broadcast,
         &.help .fa-question {
           background: linear-gradient(
             to bottom,

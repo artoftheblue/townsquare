@@ -7,13 +7,13 @@
         backgroundImage: `url(${
           edition.logo && grimoire.isImageOptIn
             ? edition.logo
-            : require('../assets/editions/' + edition.id + '.png')
+            : $editionUrl(edition.id)
         })`,
       }"
     ></li>
     <li v-if="players.length - teams.traveler < 5">Please add more players!</li>
     <li>
-      <span class="meta" v-if="!edition.isOfficial">
+      <span v-if="!edition.isOfficial" class="meta">
         {{ edition.name }}
         {{ edition.author ? "by " + edition.author : "" }}
       </span>
@@ -97,7 +97,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../vars.scss";
+@use "../vars.scss" as *;
 
 .info {
   position: absolute;

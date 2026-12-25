@@ -2,7 +2,7 @@ function relayUrl() {
   const relay = new URLSearchParams(window.location.search).get("relay");
   if (!relay) {
     return (
-      process.env.VUE_APP_RELAY_URL || "wss://live.clocktower.online:8080/"
+      import.meta.env.VITE_RELAY_URL || "wss://live.clocktower.online:8080/"
     );
   }
   let url = relay.trim().replace(/^http(s?):\/\//i, "ws$1://");
@@ -131,7 +131,7 @@ class LiveSession {
     let command, params;
     try {
       [command, params] = JSON.parse(data);
-    } catch (err) {
+    } catch {
       console.log("unsupported socket message", data);
     }
     switch (command) {
