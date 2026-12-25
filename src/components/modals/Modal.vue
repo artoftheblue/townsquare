@@ -138,4 +138,18 @@ export default {
     opacity: 0;
   }
 }
+
+@media screen and (max-width: 767.98px) {
+  .modal,
+  .roles .modal,
+  .characters .modal {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 8px 10px;
+    overflow-y: auto;
+  }
+  .modal h3 {
+    padding: 0 48px;
+  }
+}
 </style>

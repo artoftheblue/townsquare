@@ -268,12 +268,15 @@ export default {
   align-items: center;
   align-content: center;
   justify-content: center;
+  container-type: size;
 }
 
 .circle {
+  position: relative;
+  flex: none;
   padding: 0;
-  width: 100%;
-  height: 100%;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
   list-style: none;
   margin: 0;
 
@@ -395,6 +398,12 @@ export default {
   }
 }
 
+@container (orientation: portrait) {
+  .circle {
+    --token-scale: 1.25;
+  }
+}
+
 /***** Demon bluffs / Fabled *******/
 #townsquare > .bluffs,
 #townsquare > .fabled {
@@ -459,8 +468,8 @@ export default {
     align-items: center;
     justify-content: center;
     li {
-      width: 14vh;
-      height: 14vh;
+      width: 14cqmin;
+      height: 14cqmin;
       margin: 0 0.5%;
       display: inline-block;
       transition: all 250ms;

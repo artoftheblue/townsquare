@@ -169,7 +169,7 @@ ul.tokens {
   padding-left: 5%;
   li {
     border-radius: 50%;
-    width: 5vw;
+    width: max(5vw, 44px);
     margin: 5px;
     opacity: 0.5;
     transition: all 250ms;
@@ -308,7 +308,7 @@ ul.tokens {
       position: absolute;
       right: -20px;
       bottom: 30px;
-      width: 420px;
+      width: min(420px, 100%);
       background: rgba(0, 0, 0, 0.75);
       padding: 5px;
       border-radius: 10px;
@@ -317,6 +317,12 @@ ul.tokens {
     &:hover span {
       display: block;
     }
+  }
+}
+
+@media screen and (max-width: 767.98px) {
+  .modal {
+    max-width: calc(100vw - 16px);
   }
 }
 </style>

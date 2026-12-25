@@ -61,7 +61,7 @@
 }
 
 // odd aspect ratio
-@media (max-aspect-ratio: 11/7) {
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 11/7) {
   .bluffs,
   .fabled {
     h3 {
@@ -70,6 +70,29 @@
     ul {
       flex-direction: column;
     }
+  }
+}
+
+// portrait phones and tablets
+@media (max-aspect-ratio: 1/1) {
+  .info {
+    font-size: 0.8em;
+    width: 150px !important;
+  }
+  .button-group {
+    flex-wrap: wrap;
+  }
+}
+
+// short screens (landscape phones)
+@media (max-height: 499.98px) {
+  html,
+  body {
+    font-size: 0.75em;
+  }
+  .info {
+    width: 130px !important;
+    font-size: 0.8em;
   }
 }
 

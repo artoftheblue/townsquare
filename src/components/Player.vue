@@ -231,16 +231,11 @@ export default {
       return indexAdjusted < session.lockedVote - 1;
     },
     zoom: function () {
-      const unit = window.innerWidth > window.innerHeight ? "vh" : "vw";
-      if (this.players.length < 7) {
-        return { width: 18 + this.grimoire.zoom + unit };
-      } else if (this.players.length <= 10) {
-        return { width: 16 + this.grimoire.zoom + unit };
-      } else if (this.players.length <= 15) {
-        return { width: 14 + this.grimoire.zoom + unit };
-      } else {
-        return { width: 12 + this.grimoire.zoom + unit };
-      }
+      const count = this.players.length;
+      const size = count < 7 ? 18 : count <= 10 ? 16 : count <= 15 ? 14 : 12;
+      return {
+        width: `calc(${size + this.grimoire.zoom} * var(--token-scale, 1) * 1cqmin)`,
+      };
     },
   },
   data() {

@@ -102,7 +102,7 @@ export default {
 .info {
   position: absolute;
   display: flex;
-  width: 20%;
+  width: clamp(180px, 20vw, 40vmin);
   height: 20%;
   padding: 50px 0 0;
   align-items: center;

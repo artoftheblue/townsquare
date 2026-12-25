@@ -255,7 +255,7 @@ ul {
     display: flex;
     align-items: center;
     flex-grow: 1;
-    width: 420px;
+    width: min(420px, 100%);
     .icon {
       width: 8vh;
       background-size: cover;
@@ -324,5 +324,11 @@ ul {
 /** hide players when town square is set to "public" **/
 #townsquare.public ~ .characters .modal .player {
   display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+  .modal {
+    max-width: calc(100vw - 16px);
+  }
 }
 </style>
