@@ -23,6 +23,7 @@
 </template>
 
 <script>
+import { tell } from "../../ui.js";
 import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
@@ -103,7 +104,7 @@ export default {
         }
         this.toggleModal("gameState");
       } catch (e) {
-        alert("Unable to parse JSON: " + e);
+        tell("Could not read that game state", { message: String(e) });
       }
     },
     ...mapMutations(["toggleModal"]),

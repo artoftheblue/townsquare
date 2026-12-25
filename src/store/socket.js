@@ -1,4 +1,5 @@
 import { resolveRelay } from "./relay.js";
+import { tell } from "../ui.js";
 
 class LiveSession {
   constructor(store) {
@@ -47,6 +48,7 @@ class LiveSession {
     ) {
       return;
     }
+    this._store.commit("session/setWaitingForHost", !this._wss);
     if (!this._wss) {
       this._retry(channel);
       return;
@@ -71,7 +73,7 @@ class LiveSession {
         this._retry(channel);
       } else {
         this._store.commit("session/setSessionId", "");
-        if (err.reason) alert(err.reason);
+        if (err.reason) tell(err.reason);
       }
     };
   }
@@ -271,6 +273,7 @@ class LiveSession {
     this._store.commit("session/setPlayerCount", 0);
     this._store.commit("session/setPing", 0);
     this._store.commit("session/setReconnecting", false);
+    this._store.commit("session/setWaitingForHost", false);
     clearTimeout(this._reconnectTimer);
     if (this._socket) {
       if (this._isSpectator) {
@@ -437,11 +440,11 @@ class LiveSession {
             missing.push(id);
           }
         });
-        alert(
-          `This session contains custom characters that can't be found. ` +
-            `Please load them before joining! ` +
-            `Missing roles: ${missing.join(", ")}`,
-        );
+        tell("Load the custom script first", {
+          message: `This session uses characters you don't have: ${missing.join(
+            ", ",
+          )}. Load the script, then join again.`,
+        });
         this.disconnect();
         this._store.commit("toggleModal", "edition");
       }

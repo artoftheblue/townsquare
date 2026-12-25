@@ -87,6 +87,7 @@
 </template>
 
 <script>
+import { askConfirm } from "../ui.js";
 import { mapGetters, mapState } from "vuex";
 import Player from "./Player.vue";
 import Token from "./Token.vue";
@@ -151,12 +152,13 @@ export default {
       this.selectedPlayer = playerIndex;
       this.$store.commit("toggleModal", "role");
     },
-    removePlayer(playerIndex) {
+    async removePlayer(playerIndex) {
       if (this.session.isSpectator || this.session.lockedVote) return;
       if (
-        confirm(
-          `Do you really want to remove ${this.players[playerIndex].name}?`,
-        )
+        await askConfirm(`Remove ${this.players[playerIndex].name}?`, {
+          confirm: "Remove",
+          danger: true,
+        })
       ) {
         const { nomination } = this.session;
         if (nomination) {

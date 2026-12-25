@@ -1,293 +1,481 @@
 <template>
   <div id="controls">
-    <span
-      v-show="session.voteHistory.length && session.sessionId"
-      class="nomlog-summary"
-      :title="`${session.voteHistory.length} recent ${
-        session.voteHistory.length == 1 ? 'nomination' : 'nominations'
-      }`"
-      @click="toggleModal('voteHistory')"
-    >
-      <font-awesome-icon icon="book-dead" />
-      {{ session.voteHistory.length }}
-    </span>
-    <span
-      v-if="session.sessionId"
-      class="session"
-      :class="{
-        spectator: session.isSpectator,
-        reconnecting: session.isReconnecting,
-      }"
-      :title="`${session.playerCount} other players in this session${
-        session.ping ? ' (' + session.ping + 'ms latency)' : ''
-      }`"
-      @click="leaveSession"
-    >
-      <font-awesome-icon icon="broadcast-tower" />
-      {{ session.playerCount }}
-    </span>
-    <div class="menu" :class="{ open: grimoire.isMenuOpen }">
-      <font-awesome-icon icon="cog" @click="toggleMenu" />
-      <ul>
-        <li class="tabs" :class="tab">
-          <font-awesome-icon icon="book-open" @click="tab = 'grimoire'" />
-          <font-awesome-icon icon="broadcast-tower" @click="tab = 'session'" />
-          <font-awesome-icon
-            v-if="!session.isSpectator"
-            icon="users"
-            @click="tab = 'players'"
-          />
-          <font-awesome-icon icon="theater-masks" @click="tab = 'characters'" />
-          <font-awesome-icon icon="question" @click="tab = 'help'" />
-        </li>
-
-        <template v-if="tab === 'grimoire'">
-          <!-- Grimoire -->
-          <li class="headline">Grimoire</li>
-          <li v-if="players.length" @click="toggleGrimoire">
-            <template v-if="!grimoire.isPublic">Hide</template>
-            <template v-if="grimoire.isPublic">Show</template>
-            <em>[G]</em>
-          </li>
-          <li v-if="!session.isSpectator" @click="toggleNight">
-            <template v-if="!grimoire.isNight">Switch to Night</template>
-            <template v-if="grimoire.isNight">Switch to Day</template>
-            <em>[S]</em>
-          </li>
-          <li v-if="players.length" @click="toggleNightOrder">
-            Night order
-            <em>
-              <font-awesome-icon
-                :icon="[
-                  'fas',
-                  grimoire.isNightOrder ? 'check-square' : 'square',
-                ]"
-              />
-            </em>
-          </li>
-          <li v-if="players.length">
-            Zoom
-            <em>
-              <font-awesome-icon
-                icon="search-minus"
-                @click="setZoom(grimoire.zoom - 1)"
-              />
-              {{ Math.round(100 + grimoire.zoom * 10) }}%
-              <font-awesome-icon
-                icon="search-plus"
-                @click="setZoom(grimoire.zoom + 1)"
-              />
-            </em>
-          </li>
-          <li @click="setBackground">
-            Background image
-            <em><font-awesome-icon icon="image" /></em>
-          </li>
-          <li v-if="!edition.isOfficial" @click="imageOptIn">
-            <small>Show Custom Images</small>
-            <em
-              ><font-awesome-icon
-                :icon="[
-                  'fas',
-                  grimoire.isImageOptIn ? 'check-square' : 'square',
-                ]"
-            /></em>
-          </li>
-          <li @click="toggleStatic">
-            Disable Animations
-            <em
-              ><font-awesome-icon
-                :icon="['fas', grimoire.isStatic ? 'check-square' : 'square']"
-            /></em>
-          </li>
-          <li @click="toggleMuted">
-            Mute Sounds
-            <em
-              ><font-awesome-icon
-                :icon="['fas', grimoire.isMuted ? 'volume-mute' : 'volume-up']"
-            /></em>
-          </li>
-        </template>
-
-        <template v-if="tab === 'session'">
-          <!-- Session -->
-          <li v-if="session.sessionId" class="headline">
-            {{ session.isSpectator ? "Playing" : "Hosting" }}
-          </li>
-          <li v-else class="headline">Live Session</li>
-          <template v-if="!session.sessionId">
-            <li @click="hostSession">Host (Storyteller)<em>[H]</em></li>
-            <li @click="joinSession">Join (Player)<em>[J]</em></li>
-          </template>
-          <template v-else>
-            <li v-if="session.ping">
-              Delay to {{ session.isSpectator ? "host" : "players" }}
-              <em>{{ session.ping }}ms</em>
-            </li>
-            <li @click="copySessionUrl">
-              Copy player link
-              <em><font-awesome-icon icon="copy" /></em>
-            </li>
-            <li v-if="!session.isSpectator" @click="distributeRoles">
-              Send Characters
-              <em><font-awesome-icon icon="theater-masks" /></em>
-            </li>
-            <li
-              v-if="session.voteHistory.length || !session.isSpectator"
-              @click="toggleModal('voteHistory')"
-            >
-              Vote history<em>[V]</em>
-            </li>
-            <li @click="leaveSession">
-              Leave Session
-              <em>{{ session.sessionId }}</em>
-            </li>
-          </template>
-        </template>
-
-        <template v-if="tab === 'players' && !session.isSpectator">
-          <!-- Users -->
-          <li class="headline">Players</li>
-          <li v-if="players.length < 20" @click="addPlayer">Add<em>[A]</em></li>
-          <li v-if="players.length > 2" @click="randomizeSeatings">
-            Randomize
-            <em><font-awesome-icon icon="dice" /></em>
-          </li>
-          <li v-if="players.length" @click="clearPlayers">
-            Remove all
-            <em><font-awesome-icon icon="trash-alt" /></em>
-          </li>
-        </template>
-
-        <template v-if="tab === 'characters'">
-          <!-- Characters -->
-          <li class="headline">Characters</li>
-          <li v-if="!session.isSpectator" @click="toggleModal('edition')">
-            Select Edition
-            <em>[E]</em>
-          </li>
-          <li
-            v-if="!session.isSpectator && players.length > 4"
-            @click="toggleModal('roles')"
-          >
-            Choose & Assign
-            <em>[C]</em>
-          </li>
-          <li v-if="!session.isSpectator" @click="toggleModal('fabled')">
-            Add Fabled
-            <em><font-awesome-icon icon="dragon" /></em>
-          </li>
-          <li v-if="players.length" @click="clearRoles">
-            Remove all
-            <em><font-awesome-icon icon="trash-alt" /></em>
-          </li>
-        </template>
-
-        <template v-if="tab === 'help'">
-          <!-- Help -->
-          <li class="headline">Help</li>
-          <li @click="toggleModal('reference')">
-            Reference Sheet
-            <em>[R]</em>
-          </li>
-          <li @click="toggleModal('nightOrder')">
-            Night Order Sheet
-            <em>[N]</em>
-          </li>
-          <li @click="toggleModal('gameState')">
-            Game State JSON
-            <em><font-awesome-icon icon="file-code" /></em>
-          </li>
-          <li>
-            <a href="https://discord.gg/Gd7ybwWbFk" target="_blank">
-              Join Discord
-            </a>
-            <em>
-              <a href="https://discord.gg/Gd7ybwWbFk" target="_blank">
-                <font-awesome-icon :icon="['fab', 'discord']" />
-              </a>
-            </em>
-          </li>
-          <li>
-            <a href="https://github.com/bra1n/townsquare" target="_blank">
-              Source code
-            </a>
-            <em>
-              <a href="https://github.com/bra1n/townsquare" target="_blank">
-                <font-awesome-icon :icon="['fab', 'github']" />
-              </a>
-            </em>
-          </li>
-        </template>
-      </ul>
+    <div class="status-bar">
+      <slot name="status"></slot>
+      <button
+        v-show="session.voteHistory.length && session.sessionId"
+        class="chip"
+        :title="`${session.voteHistory.length} recent ${
+          session.voteHistory.length == 1 ? 'nomination' : 'nominations'
+        }`"
+        @click="toggleModal('voteHistory')"
+      >
+        <font-awesome-icon icon="book-skull" />
+        {{ session.voteHistory.length }}
+      </button>
+      <button
+        v-if="session.sessionId"
+        class="chip session"
+        :class="sessionState"
+        :title="sessionTitle"
+        @click="openTab('session')"
+      >
+        <span class="dot"></span>
+        <span class="label">{{ sessionLabel }}</span>
+        <span class="count">
+          <font-awesome-icon icon="user-group" />
+          {{ session.playerCount }}
+        </span>
+      </button>
+      <button
+        class="chip menu-button"
+        :class="{ open: grimoire.isMenuOpen }"
+        aria-label="Menu"
+        @click="toggleMenu"
+      >
+        <font-awesome-icon :icon="grimoire.isMenuOpen ? 'xmark' : 'bars'" />
+      </button>
     </div>
+
+    <Transition name="drawer">
+      <div
+        v-if="grimoire.isMenuOpen"
+        class="drawer-backdrop"
+        @click.self="closeMenu"
+      >
+        <aside class="drawer panel">
+          <nav class="tabs">
+            <button
+              v-for="item in tabs"
+              :key="item.id"
+              :class="{ active: tab === item.id }"
+              @click="tab = item.id"
+            >
+              <font-awesome-icon :icon="item.icon" />
+              <span>{{ item.label }}</span>
+            </button>
+          </nav>
+
+          <div class="drawer-body">
+            <section v-if="tab === 'grimoire'">
+              <button
+                v-if="players.length"
+                class="item"
+                @click="toggleGrimoire"
+              >
+                <font-awesome-icon
+                  class="lead"
+                  :icon="grimoire.isPublic ? 'eye' : 'eye-slash'"
+                />
+                <span class="text">
+                  {{ grimoire.isPublic ? "Show grimoire" : "Hide grimoire" }}
+                  <small>{{
+                    grimoire.isPublic
+                      ? "Reveal characters and reminders"
+                      : "Back to the public town square"
+                  }}</small>
+                </span>
+                <kbd>G</kbd>
+              </button>
+              <button
+                v-if="!session.isSpectator"
+                class="item"
+                @click="toggleNight"
+              >
+                <font-awesome-icon
+                  class="lead"
+                  :icon="grimoire.isNight ? 'sun' : 'moon'"
+                />
+                <span class="text">
+                  {{ grimoire.isNight ? "Switch to day" : "Switch to night" }}
+                </span>
+                <kbd>S</kbd>
+              </button>
+              <button
+                v-if="players.length"
+                class="item"
+                role="switch"
+                :aria-checked="grimoire.isNightOrder"
+                @click="toggleNightOrder"
+              >
+                <font-awesome-icon class="lead" icon="list-ol" />
+                <span class="text">Night order on tokens</span>
+                <span class="switch" :class="{ on: grimoire.isNightOrder }" />
+              </button>
+              <div v-if="players.length" class="item static">
+                <font-awesome-icon class="lead" icon="magnifying-glass" />
+                <span class="text">Token size</span>
+                <span class="stepper">
+                  <button
+                    aria-label="Smaller"
+                    @click="setZoom(grimoire.zoom - 1)"
+                  >
+                    <font-awesome-icon icon="minus" />
+                  </button>
+                  <output>{{ Math.round(100 + grimoire.zoom * 10) }}%</output>
+                  <button
+                    aria-label="Bigger"
+                    @click="setZoom(grimoire.zoom + 1)"
+                  >
+                    <font-awesome-icon icon="plus" />
+                  </button>
+                </span>
+              </div>
+              <button class="item" @click="setBackground">
+                <font-awesome-icon class="lead" icon="image" />
+                <span class="text">Background image</span>
+              </button>
+              <button
+                v-if="!edition.isOfficial"
+                class="item"
+                role="switch"
+                :aria-checked="grimoire.isImageOptIn"
+                @click="imageOptIn"
+              >
+                <font-awesome-icon class="lead" icon="images" />
+                <span class="text">Custom images</span>
+                <span class="switch" :class="{ on: grimoire.isImageOptIn }" />
+              </button>
+              <button
+                class="item"
+                role="switch"
+                :aria-checked="!grimoire.isStatic"
+                @click="toggleStatic"
+              >
+                <font-awesome-icon class="lead" icon="wand-magic-sparkles" />
+                <span class="text">Animations</span>
+                <span class="switch" :class="{ on: !grimoire.isStatic }" />
+              </button>
+              <button
+                class="item"
+                role="switch"
+                :aria-checked="!grimoire.isMuted"
+                @click="toggleMuted"
+              >
+                <font-awesome-icon
+                  class="lead"
+                  :icon="grimoire.isMuted ? 'volume-xmark' : 'volume-high'"
+                />
+                <span class="text">Sounds</span>
+                <span class="switch" :class="{ on: !grimoire.isMuted }" />
+              </button>
+            </section>
+
+            <section v-if="tab === 'session'">
+              <template v-if="!session.sessionId">
+                <p class="hint">
+                  Run the game live: the Storyteller hosts, players join with a
+                  link.
+                </p>
+                <button class="item" @click="hostSession">
+                  <font-awesome-icon class="lead" icon="hat-wizard" />
+                  <span class="text">
+                    Host a game
+                    <small>You are the Storyteller</small>
+                  </span>
+                  <kbd>H</kbd>
+                </button>
+                <button class="item" @click="joinSession">
+                  <font-awesome-icon class="lead" icon="right-to-bracket" />
+                  <span class="text">
+                    Join a game
+                    <small>Paste the link from your Storyteller</small>
+                  </span>
+                  <kbd>J</kbd>
+                </button>
+              </template>
+              <template v-else>
+                <div class="status-card" :class="sessionState">
+                  <span class="dot"></span>
+                  <div>
+                    <strong>{{ sessionLabel }}</strong>
+                    <small>
+                      Session “{{ session.sessionId }}” ·
+                      {{ session.playerCount }} connected
+                      <template v-if="session.ping">
+                        · {{ session.ping }} ms
+                      </template>
+                    </small>
+                  </div>
+                </div>
+                <slot name="session"></slot>
+                <button class="item" @click="copySessionUrl">
+                  <font-awesome-icon class="lead" icon="link" />
+                  <span class="text">
+                    Copy player link
+                    <small class="link">{{ playerLink }}</small>
+                  </span>
+                </button>
+                <button
+                  v-if="!session.isSpectator"
+                  class="item"
+                  @click="distributeRoles"
+                >
+                  <font-awesome-icon class="lead" icon="paper-plane" />
+                  <span class="text">
+                    Send characters
+                    <small>Every seated player sees their character</small>
+                  </span>
+                </button>
+                <button
+                  v-if="session.voteHistory.length || !session.isSpectator"
+                  class="item"
+                  @click="openModal('voteHistory')"
+                >
+                  <font-awesome-icon class="lead" icon="book-skull" />
+                  <span class="text">Vote history</span>
+                  <kbd>V</kbd>
+                </button>
+                <button class="item danger" @click="leaveSession">
+                  <font-awesome-icon class="lead" icon="right-from-bracket" />
+                  <span class="text">Leave the session</span>
+                </button>
+              </template>
+            </section>
+
+            <section v-if="tab === 'players' && !session.isSpectator">
+              <button
+                class="item"
+                :disabled="players.length >= 20"
+                @click="addPlayer"
+              >
+                <font-awesome-icon class="lead" icon="user-plus" />
+                <span class="text">Add a player</span>
+                <kbd>A</kbd>
+              </button>
+              <button
+                class="item"
+                :disabled="players.length < 3"
+                @click="randomizeSeatings"
+              >
+                <font-awesome-icon class="lead" icon="shuffle" />
+                <span class="text">Shuffle the seats</span>
+              </button>
+              <button
+                class="item danger"
+                :disabled="!players.length"
+                @click="clearPlayers"
+              >
+                <font-awesome-icon class="lead" icon="trash-can" />
+                <span class="text">Remove all players</span>
+              </button>
+            </section>
+
+            <section v-if="tab === 'characters'">
+              <template v-if="!session.isSpectator">
+                <button class="item" @click="openModal('edition')">
+                  <font-awesome-icon class="lead" icon="book" />
+                  <span class="text">
+                    Choose the script
+                    <small>{{ edition.name || "Custom script" }}</small>
+                  </span>
+                  <kbd>E</kbd>
+                </button>
+                <button
+                  class="item"
+                  :disabled="players.length < 5"
+                  @click="openModal('roles')"
+                >
+                  <font-awesome-icon class="lead" icon="dice" />
+                  <span class="text">
+                    Choose and assign characters
+                    <small v-if="players.length < 5">
+                      Needs at least 5 players
+                    </small>
+                  </span>
+                  <kbd>C</kbd>
+                </button>
+                <button class="item" @click="openModal('fabled')">
+                  <font-awesome-icon class="lead" icon="dragon" />
+                  <span class="text">Add Fabled</span>
+                </button>
+              </template>
+              <button
+                class="item danger"
+                :disabled="!players.length"
+                @click="clearRoles"
+              >
+                <font-awesome-icon class="lead" icon="trash-can" />
+                <span class="text">Remove all characters</span>
+              </button>
+            </section>
+
+            <section v-if="tab === 'help'">
+              <button class="item" @click="openModal('reference')">
+                <font-awesome-icon class="lead" icon="scroll" />
+                <span class="text">Character reference</span>
+                <kbd>R</kbd>
+              </button>
+              <button class="item" @click="openModal('nightOrder')">
+                <font-awesome-icon class="lead" icon="moon" />
+                <span class="text">Night order sheet</span>
+                <kbd>N</kbd>
+              </button>
+              <button class="item" @click="openModal('gameState')">
+                <font-awesome-icon class="lead" icon="file-code" />
+                <span class="text">Game state JSON</span>
+              </button>
+              <a
+                class="item"
+                href="https://github.com/artoftheblue/townsquare"
+                target="_blank"
+              >
+                <font-awesome-icon class="lead" :icon="['fab', 'github']" />
+                <span class="text">
+                  Source code
+                  <small>Fork of bra1n/townsquare</small>
+                </span>
+              </a>
+              <a
+                class="item"
+                href="https://discord.gg/Gd7ybwWbFk"
+                target="_blank"
+              >
+                <font-awesome-icon class="lead" :icon="['fab', 'discord']" />
+                <span class="text">Town Square Discord</span>
+              </a>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <script>
 import { mapMutations, mapState } from "vuex";
+import { askConfirm, askText, toast } from "../ui.js";
 
 export default {
-  computed: {
-    ...mapState(["grimoire", "session", "edition"]),
-    ...mapState("players", ["players"]),
-  },
   data() {
     return {
       tab: "grimoire",
     };
   },
+  computed: {
+    ...mapState(["grimoire", "session", "edition"]),
+    ...mapState("players", ["players"]),
+    tabs() {
+      return [
+        { id: "grimoire", label: "Grimoire", icon: "book-open" },
+        { id: "session", label: "Live", icon: "tower-broadcast" },
+        ...(this.session.isSpectator
+          ? []
+          : [{ id: "players", label: "Players", icon: "users" }]),
+        { id: "characters", label: "Characters", icon: "masks-theater" },
+        { id: "help", label: "Help", icon: "circle-question" },
+      ];
+    },
+    sessionState() {
+      if (this.session.isWaitingForHost) return "waiting";
+      if (this.session.isReconnecting) return "reconnecting";
+      return this.session.isSpectator ? "playing" : "hosting";
+    },
+    sessionLabel() {
+      return {
+        waiting: "Waiting for the Storyteller",
+        reconnecting: "Reconnecting…",
+        playing: "Playing",
+        hosting: "Hosting",
+      }[this.sessionState];
+    },
+    sessionTitle() {
+      return `${this.session.playerCount} other players in this session${
+        this.session.ping ? ` (${this.session.ping} ms)` : ""
+      }`;
+    },
+    playerLink() {
+      return window.location.href.split("#")[0] + "#" + this.session.sessionId;
+    },
+  },
   methods: {
-    setBackground() {
-      const background = prompt("Enter custom background URL");
-      if (background || background === "") {
+    openTab(tab) {
+      this.tab = tab;
+      if (!this.grimoire.isMenuOpen) this.toggleMenu();
+    },
+    closeMenu() {
+      if (this.grimoire.isMenuOpen) this.toggleMenu();
+    },
+    openModal(name) {
+      this.closeMenu();
+      this.toggleModal(name);
+    },
+    async setBackground() {
+      const background = await askText("Background image", {
+        message:
+          "Paste a link to an image or video. Leave it empty for the default.",
+        value: this.grimoire.background || "",
+        placeholder: "https://…",
+      });
+      if (background !== null) {
         this.$store.commit("setBackground", background);
       }
     },
-    hostSession() {
+    async hostSession() {
       if (this.session.sessionId) return;
-      const sessionId = prompt(
-        "Enter a channel number / name for your session",
-        Math.round(Math.random() * 10000),
-      );
-      if (sessionId) {
-        this.$store.commit("session/clearVoteHistory");
-        this.$store.commit("session/setSpectator", false);
-        this.$store.commit("session/setSessionId", sessionId);
-        this.copySessionUrl();
+      this.closeMenu();
+      const sessionId = await askText("Host a live game", {
+        message:
+          "Pick a session name. The player link ends with it, so reuse the name to keep the same link.",
+        value:
+          localStorage.getItem("lastSessionName") ||
+          String(Math.round(Math.random() * 10000)),
+        confirm: "Start hosting",
+      });
+      if (!sessionId) return;
+      this.$store.commit("session/clearVoteHistory");
+      this.$store.commit("session/setSpectator", false);
+      this.$store.commit("session/setSessionId", sessionId);
+      localStorage.setItem("lastSessionName", this.session.sessionId);
+      this.copySessionUrl();
+    },
+    async copySessionUrl() {
+      try {
+        await navigator.clipboard.writeText(this.playerLink);
+        toast("Player link copied", { kind: "success" });
+      } catch {
+        await askText("Player link", {
+          message: "Copy this link and send it to your players.",
+          value: this.playerLink,
+          confirm: "Done",
+          cancel: "",
+        });
       }
     },
-    copySessionUrl() {
-      const url = window.location.href.split("#")[0];
-      const link = url + "#" + this.session.sessionId;
-      navigator.clipboard.writeText(link);
-    },
-    distributeRoles() {
+    async distributeRoles() {
       if (this.session.isSpectator) return;
-      const popup =
-        "Do you want to distribute assigned characters to all SEATED players?";
-      if (confirm(popup)) {
-        this.$store.commit("session/distributeRoles", true);
-        setTimeout(
-          (() => {
-            this.$store.commit("session/distributeRoles", false);
-          }).bind(this),
-          2000,
-        );
-      }
+      const send = await askConfirm("Send characters?", {
+        message: "Every seated player sees the character you gave them.",
+        confirm: "Send",
+      });
+      if (!send) return;
+      this.$store.commit("session/distributeRoles", true);
+      setTimeout(() => {
+        this.$store.commit("session/distributeRoles", false);
+      }, 2000);
+      toast("Characters sent", { kind: "success" });
     },
-    imageOptIn() {
-      const popup =
-        "Are you sure you want to allow custom images? A malicious script file author might track your IP address this way.";
-      if (this.grimoire.isImageOptIn || confirm(popup)) {
+    async imageOptIn() {
+      if (
+        this.grimoire.isImageOptIn ||
+        (await askConfirm("Show custom images?", {
+          message:
+            "A malicious script author could track your IP address through custom images.",
+          confirm: "Show them",
+          danger: true,
+        }))
+      ) {
         this.toggleImageOptIn();
       }
     },
-    joinSession() {
+    async joinSession() {
       if (this.session.sessionId) return this.leaveSession();
-      let sessionId = prompt(
-        "Enter the channel number / name of the session you want to join",
-      );
+      this.closeMenu();
+      let sessionId = await askText("Join a live game", {
+        message: "Paste the player link, or type the session name.",
+        placeholder: "Link or session name",
+        confirm: "Join",
+      });
       if (sessionId && sessionId.match(/^https?:\/\//i)) {
         const link = new URL(sessionId);
         const here = new URLSearchParams(window.location.search);
@@ -304,38 +492,52 @@ export default {
         this.$store.commit("session/setSessionId", sessionId);
       }
     },
-    leaveSession() {
-      if (confirm("Are you sure you want to leave the active live game?")) {
+    async leaveSession() {
+      const leave = await askConfirm("Leave the live game?", {
+        confirm: "Leave",
+        danger: true,
+      });
+      if (leave) {
         this.$store.commit("session/setSpectator", false);
         this.$store.commit("session/setSessionId", "");
       }
     },
-    addPlayer() {
+    async addPlayer() {
       if (this.session.isSpectator) return;
       if (this.players.length >= 20) return;
-      const name = prompt("Player name");
+      const name = await askText("Add a player", {
+        placeholder: "Name",
+        confirm: "Add",
+      });
       if (name) {
         this.$store.commit("players/add", name);
       }
     },
-    randomizeSeatings() {
+    async randomizeSeatings() {
       if (this.session.isSpectator) return;
-      if (confirm("Are you sure you want to randomize seatings?")) {
+      if (await askConfirm("Shuffle the seats?", { confirm: "Shuffle" })) {
         this.$store.dispatch("players/randomize");
       }
     },
-    clearPlayers() {
+    async clearPlayers() {
       if (this.session.isSpectator) return;
-      if (confirm("Are you sure you want to remove all players?")) {
-        // abort vote if in progress
-        if (this.session.nomination) {
-          this.$store.commit("session/nomination");
-        }
-        this.$store.commit("players/clear");
+      const remove = await askConfirm("Remove all players?", {
+        confirm: "Remove all",
+        danger: true,
+      });
+      if (!remove) return;
+      if (this.session.nomination) {
+        this.$store.commit("session/nomination");
       }
+      this.$store.commit("players/clear");
     },
-    clearRoles() {
-      if (confirm("Are you sure you want to remove all player roles?")) {
+    async clearRoles() {
+      const remove = await askConfirm("Remove all characters?", {
+        message: "Every token goes back to empty.",
+        confirm: "Remove all",
+        danger: true,
+      });
+      if (remove) {
         this.$store.dispatch("players/clearRoles");
       }
     },
@@ -360,178 +562,321 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@use "../vars.scss" as *;
-
-// success animation
-@keyframes greenToWhite {
-  from {
-    color: green;
-  }
-  to {
-    color: white;
-  }
-}
-
-// Controls
 #controls {
   position: absolute;
-  right: 3px;
-  top: 3px;
-  text-align: right;
-  padding-right: 50px;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
   z-index: 75;
+}
 
-  svg {
-    filter: drop-shadow(0 0 5px rgba(0, 0, 0, 1));
-    &.success {
-      animation: greenToWhite 1s normal forwards;
-      animation-iteration-count: 1;
-    }
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  font: inherit;
+  font-size: 0.85em;
+  color: white;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition:
+    transform 150ms,
+    background 150ms;
+  &:hover {
+    background: rgba(40, 40, 52, 0.95);
   }
-
-  > span {
-    display: inline-block;
-    cursor: pointer;
-    z-index: 5;
-    margin-top: 7px;
-    margin-left: 10px;
-  }
-
-  span.nomlog-summary {
-    color: $townsfolk;
-  }
-
-  span.session {
-    color: $demon;
-    &.spectator {
-      color: $townsfolk;
-    }
-    &.reconnecting {
-      animation: blink 1s infinite;
-    }
+  &:active {
+    transform: scale(0.95);
   }
 }
 
-@keyframes blink {
+.menu-button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  font-size: 1em;
+}
+
+.session .count {
+  opacity: 0.75;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 8px currentColor;
+  color: var(--danger);
+  .playing & {
+    background: var(--accent);
+    color: var(--accent);
+  }
+  .reconnecting &,
+  .waiting & {
+    background: var(--warn);
+    color: var(--warn);
+    animation: pulse 1s infinite;
+  }
+}
+
+@keyframes pulse {
   50% {
-    opacity: 0.5;
-    color: gray;
+    opacity: 0.3;
   }
 }
 
-.menu {
-  width: 220px;
-  transform-origin: 200px 22px;
-  transition: transform 500ms cubic-bezier(0.68, -0.55, 0.27, 1.55);
-  transform: rotate(-90deg);
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.drawer {
   position: absolute;
-  right: 0;
-  top: 0;
+  top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+  right: max(8px, env(safe-area-inset-right));
+  width: 340px;
+  max-height: calc(100dvh - 72px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: top right;
+}
 
-  &.open {
-    transform: rotate(0deg);
-  }
-
-  > svg {
-    cursor: pointer;
-    background: rgba(0, 0, 0, 0.5);
-    border: 3px solid black;
-    width: 40px;
-    height: 50px;
-    margin-bottom: -8px;
-    border-bottom: 0;
-    border-radius: 10px 10px 0 0;
-    padding: 5px 5px 15px;
-  }
-
-  a {
-    color: white;
-    text-decoration: none;
-    &:hover {
-      color: red;
-    }
-  }
-
-  ul {
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--panel-border);
+  button {
+    flex: 1;
     display: flex;
-    list-style-type: none;
-    padding: 0;
-    margin: 0;
     flex-direction: column;
-    overflow: hidden;
-    box-shadow: 0 0 10px black;
-    border: 3px solid black;
-    border-radius: 10px 0 10px 10px;
-
-    li {
-      padding: 2px 5px;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 2px 6px;
+    font: inherit;
+    font-size: 0.68em;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.55);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+      color 150ms,
+      background 150ms;
+    svg {
+      font-size: 1.6em;
+    }
+    &:hover {
       color: white;
-      text-align: left;
-      background: rgba(0, 0, 0, 0.7);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 30px;
+    }
+    &.active {
+      color: white;
+      background: rgba(255, 255, 255, 0.1);
+    }
+  }
+}
 
-      &.tabs {
-        display: flex;
-        padding: 0;
-        svg {
-          flex-grow: 1;
-          flex-shrink: 0;
-          height: 35px;
-          border-bottom: 3px solid black;
-          border-right: 3px solid black;
-          padding: 5px 0;
-          cursor: pointer;
-          transition: color 250ms;
-          &:hover {
-            color: red;
-          }
-          &:last-child {
-            border-right: 0;
-          }
-        }
-        &.grimoire .fa-book-open,
-        &.players .fa-users,
-        &.characters .fa-masks-theater,
-        &.session .fa-tower-broadcast,
-        &.help .fa-question {
-          background: linear-gradient(
-            to bottom,
-            $townsfolk 0%,
-            rgba(0, 0, 0, 0.5) 100%
-          );
-        }
-      }
+.drawer-body {
+  overflow-y: auto;
+  padding: 6px;
+}
 
-      &:not(.headline):not(.tabs):hover {
-        cursor: pointer;
-        color: red;
-      }
+.hint {
+  margin: 6px 10px 8px;
+  font-size: 0.85em;
+  color: rgba(255, 255, 255, 0.65);
+}
 
-      em {
-        flex-grow: 0;
-        font-style: normal;
-        margin-left: 10px;
-        font-size: 80%;
+.item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: white;
+  font: inherit;
+  font-size: 0.95em;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 120ms;
+  &:hover:not(.static, :disabled) {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  &.static {
+    cursor: default;
+  }
+  .lead {
+    width: 20px;
+    flex: none;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+    small {
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 0.8em;
+      &.link {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
+  }
+  &.danger,
+  &.danger .lead {
+    color: #ff6b6b;
+  }
+}
 
-    .headline {
-      font-family: PiratesBay, sans-serif;
-      letter-spacing: 1px;
-      padding: 0 10px;
-      text-align: center;
-      justify-content: center;
-      background: linear-gradient(
-        to right,
-        $townsfolk 0%,
-        rgba(0, 0, 0, 0.5) 20%,
-        rgba(0, 0, 0, 0.5) 80%,
-        $demon 100%
-      );
+kbd {
+  font: inherit;
+  font-size: 0.72em;
+  min-width: 22px;
+  padding: 2px 6px;
+  text-align: center;
+  border-radius: 5px;
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-bottom-width: 2px;
+  @media (hover: none) {
+    display: none;
+  }
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background 200ms;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 200ms;
+  }
+  &.on {
+    background: var(--accent);
+    &::after {
+      transform: translateX(16px);
     }
+  }
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  button {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: white;
+    cursor: pointer;
+    &:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+  }
+  output {
+    min-width: 3.2em;
+    text-align: center;
+    font-size: 0.9em;
+  }
+}
+
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 4px 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  strong {
+    display: block;
+  }
+  small {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.8em;
+  }
+}
+
+.drawer-enter-active,
+.drawer-leave-active {
+  transition: opacity 180ms ease;
+  .drawer {
+    transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  }
+}
+.drawer-enter-from,
+.drawer-leave-to {
+  opacity: 0;
+  .drawer {
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+
+@media (max-width: 600px) {
+  .chip.session .label {
+    display: none;
+  }
+  .drawer-backdrop {
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .drawer {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 85dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .drawer-enter-from .drawer,
+  .drawer-leave-to .drawer {
+    transform: translateY(100%);
   }
 }
 </style>

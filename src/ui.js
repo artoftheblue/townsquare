@@ -1,0 +1,44 @@
+import { reactive } from "vue";
+
+export const ui = reactive({ dialog: null, toasts: [] });
+
+let nextId = 0;
+
+function open(dialog) {
+  if (ui.dialog) ui.dialog.resolve(dialog.input ? null : false);
+  return new Promise((resolve) => {
+    ui.dialog = { ...dialog, id: ++nextId, resolve };
+  });
+}
+
+export function closeDialog(result) {
+  const dialog = ui.dialog;
+  if (!dialog) return;
+  ui.dialog = null;
+  dialog.resolve(result);
+}
+
+export const askText = (title, options = {}) =>
+  open({
+    title,
+    input: true,
+    value: "",
+    confirm: "OK",
+    cancel: "Cancel",
+    ...options,
+  });
+
+export const askConfirm = (title, options = {}) =>
+  open({ title, confirm: "Yes", cancel: "Cancel", ...options });
+
+export const tell = (title, options = {}) =>
+  open({ title, confirm: "OK", ...options });
+
+export function toast(text, options = {}) {
+  const item = { id: ++nextId, text, kind: options.kind || "info" };
+  ui.toasts.push(item);
+  setTimeout(() => {
+    const index = ui.toasts.indexOf(item);
+    if (index >= 0) ui.toasts.splice(index, 1);
+  }, options.duration || 3500);
+}

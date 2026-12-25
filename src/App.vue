@@ -35,6 +35,8 @@
     <NightOrderModal />
     <VoteHistoryModal />
     <GameStateModal />
+    <AppDialog />
+    <Toasts />
     <Gradients />
     <span id="version">v{{ version }}</span>
   </div>
@@ -56,9 +58,13 @@ import NightOrderModal from "./components/modals/NightOrderModal.vue";
 import FabledModal from "@/components/modals/FabledModal.vue";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
 import GameStateModal from "@/components/modals/GameStateModal.vue";
+import AppDialog from "./components/AppDialog.vue";
+import Toasts from "./components/Toasts.vue";
 
 export default {
   components: {
+    AppDialog,
+    Toasts,
     GameStateModal,
     VoteHistoryModal,
     FabledModal,
@@ -83,8 +89,14 @@ export default {
     };
   },
   methods: {
-    keyup({ key, ctrlKey, metaKey }) {
-      if (ctrlKey || metaKey) return;
+    keyup({ key, ctrlKey, metaKey, altKey, target }) {
+      if (ctrlKey || metaKey || altKey) return;
+      if (
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+        target.isContentEditable
+      ) {
+        return;
+      }
       switch (key.toLocaleLowerCase()) {
         case "g":
           this.$store.commit("toggleGrimoire");
@@ -122,6 +134,7 @@ export default {
           this.$refs.menu.toggleNight();
           break;
         case "escape":
+          if (this.grimoire.isMenuOpen) this.$store.commit("toggleMenu");
           this.$store.commit("toggleModal");
       }
     },

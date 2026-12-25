@@ -124,37 +124,39 @@
             "
             @click="changePronouns"
           >
-            <font-awesome-icon icon="venus-mars" />Change Pronouns
+            <font-awesome-icon icon="venus-mars" />Pronouns
           </li>
           <template v-if="!session.isSpectator">
             <li @click="changeName">
-              <font-awesome-icon icon="user-edit" />Rename
+              <font-awesome-icon icon="user-pen" />Rename
             </li>
+            <li class="separator"></li>
             <li :class="{ disabled: session.lockedVote }" @click="movePlayer()">
-              <font-awesome-icon icon="redo-alt" />
-              Move player
+              <font-awesome-icon icon="rotate-right" />Move to another seat
             </li>
             <li :class="{ disabled: session.lockedVote }" @click="swapPlayer()">
-              <font-awesome-icon icon="exchange-alt" />
-              Swap seats
-            </li>
-            <li :class="{ disabled: session.lockedVote }" @click="removePlayer">
-              <font-awesome-icon icon="times-circle" />
-              Remove
+              <font-awesome-icon icon="right-left" />Swap seats
             </li>
             <li
               v-if="player.id && session.sessionId"
               @click="updatePlayer('id', '', true)"
             >
-              <font-awesome-icon icon="chair" />
-              Empty seat
+              <font-awesome-icon icon="chair" />Empty the seat
             </li>
             <template v-if="!session.nomination">
+              <li class="separator"></li>
               <li @click="nominatePlayer()">
-                <font-awesome-icon icon="hand-point-right" />
-                Nomination
+                <font-awesome-icon icon="hand-point-right" />Nominate
               </li>
             </template>
+            <li class="separator"></li>
+            <li
+              class="danger"
+              :class="{ disabled: session.lockedVote }"
+              @click="removePlayer"
+            >
+              <font-awesome-icon icon="circle-xmark" />Remove player
+            </li>
           </template>
           <li
             v-if="session.isSpectator"
@@ -162,11 +164,11 @@
             @click="claimSeat"
           >
             <font-awesome-icon icon="chair" />
-            <template v-if="!player.id"> Claim seat </template>
+            <template v-if="!player.id">Claim this seat</template>
             <template v-else-if="player.id === session.playerId">
-              Vacate seat
+              Leave this seat
             </template>
-            <template v-else> Seat occupied</template>
+            <template v-else>Seat taken</template>
           </li>
         </ul>
       </transition>
@@ -201,6 +203,7 @@
 </template>
 
 <script>
+import { askText } from "../ui.js";
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
@@ -244,12 +247,30 @@ export default {
       isSwap: false,
     };
   },
+  watch: {
+    isMenuOpen(open) {
+      const action = open ? "addEventListener" : "removeEventListener";
+      document[action]("pointerdown", this.closeOnOutside, true);
+    },
+  },
+  beforeUnmount() {
+    document.removeEventListener("pointerdown", this.closeOnOutside, true);
+  },
   methods: {
-    changePronouns() {
+    closeOnOutside(event) {
+      if (!this.$refs.player.contains(event.target)) {
+        this.isMenuOpen = false;
+      }
+    },
+    async changePronouns() {
       if (this.session.isSpectator && this.player.id !== this.session.playerId)
         return;
-      const pronouns = prompt("Player pronouns", this.player.pronouns);
-      //Only update pronouns if not null (prompt was not cancelled)
+      this.isMenuOpen = false;
+      const pronouns = await askText("Pronouns", {
+        value: this.player.pronouns,
+        placeholder: "they/them",
+        confirm: "Save",
+      });
       if (pronouns !== null) {
         this.updatePlayer("pronouns", pronouns, true);
       }
@@ -277,10 +298,14 @@ export default {
         }
       }
     },
-    changeName() {
+    async changeName() {
       if (this.session.isSpectator) return;
-      const name = prompt("Player name", this.player.name) || this.player.name;
-      this.updatePlayer("name", name, true);
+      this.isMenuOpen = false;
+      const name = await askText("Rename player", {
+        value: this.player.name,
+        confirm: "Rename",
+      });
+      if (name) this.updatePlayer("name", name, true);
     },
     removeReminder(reminder) {
       const reminders = [...this.player.reminders];
@@ -774,42 +799,57 @@ li.move:not(.from) .player .overlay svg.move {
   position: absolute;
   left: 110%;
   bottom: -5px;
+  margin: 0 0 0 15px;
+  min-width: 190px;
+  padding: 6px;
+  list-style: none;
   text-align: left;
   white-space: nowrap;
-  background: rgba(0, 0, 0, 0.5);
-  padding: 2px 5px;
-  border-radius: 10px;
-  border: 3px solid #000;
-  margin-left: 15px;
+  font-size: 1rem;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
   cursor: pointer;
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
 
   &:before {
-    content: " ";
-    width: 0;
-    height: 0;
-    position: absolute;
-    border: 10px solid transparent;
-    border-right-color: black;
-    right: 100%;
-    bottom: 5px;
-    margin-right: 2px;
+    display: none;
   }
 
-  li:hover {
-    color: red;
-  }
-
-  li.disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    transition: background 120ms;
     &:hover {
-      color: white;
+      background: rgba(255, 255, 255, 0.1);
     }
-  }
-
-  svg {
-    margin-right: 2px;
+    svg {
+      width: 16px;
+      margin: 0;
+      color: rgba(255, 255, 255, 0.7);
+    }
+    &.danger,
+    &.danger svg {
+      color: #ff6b6b;
+    }
+    &.separator {
+      height: 1px;
+      padding: 0;
+      margin: 4px 6px;
+      background: rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+    }
+    &.disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      &:hover {
+        background: none;
+      }
+    }
   }
 }
 

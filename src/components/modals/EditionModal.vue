@@ -79,6 +79,7 @@
 </template>
 
 <script>
+import { askText, tell } from "../../ui.js";
 import editionJSON from "../../editions";
 import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
@@ -133,15 +134,18 @@ export default {
             const roles = JSON.parse(reader.result);
             this.parseRoles(roles);
           } catch (e) {
-            alert("Error reading custom script: " + e.message);
+            tell("Could not read the custom script", { message: e.message });
           }
           this.$refs.upload.value = "";
         });
         reader.readAsText(file);
       }
     },
-    promptURL() {
-      const url = prompt("Enter URL to a custom-script.json file");
+    async promptURL() {
+      const url = await askText("Load a script from a link", {
+        placeholder: "https://…/custom-script.json",
+        confirm: "Load",
+      });
       if (url) {
         this.handleURL(url);
       }
@@ -153,7 +157,7 @@ export default {
           const script = await res.json();
           this.parseRoles(script);
         } catch (e) {
-          alert("Error loading custom script: " + e.message);
+          tell("Could not load the custom script", { message: e.message });
         }
       }
     },
@@ -163,7 +167,7 @@ export default {
         const roles = JSON.parse(text);
         this.parseRoles(roles);
       } catch (e) {
-        alert("Error reading custom script: " + e.message);
+        tell("Could not read the custom script", { message: e.message });
       }
     },
     parseRoles(roles) {

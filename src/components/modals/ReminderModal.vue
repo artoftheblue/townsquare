@@ -29,6 +29,7 @@
 </template>
 
 <script>
+import { askText } from "../../ui.js";
 import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
@@ -91,11 +92,14 @@ export default {
     ...mapState("players", ["players"]),
   },
   methods: {
-    addReminder(reminder) {
+    async addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
       let value;
       if (reminder.role === "custom") {
-        const name = prompt("Add a custom reminder note");
+        const name = await askText("Custom reminder", {
+          placeholder: "Reminder text",
+          confirm: "Add",
+        });
         if (!name) return;
         value = [...player.reminders, { role: "custom", name }];
       } else {
