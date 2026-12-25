@@ -12,7 +12,7 @@ const option = (name, fallback) => {
     ? args[i + 1]
     : fallback;
 };
-const flag = name => args.includes("--" + name);
+const flag = (name) => args.includes("--" + name);
 
 if (flag("help")) {
   console.log(`Usage: node server/host.js [options]
@@ -27,7 +27,7 @@ if (flag("help")) {
 }
 
 const SITE = new URL(
-  option("site", require("../package.json").homepage)
+  option("site", require("../package.json").homepage),
 ).href.replace(/[?#].*$/, "");
 const PORT = Number(option("port", process.env.PORT || 8081));
 const PUBLIC_URL = option("public-url", "");
@@ -37,12 +37,12 @@ const BIN_DIR = path.join(__dirname, "bin");
 const children = [];
 let stopping = false;
 
-const log = msg => console.log(`[${new Date().toLocaleTimeString()}] ${msg}`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const log = (msg) => console.log(`[${new Date().toLocaleTimeString()}] ${msg}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function shutdown(code = 0) {
   stopping = true;
-  children.forEach(child => child.exitCode === null && child.kill());
+  children.forEach((child) => child.exitCode === null && child.kill());
   process.exit(code);
 }
 process.on("SIGINT", () => {
@@ -60,7 +60,7 @@ function watch(child, name, logFile) {
   const out = fs.createWriteStream(path.join(__dirname, logFile));
   child.stdout && child.stdout.pipe(out);
   child.stderr && child.stderr.pipe(out);
-  child.on("exit", code => {
+  child.on("exit", (code) => {
     if (!stopping)
       fail(`${name} stopped (exit code ${code}). See server/${logFile}.`);
   });
@@ -68,9 +68,9 @@ function watch(child, name, logFile) {
   return child;
 }
 function probe(url, origin) {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const ws = new WebSocket(url + "host-check/" + Date.now(), { origin });
-    const done = ok => {
+    const done = (ok) => {
       clearTimeout(timer);
       ws.terminate();
       resolve(ok);
@@ -92,7 +92,7 @@ async function waitFor(url, origin, seconds) {
 function download(url, file) {
   return new Promise((resolve, reject) => {
     https
-      .get(url, { headers: { "User-Agent": "townsquare-host" } }, res => {
+      .get(url, { headers: { "User-Agent": "townsquare-host" } }, (res) => {
         if (
           res.statusCode >= 300 &&
           res.statusCode < 400 &&
@@ -112,7 +112,7 @@ function download(url, file) {
           out.close(() => {
             fs.renameSync(tmp, file);
             resolve(file);
-          })
+          }),
         );
         out.on("error", reject);
       })
@@ -130,26 +130,26 @@ async function cloudflared() {
     "win32-x64": "cloudflared-windows-amd64.exe",
     "win32-ia32": "cloudflared-windows-386.exe",
     "linux-x64": "cloudflared-linux-amd64",
-    "linux-arm64": "cloudflared-linux-arm64"
+    "linux-arm64": "cloudflared-linux-arm64",
   };
   const asset = assets[`${process.platform}-${process.arch}`];
   if (!asset) {
     fail(
-      "Install cloudflared first: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
+      "Install cloudflared first: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/",
     );
   }
   const file = path.join(
     BIN_DIR,
-    process.platform === "win32" ? "cloudflared.exe" : "cloudflared"
+    process.platform === "win32" ? "cloudflared.exe" : "cloudflared",
   );
   if (fs.existsSync(file)) return file;
   fs.mkdirSync(BIN_DIR, { recursive: true });
   log("Downloading cloudflared (one time only)…");
   const url = `https://github.com/cloudflare/cloudflared/releases/latest/download/${asset}`;
-  await download(url, file).catch(err =>
+  await download(url, file).catch((err) =>
     fail(
-      `Could not download cloudflared (${err.message}).\nDownload it yourself from ${url}\nand save it as ${file}`
-    )
+      `Could not download cloudflared (${err.message}).\nDownload it yourself from ${url}\nand save it as ${file}`,
+    ),
   );
   fs.chmodSync(file, 0o755);
   return file;
@@ -168,9 +168,9 @@ const providers = {
       "ExitOnForwardFailure=yes",
       "-R",
       `80:localhost:${PORT}`,
-      "nokey@localhost.run"
+      "nokey@localhost.run",
     ],
-    pattern: /https:\/\/[a-z0-9.-]+\.lhr\.life/
+    pattern: /https:\/\/[a-z0-9.-]+\.lhr\.life/,
   }),
   cloudflare: async () => ({
     cmd: await cloudflared(),
@@ -180,30 +180,30 @@ const providers = {
       "--protocol",
       "http2",
       "--url",
-      `http://localhost:${PORT}`
+      `http://localhost:${PORT}`,
     ],
-    pattern: /https:\/\/[a-z0-9-]+\.trycloudflare\.com/
-  })
+    pattern: /https:\/\/[a-z0-9-]+\.trycloudflare\.com/,
+  }),
 };
 
 function runTunnel(provider, onUrl) {
   const out = fs.createWriteStream(path.join(__dirname, "tunnel.log"));
   const start = () => {
     const child = spawn(provider.cmd, provider.args, {
-      stdio: ["ignore", "pipe", "pipe"]
+      stdio: ["ignore", "pipe", "pipe"],
     });
     children.push(child);
-    const scan = chunk => {
+    const scan = (chunk) => {
       out.write(chunk);
       const match = chunk.toString().match(provider.pattern);
       if (match) onUrl(match[0].replace(/^https/, "wss") + "/");
     };
     child.stdout.on("data", scan);
     child.stderr.on("data", scan);
-    child.on("error", err =>
-      fail(`Could not start ${provider.cmd}: ${err.message}`)
+    child.on("error", (err) =>
+      fail(`Could not start ${provider.cmd}: ${err.message}`),
     );
-    child.on("exit", code => {
+    child.on("exit", (code) => {
       if (stopping) return;
       log(`The tunnel closed (exit code ${code}). Reconnecting in 5 seconds…`);
       setTimeout(start, 5000);
@@ -218,8 +218,8 @@ function openBrowser(url) {
     process.platform === "win32" || wsl
       ? ["explorer.exe", [url]]
       : process.platform === "darwin"
-      ? ["open", [url]]
-      : ["xdg-open", [url]];
+        ? ["open", [url]]
+        : ["xdg-open", [url]];
   spawn(cmd, cmdArgs, { stdio: "ignore", detached: true })
     .on("error", () => {})
     .unref();
@@ -239,7 +239,7 @@ function announce(relay, first) {
         "On that page: Live Session, then Host (Storyteller).",
         "The player link it copies already points at this PC.",
         "",
-        "Keep this window open while you play. Ctrl+C stops hosting."
+        "Keep this window open while you play. Ctrl+C stops hosting.",
       ]
     : [
         "The tunnel address changed.",
@@ -247,16 +247,16 @@ function announce(relay, first) {
         `New Storyteller page:  ${link}`,
         "",
         "Open it, then Live Session, then Copy player link,",
-        "and send players the new link. Your grimoire is kept."
+        "and send players the new link. Your grimoire is kept.",
       ];
   console.log(
     "\n  ┌" +
       "─".repeat(60) +
       "\n" +
-      lines.map(line => "  │  " + line).join("\n") +
+      lines.map((line) => "  │  " + line).join("\n") +
       "\n  └" +
       "─".repeat(60) +
-      "\n"
+      "\n",
   );
   if (!flag("no-open")) openBrowser(link);
 }
@@ -270,23 +270,23 @@ function announce(relay, first) {
         ...process.env,
         NODE_ENV: "development",
         PORT: String(PORT),
-        TOWNSQUARE_ORIGIN: origin
+        TOWNSQUARE_ORIGIN: origin,
       },
-      stdio: ["ignore", "pipe", "pipe"]
+      stdio: ["ignore", "pipe", "pipe"],
     }),
     "The relay",
-    "relay.log"
+    "relay.log",
   );
   if (!(await waitFor(`ws://localhost:${PORT}/`, origin, 10))) {
     fail(
-      `The relay did not start. Is port ${PORT} already in use? Try --port 8090.`
+      `The relay did not start. Is port ${PORT} already in use? Try --port 8090.`,
     );
   }
 
   if (PUBLIC_URL) {
     return announce(
       PUBLIC_URL.replace(/^http(s?):\/\//i, "ws$1://").replace(/\/?$/, "/"),
-      true
+      true,
     );
   }
   if (!TUNNEL) {
@@ -297,8 +297,8 @@ function announce(relay, first) {
   if (!providers[TUNNEL]) {
     fail(
       `Unknown tunnel "${TUNNEL}". Use one of: ${Object.keys(providers).join(
-        ", "
-      )}`
+        ", ",
+      )}`,
     );
   }
   log(`Opening a public tunnel through ${TUNNEL}…`);
@@ -307,11 +307,11 @@ function announce(relay, first) {
   const timer = setTimeout(
     () =>
       fail(
-        "The tunnel did not start within 60 seconds. See server/tunnel.log."
+        "The tunnel did not start within 60 seconds. See server/tunnel.log.",
       ),
-    60000
+    60000,
   );
-  runTunnel(provider, async relay => {
+  runTunnel(provider, async (relay) => {
     if (relay === current) return;
     const first = !current;
     current = relay;
@@ -319,15 +319,15 @@ function announce(relay, first) {
     if (!(await waitFor(relay, origin, 60))) {
       if (first) {
         fail(
-          "The tunnel never answered. Check your connection or VPN, or try --tunnel cloudflare."
+          "The tunnel never answered. Check your connection or VPN, or try --tunnel cloudflare.",
         );
       }
       log(
-        "The new tunnel address is not answering yet. Watch for another change."
+        "The new tunnel address is not answering yet. Watch for another change.",
       );
     }
     if (relay !== current) return;
     clearTimeout(timer);
     announce(relay, first);
   });
-})().catch(err => fail(err.stack || String(err)));
+})().catch((err) => fail(err.stack || String(err)));

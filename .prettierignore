@@ -1,0 +1,8 @@
+dist
+public
+node_modules
+server/node_modules
+package-lock.json
+server/package-lock.json
+src/*.json
+*.md
