@@ -102,6 +102,18 @@
                 <span class="text">Night order on tokens</span>
                 <span class="switch" :class="{ on: grimoire.isNightOrder }" />
               </button>
+              <button
+                v-if="!session.isSpectator && players.length"
+                class="item"
+                @click="openTimer"
+              >
+                <font-awesome-icon class="lead" icon="stopwatch" />
+                <span class="text">
+                  Timer
+                  <small>Count down for everyone</small>
+                </span>
+                <kbd>T</kbd>
+              </button>
               <div v-if="players.length" class="item static">
                 <font-awesome-icon class="lead" icon="magnifying-glass" />
                 <span class="text">Token size</span>
@@ -344,7 +356,8 @@
 
 <script>
 import { mapMutations, mapState } from "vuex";
-import { askConfirm, askText, toast } from "../ui.js";
+import { askConfirm, askText, toast, ui } from "../ui.js";
+import { clearTimer } from "../timer.js";
 
 export default {
   data() {
@@ -492,12 +505,17 @@ export default {
         this.$store.commit("session/setSessionId", sessionId);
       }
     },
+    openTimer() {
+      this.closeMenu();
+      ui.timerPanel = true;
+    },
     async leaveSession() {
       const leave = await askConfirm("Leave the live game?", {
         confirm: "Leave",
         danger: true,
       });
       if (leave) {
+        if (this.session.isSpectator) clearTimer(this.$store);
         this.$store.commit("session/setSpectator", false);
         this.$store.commit("session/setSessionId", "");
       }
@@ -575,32 +593,6 @@ export default {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-.chip {
-  font: inherit;
-  font-size: 0.85em;
-  color: white;
-  height: 36px;
-  padding: 0 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: 999px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
-  cursor: pointer;
-  transition:
-    transform 150ms,
-    background 150ms;
-  &:hover {
-    background: rgba(40, 40, 52, 0.95);
-  }
-  &:active {
-    transform: scale(0.95);
-  }
 }
 
 .menu-button {

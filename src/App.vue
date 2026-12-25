@@ -27,7 +27,9 @@
       <TownInfo v-else></TownInfo>
     </transition>
     <TownSquare></TownSquare>
-    <AppMenu ref="menu"></AppMenu>
+    <AppMenu ref="menu">
+      <template #status><TimerChip /></template>
+    </AppMenu>
     <EditionModal />
     <FabledModal />
     <RolesModal />
@@ -60,9 +62,12 @@ import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
 import GameStateModal from "@/components/modals/GameStateModal.vue";
 import AppDialog from "./components/AppDialog.vue";
 import Toasts from "./components/Toasts.vue";
+import TimerChip from "./components/TimerChip.vue";
+import { ui } from "./ui.js";
 
 export default {
   components: {
+    TimerChip,
     AppDialog,
     Toasts,
     GameStateModal,
@@ -133,7 +138,12 @@ export default {
           if (this.session.isSpectator) return;
           this.$refs.menu.toggleNight();
           break;
+        case "t":
+          if (this.session.isSpectator || !this.players.length) return;
+          ui.timerPanel = !ui.timerPanel;
+          break;
         case "escape":
+          ui.timerPanel = false;
           if (this.grimoire.isMenuOpen) this.$store.commit("toggleMenu");
           this.$store.commit("toggleModal");
       }

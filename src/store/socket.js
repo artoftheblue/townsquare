@@ -1,5 +1,6 @@
 import { resolveRelay } from "./relay.js";
 import { tell } from "../ui.js";
+import { toWire, fromWire } from "../timer.js";
 
 class LiveSession {
   constructor(store) {
@@ -242,6 +243,10 @@ class LiveSession {
       case "pronouns":
         this._updatePlayerPronouns(params);
         break;
+      case "timer":
+        if (!this._isSpectator) return;
+        this._store.commit("session/setTimer", fromWire(params));
+        break;
     }
   }
 
@@ -321,6 +326,7 @@ class LiveSession {
         isVoteInProgress: session.isVoteInProgress,
         markedPlayer: session.markedPlayer,
         fabled: fabled.map((f) => (f.isCustom ? f : { id: f.id })),
+        timer: toWire(session.timer),
         ...(session.nomination ? { votes: session.votes } : {}),
       });
     }
@@ -345,6 +351,7 @@ class LiveSession {
       isVoteInProgress,
       markedPlayer,
       fabled,
+      timer,
     } = data;
     const players = this._store.state.players.players;
     // adjust number of players
@@ -399,6 +406,7 @@ class LiveSession {
         isVoteInProgress,
       });
       this._store.commit("session/setMarkedPlayer", markedPlayer);
+      this._store.commit("session/setTimer", fromWire(timer || null));
       this._store.commit("players/setFabled", {
         fabled: fabled.map((f) => this._store.state.fabled.get(f.id) || f),
       });
@@ -771,6 +779,11 @@ class LiveSession {
     this._send("marked", playerIndex);
   }
 
+  sendTimer() {
+    if (this._isSpectator) return;
+    this._send("timer", toWire(this._store.state.session.timer));
+  }
+
   /**
    * Clear the vote history for everyone. ST only
    */
@@ -929,6 +942,9 @@ export default (store) => {
         break;
       case "session/setMarkedPlayer":
         session.setMarked(payload);
+        break;
+      case "session/setTimer":
+        session.sendTimer();
         break;
       case "players/swap":
         session.swapPlayer(payload);

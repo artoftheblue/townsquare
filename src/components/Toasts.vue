@@ -18,6 +18,7 @@ export default {
         info: "circle-info",
         success: "circle-check",
         error: "triangle-exclamation",
+        warn: "hourglass-end",
       },
     };
   },
@@ -55,6 +56,12 @@ export default {
     }
     &.info svg {
       color: #6ea8ff;
+    }
+    &.warn {
+      border-color: var(--warn);
+      svg {
+        color: var(--warn);
+      }
     }
   }
 }

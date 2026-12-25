@@ -64,3 +64,29 @@
     height: 36px;
   }
 }
+
+.chip {
+  font: inherit;
+  font-size: 0.85em;
+  color: white;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition:
+    transform 150ms,
+    background 150ms;
+  &:hover {
+    background: rgba(40, 40, 52, 0.95);
+  }
+  &:active {
+    transform: scale(0.95);
+  }
+}
