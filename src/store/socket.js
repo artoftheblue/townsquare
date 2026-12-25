@@ -1,18 +1,11 @@
-function relayUrl() {
-  const relay = new URLSearchParams(window.location.search).get("relay");
-  if (!relay) {
-    return (
-      import.meta.env.VITE_RELAY_URL || "wss://live.clocktower.online:8080/"
-    );
-  }
-  let url = relay.trim().replace(/^http(s?):\/\//i, "ws$1://");
-  if (!/^wss?:\/\//i.test(url)) url = "wss://" + url;
-  return url.endsWith("/") ? url : url + "/";
-}
+import { resolveRelay } from "./relay.js";
 
 class LiveSession {
   constructor(store) {
-    this._wss = relayUrl();
+    this._wss = null;
+    this._fixedRelay = false;
+    this._failures = 0;
+    this._attempt = 0;
     this._socket = null;
     this._isSpectator = true;
     this._gamestate = [];
@@ -33,8 +26,31 @@ class LiveSession {
    * @param channel
    * @private
    */
-  _open(channel) {
+  async _open(channel) {
     this.disconnect();
+    const attempt = ++this._attempt;
+    if (this._failures > 0) {
+      this._store.commit("session/setReconnecting", true);
+    }
+    if (!this._wss || (!this._fixedRelay && this._failures > 0)) {
+      try {
+        const { url, fixed } = await resolveRelay();
+        this._wss = url;
+        this._fixedRelay = fixed;
+      } catch (e) {
+        console.warn("could not look up the host relay", e);
+      }
+    }
+    if (
+      attempt !== this._attempt ||
+      this._store.state.session.sessionId !== channel
+    ) {
+      return;
+    }
+    if (!this._wss) {
+      this._retry(channel);
+      return;
+    }
     this._socket = new WebSocket(
       this._wss +
         channel +
@@ -42,23 +58,31 @@ class LiveSession {
         (this._isSpectator ? this._store.state.session.playerId : "host"),
     );
     this._socket.addEventListener("message", this._handleMessage.bind(this));
-    this._socket.onopen = this._onOpen.bind(this);
+    this._socket.onopen = () => {
+      this._failures = 0;
+      this._store.commit("session/setReconnecting", false);
+      this._onOpen();
+    };
     this._socket.onclose = (err) => {
       this._socket = null;
       clearInterval(this._pingTimer);
       this._pingTimer = null;
       if (err.code !== 1000) {
-        // connection interrupted, reconnect after 3 seconds
-        this._store.commit("session/setReconnecting", true);
-        this._reconnectTimer = setTimeout(
-          () => this.connect(channel),
-          3 * 1000,
-        );
+        this._retry(channel);
       } else {
         this._store.commit("session/setSessionId", "");
         if (err.reason) alert(err.reason);
       }
     };
+  }
+
+  _retry(channel) {
+    this._failures++;
+    this._store.commit("session/setReconnecting", true);
+    const limit = this._fixedRelay ? 30000 : 60000;
+    const delay = Math.min(3000 * 2 ** Math.min(this._failures - 1, 5), limit);
+    clearTimeout(this._reconnectTimer);
+    this._reconnectTimer = setTimeout(() => this.connect(channel), delay);
   }
 
   /**
@@ -242,6 +266,7 @@ class LiveSession {
    * Close the current session, if any.
    */
   disconnect() {
+    this._attempt++;
     this._pings = {};
     this._store.commit("session/setPlayerCount", 0);
     this._store.commit("session/setPing", 0);

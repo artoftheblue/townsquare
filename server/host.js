@@ -22,6 +22,7 @@ if (flag("help")) {
   --tunnel <name>     localhost.run (default, uses ssh) or cloudflare
   --public-url <url>  Skip the tunnel and use your own public wss:// address
   --no-tunnel         Relay on this PC only (for testing alone)
+  --no-stable-link    Put the tunnel address in the player link instead of a gist
   --no-open           Do not open the browser`);
   process.exit(0);
 }
@@ -45,11 +46,17 @@ function shutdown(code = 0) {
   children.forEach((child) => child.exitCode === null && child.kill());
   process.exit(code);
 }
-process.on("SIGINT", () => {
+let goOffline = async () => {};
+async function stop() {
+  if (stopping) return;
+  stopping = true;
   log("Stopping. The game is closed until you host again.");
+  await Promise.race([goOffline().catch(() => {}), sleep(5000)]);
   shutdown(0);
-});
-process.on("SIGTERM", () => shutdown(0));
+}
+process.on("SIGINT", stop);
+process.on("SIGHUP", stop);
+process.on("SIGTERM", stop);
 
 function fail(msg) {
   console.error(`\n${msg}\n`);
@@ -225,6 +232,125 @@ function openBrowser(url) {
     .unref();
 }
 
+const GIST_FILE = "townsquare-relay.json";
+
+function githubToken() {
+  const env = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (env) return env;
+  const attempts = [["gh", ["auth", "token"]]];
+  if (process.platform === "win32") {
+    attempts.push(["wsl.exe", ["-e", "gh", "auth", "token"]]);
+  }
+  for (const [cmd, cmdArgs] of attempts) {
+    const result = spawnSync(cmd, cmdArgs, {
+      encoding: "utf8",
+      timeout: 15000,
+      windowsHide: true,
+    });
+    const token = result.status === 0 && (result.stdout || "").trim();
+    if (token) return token;
+  }
+  return "";
+}
+
+async function github(token, method, route, body) {
+  const res = await fetch(`https://api.github.com${route}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "townsquare-host",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  return res.json();
+}
+
+async function setupStableLink() {
+  const owner = (new URL(SITE).hostname.match(/^([^.]+)\.github\.io$/i) ||
+    [])[1];
+  if (!owner || flag("no-stable-link")) return null;
+  const token = githubToken();
+  if (!token) {
+    log(
+      "No GitHub login found, so the player link changes with each tunnel. Run gh auth login to fix that.",
+    );
+    return null;
+  }
+  try {
+    const user = await github(token, "GET", "/user");
+    if (user.login.toLowerCase() !== owner.toLowerCase()) {
+      log(
+        `GitHub login ${user.login} does not own ${owner}.github.io, so the player link changes with each tunnel.`,
+      );
+      return null;
+    }
+    const content = (data) => ({
+      files: {
+        [GIST_FILE]: {
+          content: JSON.stringify(
+            { ...data, updated: new Date().toISOString() },
+            null,
+            2,
+          ),
+        },
+      },
+    });
+    const gists = await github(token, "GET", "/gists?per_page=100");
+    let gist = gists.find((g) => g.files && g.files[GIST_FILE]);
+    if (!gist) {
+      gist = await github(token, "POST", "/gists", {
+        description: "Town Square relay address, kept up to date by host.bat",
+        public: true,
+        ...content({ online: false }),
+      });
+    }
+    return {
+      publish: (data) =>
+        github(token, "PATCH", `/gists/${gist.id}`, content(data)),
+    };
+  } catch (err) {
+    log(
+      `Could not set up the stable link (${err.message}), so the player link changes with each tunnel.`,
+    );
+    return null;
+  }
+}
+
+function box(lines) {
+  console.log(
+    "\n  ┌" +
+      "─".repeat(60) +
+      "\n" +
+      lines.map((line) => "  │  " + line).join("\n") +
+      "\n  └" +
+      "─".repeat(60) +
+      "\n",
+  );
+}
+
+function announceStable(relay, first) {
+  if (!first) {
+    log(`The tunnel moved to ${relay}. Everyone reconnects by themselves.`);
+    return;
+  }
+  box([
+    "Your game is open.",
+    "",
+    `Storyteller page:  ${SITE}`,
+    "",
+    "On that page: Live Session, then Host (Storyteller).",
+    `Players join at ${SITE}#<session name>,`,
+    "the same link every time you use the same session name.",
+    "",
+    "Keep this window open while you play. Ctrl+C stops hosting.",
+  ]);
+  if (!flag("no-open")) openBrowser(SITE);
+}
+
 function announce(relay, first) {
   const param = relay.startsWith("wss://")
     ? relay.slice(6).replace(/\/$/, "")
@@ -249,15 +375,7 @@ function announce(relay, first) {
         "Open it, then Live Session, then Copy player link,",
         "and send players the new link. Your grimoire is kept.",
       ];
-  console.log(
-    "\n  ┌" +
-      "─".repeat(60) +
-      "\n" +
-      lines.map((line) => "  │  " + line).join("\n") +
-      "\n  └" +
-      "─".repeat(60) +
-      "\n",
-  );
+  box(lines);
   if (!flag("no-open")) openBrowser(link);
 }
 
@@ -283,8 +401,21 @@ function announce(relay, first) {
     );
   }
 
+  const stable = TUNNEL || PUBLIC_URL ? await setupStableLink() : null;
+  const publish = async (relay, first) => {
+    if (!stable) return announce(relay, first);
+    try {
+      await stable.publish({ online: true, relay });
+      goOffline = () => stable.publish({ online: false });
+      announceStable(relay, first);
+    } catch (err) {
+      log(`Could not update the stable link (${err.message}).`);
+      announce(relay, first);
+    }
+  };
+
   if (PUBLIC_URL) {
-    return announce(
+    return publish(
       PUBLIC_URL.replace(/^http(s?):\/\//i, "ws$1://").replace(/\/?$/, "/"),
       true,
     );
@@ -328,6 +459,6 @@ function announce(relay, first) {
     }
     if (relay !== current) return;
     clearTimeout(timer);
-    announce(relay, first);
+    await publish(relay, first);
   });
 })().catch((err) => fail(err.stack || String(err)));

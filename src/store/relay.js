@@ -1,0 +1,44 @@
+const PUBLIC_RELAY =
+  import.meta.env.VITE_RELAY_URL || "wss://live.clocktower.online:8080/";
+const GIST_FILE = "townsquare-relay.json";
+
+export const normaliseRelay = (relay) => {
+  let url = relay.trim().replace(/^http(s?):\/\//i, "ws$1://");
+  if (!/^wss?:\/\//i.test(url)) url = "wss://" + url;
+  return url.endsWith("/") ? url : url + "/";
+};
+
+export const siteOwner = () => {
+  if (import.meta.env.VITE_HOST_OWNER) return import.meta.env.VITE_HOST_OWNER;
+  const match = window.location.hostname.match(/^([^.]+)\.github\.io$/i);
+  return match ? match[1] : "";
+};
+
+async function lookupHost(owner) {
+  const list = await fetch(
+    `https://api.github.com/users/${owner}/gists?per_page=100&t=${Date.now()}`,
+  );
+  if (!list.ok) throw new Error(`GitHub answered ${list.status}`);
+  const gist = (await list.json()).find((g) => g.files && g.files[GIST_FILE]);
+  if (!gist) return null;
+  const file = await fetch(gist.files[GIST_FILE].raw_url);
+  if (!file.ok) throw new Error(`GitHub answered ${file.status}`);
+  return file.json();
+}
+
+export async function resolveRelay() {
+  const param = new URLSearchParams(window.location.search).get("relay");
+  if (param) {
+    return {
+      url: param === "public" ? PUBLIC_RELAY : normaliseRelay(param),
+      fixed: true,
+    };
+  }
+  const owner = siteOwner();
+  const host = owner ? await lookupHost(owner) : null;
+  if (!host) return { url: PUBLIC_RELAY, fixed: true };
+  return {
+    url: host.online && host.relay ? normaliseRelay(host.relay) : null,
+    fixed: false,
+  };
+}
