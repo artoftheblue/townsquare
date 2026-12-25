@@ -1,5 +1,5 @@
 import { resolveRelay } from "./relay.js";
-import { tell } from "../ui.js";
+import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
 
 class LiveSession {
@@ -246,6 +246,13 @@ class LiveSession {
       case "timer":
         if (!this._isSpectator) return;
         this._store.commit("session/setTimer", fromWire(params));
+        break;
+      case "message":
+        if (!this._isSpectator || !params || !params.id) return;
+        this._store.commit("session/receiveMessage", params);
+        break;
+      case "seen":
+        this._handleSeen(params);
         break;
     }
   }
@@ -779,6 +786,40 @@ class LiveSession {
     this._send("marked", playerIndex);
   }
 
+  sendMessage({ to, message, assign }) {
+    if (this._isSpectator || !to) return;
+    const players = this._store.state.players.players;
+    const index = players.findIndex((player) => player.id === to);
+    if (assign && index >= 0) {
+      this._sendDirect(to, "player", {
+        index,
+        property: "role",
+        value: assign,
+      });
+    }
+    this._sendDirect(to, "message", message);
+  }
+
+  sendSeen(id) {
+    if (!this._isSpectator) return;
+    this._sendDirect("host", "seen", [id, this._store.state.session.playerId]);
+  }
+
+  _handleSeen([id, playerId] = []) {
+    if (this._isSpectator) return;
+    const message = this._store.state.session.outbox.find(
+      (item) => item.id === id && item.to === playerId,
+    );
+    if (!message || message.seen) return;
+    this._store.commit("session/messageRead", id);
+    const player = this._store.state.players.players.find(
+      (item) => item.id === playerId,
+    );
+    toast(`${player ? player.name : "A player"} has seen your message`, {
+      kind: "success",
+    });
+  }
+
   sendTimer() {
     if (this._isSpectator) return;
     this._send("timer", toWire(this._store.state.session.timer));
@@ -945,6 +986,12 @@ export default (store) => {
         break;
       case "session/setTimer":
         session.sendTimer();
+        break;
+      case "session/sendMessage":
+        session.sendMessage(payload);
+        break;
+      case "session/markMessageSeen":
+        session.sendSeen(payload);
         break;
       case "players/swap":
         session.swapPlayer(payload);

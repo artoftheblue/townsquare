@@ -162,9 +162,8 @@ import {
   addTime,
   finishTimer,
   clearTimer,
-  chime,
-  primeAudio,
 } from "../timer.js";
+import { timerChime, primeAudio } from "../sound.js";
 
 export default {
   data() {
@@ -261,7 +260,7 @@ export default {
       this.armed = false;
       this.flash = true;
       setTimeout(() => (this.flash = false), 4000);
-      if (!this.grimoire.isMuted) chime();
+      if (!this.grimoire.isMuted) timerChime();
       const what = this.timer && this.timer.label;
       toast(what ? `Time's up: ${what}` : "Time's up", { kind: "warn" });
     },

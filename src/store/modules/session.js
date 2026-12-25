@@ -30,6 +30,8 @@ const state = () => ({
   isVoteHistoryAllowed: true,
   isRolesDistributed: false,
   timer: null,
+  inbox: [],
+  outbox: [],
 });
 
 const getters = {};
@@ -56,6 +58,24 @@ const mutations = {
   claimSeat: set("claimedSeat"),
   distributeRoles: set("isRolesDistributed"),
   setTimer: set("timer"),
+  setInbox: set("inbox"),
+  receiveMessage(state, message) {
+    if (state.inbox.some(({ id }) => id === message.id)) return;
+    state.inbox = [...state.inbox, { ...message, seen: false }];
+  },
+  markMessageSeen(state, id) {
+    state.inbox = state.inbox.map((message) =>
+      message.id === id ? { ...message, seen: true } : message,
+    );
+  },
+  sendMessage(state, { to, message }) {
+    state.outbox = [...state.outbox, { ...message, to, seen: false }];
+  },
+  messageRead(state, id) {
+    state.outbox = state.outbox.map((message) =>
+      message.id === id ? { ...message, seen: true } : message,
+    );
+  },
   setSessionId(state, sessionId) {
     state.sessionId = sessionId
       .toLocaleLowerCase()

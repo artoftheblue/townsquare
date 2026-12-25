@@ -68,6 +68,23 @@ export default (store) => {
     store.commit("session/setSpectator", spectator);
     store.commit("session/setSessionId", sessionId);
   }
+  const syncInbox = (starting = false) => {
+    const { sessionId, inbox } = store.state.session;
+    if (starting && !sessionId) return;
+    let saved;
+    try {
+      saved = JSON.parse(localStorage.inbox || "null");
+    } catch {
+      saved = null;
+    }
+    if (saved && sessionId && saved.sessionId === sessionId) {
+      if (!inbox.length) store.commit("session/setInbox", saved.messages);
+    } else {
+      localStorage.removeItem("inbox");
+      if (inbox.length) store.commit("session/setInbox", []);
+    }
+  };
+  syncInbox(true);
 
   // listen to mutations
   store.subscribe(({ type, payload }, state) => {
@@ -175,6 +192,17 @@ export default (store) => {
         } else {
           localStorage.removeItem("session");
         }
+        syncInbox();
+        break;
+      case "session/receiveMessage":
+      case "session/markMessageSeen":
+        localStorage.setItem(
+          "inbox",
+          JSON.stringify({
+            sessionId: state.session.sessionId,
+            messages: state.session.inbox,
+          }),
+        );
         break;
       case "session/setPlayerId":
         if (payload) {

@@ -1,6 +1,12 @@
 import { reactive } from "vue";
 
-export const ui = reactive({ dialog: null, toasts: [], timerPanel: false });
+export const ui = reactive({
+  dialog: null,
+  toasts: [],
+  timerPanel: false,
+  compose: null,
+  reveal: null,
+});
 
 let nextId = 0;
 

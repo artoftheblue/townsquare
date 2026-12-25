@@ -211,6 +211,17 @@
                   </div>
                 </div>
                 <slot name="session"></slot>
+                <button
+                  v-if="session.isSpectator && session.inbox.length"
+                  class="item"
+                  @click="openInbox"
+                >
+                  <font-awesome-icon class="lead" icon="envelope" />
+                  <span class="text">
+                    Messages from the Storyteller
+                    <small>{{ session.inbox.length }} received</small>
+                  </span>
+                </button>
                 <button class="item" @click="copySessionUrl">
                   <font-awesome-icon class="lead" icon="link" />
                   <span class="text">
@@ -504,6 +515,10 @@ export default {
         this.$store.commit("toggleGrimoire", false);
         this.$store.commit("session/setSessionId", sessionId);
       }
+    },
+    openInbox() {
+      this.closeMenu();
+      ui.reveal = { index: this.session.inbox.length - 1 };
     },
     openTimer() {
       this.closeMenu();

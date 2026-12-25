@@ -28,7 +28,18 @@
     </transition>
     <TownSquare></TownSquare>
     <AppMenu ref="menu">
-      <template #status><TimerChip /></template>
+      <template #status>
+        <button
+          v-if="session.isSpectator && session.inbox.length"
+          class="chip inbox-chip"
+          :title="`${session.inbox.length} from the Storyteller`"
+          @click="openInbox"
+        >
+          <font-awesome-icon icon="envelope" />
+          {{ session.inbox.length }}
+        </button>
+        <TimerChip />
+      </template>
     </AppMenu>
     <EditionModal />
     <FabledModal />
@@ -37,6 +48,8 @@
     <NightOrderModal />
     <VoteHistoryModal />
     <GameStateModal />
+    <MessageComposer />
+    <RevealOverlay />
     <AppDialog />
     <Toasts />
     <Gradients />
@@ -63,11 +76,15 @@ import GameStateModal from "@/components/modals/GameStateModal.vue";
 import AppDialog from "./components/AppDialog.vue";
 import Toasts from "./components/Toasts.vue";
 import TimerChip from "./components/TimerChip.vue";
+import MessageComposer from "./components/MessageComposer.vue";
+import RevealOverlay from "./components/RevealOverlay.vue";
 import { ui } from "./ui.js";
 
 export default {
   components: {
     TimerChip,
+    MessageComposer,
+    RevealOverlay,
     AppDialog,
     Toasts,
     GameStateModal,
@@ -94,6 +111,9 @@ export default {
     };
   },
   methods: {
+    openInbox() {
+      ui.reveal = { index: this.session.inbox.length - 1 };
+    },
     keyup({ key, ctrlKey, metaKey, altKey, target }) {
       if (ctrlKey || metaKey || altKey) return;
       if (

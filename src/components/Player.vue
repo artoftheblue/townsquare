@@ -131,6 +131,13 @@
               <font-awesome-icon icon="user-pen" />Rename
             </li>
             <li class="separator"></li>
+            <li @click="compose('message')">
+              <font-awesome-icon icon="envelope" />Send a message
+            </li>
+            <li @click="compose('characters')">
+              <font-awesome-icon icon="masks-theater" />Show characters
+            </li>
+            <li class="separator"></li>
             <li :class="{ disabled: session.lockedVote }" @click="movePlayer()">
               <font-awesome-icon icon="rotate-right" />Move to another seat
             </li>
@@ -203,7 +210,7 @@
 </template>
 
 <script>
-import { askText } from "../ui.js";
+import { askText, ui } from "../ui.js";
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
@@ -327,6 +334,10 @@ export default {
       if (closeMenu) {
         this.isMenuOpen = false;
       }
+    },
+    compose(mode) {
+      this.isMenuOpen = false;
+      ui.compose = { playerIndex: this.index, mode };
     },
     removePlayer() {
       this.isMenuOpen = false;

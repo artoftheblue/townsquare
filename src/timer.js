@@ -89,37 +89,3 @@ export function finishTimer(store) {
 export function clearTimer(store) {
   commit(store, null);
 }
-
-let audio;
-
-export function primeAudio() {
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === "suspended") audio.resume();
-  } catch {
-    audio = null;
-  }
-}
-
-export function chime() {
-  try {
-    primeAudio();
-    if (!audio) return;
-    const start = audio.currentTime + 0.02;
-    [880, 660, 880].forEach((frequency, index) => {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      const at = start + index * 0.22;
-      osc.type = "sine";
-      osc.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(at);
-      osc.stop(at + 0.21);
-    });
-  } catch {
-    return;
-  }
-}
