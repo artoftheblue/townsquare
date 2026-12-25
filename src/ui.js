@@ -4,6 +4,7 @@ export const ui = reactive({
   dialog: null,
   toasts: [],
   timerPanel: false,
+  notesPanel: false,
   compose: null,
   reveal: null,
 });

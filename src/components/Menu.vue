@@ -114,6 +114,17 @@
                 </span>
                 <kbd>T</kbd>
               </button>
+              <button
+                v-if="players.length || session.sessionId"
+                class="item"
+                @click="openNotes"
+              >
+                <font-awesome-icon class="lead" icon="pen-to-square" />
+                <span class="text">
+                  My notes
+                  <small>Private, saved on this device</small>
+                </span>
+              </button>
               <div v-if="players.length" class="item static">
                 <font-awesome-icon class="lead" icon="magnifying-glass" />
                 <span class="text">Token size</span>
@@ -519,6 +530,10 @@ export default {
     openInbox() {
       this.closeMenu();
       ui.reveal = { index: this.session.inbox.length - 1 };
+    },
+    openNotes() {
+      this.closeMenu();
+      ui.notesPanel = true;
     },
     openTimer() {
       this.closeMenu();
