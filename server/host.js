@@ -342,7 +342,7 @@ function announceStable(relay, first) {
     "",
     `Storyteller page:  ${SITE}`,
     "",
-    "On that page: Live Session, then Host (Storyteller).",
+    "On that page: Menu, Live, Host a game.",
     `Players join at ${SITE}#<session name>,`,
     "the same link every time you use the same session name.",
     "",
@@ -362,7 +362,7 @@ function announce(relay, first) {
         "",
         `Storyteller page:  ${link}`,
         "",
-        "On that page: Live Session, then Host (Storyteller).",
+        "On that page: Menu, Live, Host a game.",
         "The player link it copies already points at this PC.",
         "",
         "Keep this window open while you play. Ctrl+C stops hosting.",
@@ -372,7 +372,7 @@ function announce(relay, first) {
         "",
         `New Storyteller page:  ${link}`,
         "",
-        "Open it, then Live Session, then Copy player link,",
+        "Open it, then Menu, Live, Copy player link,",
         "and send players the new link. Your grimoire is kept.",
       ];
   box(lines);
