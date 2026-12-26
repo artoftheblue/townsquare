@@ -84,6 +84,22 @@
         </template>
 
         <template v-else>
+          <div v-if="recent.length" class="field">
+            <span>Recent</span>
+            <div class="choices recent">
+              <button
+                v-for="item in recent"
+                :key="item.label + item.seconds"
+                @click="startRecent(item)"
+              >
+                <font-awesome-icon icon="play" />
+                <span v-if="item.label" class="name">{{ item.label }}</span>
+                <span class="length">{{
+                  formatTime(item.seconds * 1000)
+                }}</span>
+              </button>
+            </div>
+          </div>
           <label class="field">
             <span>What for</span>
             <input
@@ -116,11 +132,20 @@
               >
                 <font-awesome-icon icon="minus" />
               </button>
-              <output>{{ formatTime(seconds * 1000) }}</output>
+              <input
+                v-model="durationText"
+                class="duration-input"
+                type="text"
+                inputmode="numeric"
+                aria-label="Length, minutes or m:ss"
+                @focus="$event.target.select()"
+                @blur="readDuration"
+                @keydown.enter.prevent="readDuration() && start()"
+              />
               <button
                 class="btn icon"
                 aria-label="30 seconds more"
-                @click="seconds = Math.min(3600, seconds + 30)"
+                @click="seconds = Math.min(7200, seconds + 30)"
               >
                 <font-awesome-icon icon="plus" />
               </button>
@@ -164,6 +189,30 @@ import {
 } from "../timer.js";
 import { timerChime, primeAudio } from "../sound.js";
 
+const loadRecent = () => {
+  try {
+    const recent = JSON.parse(localStorage.getItem("recentTimers") || "[]");
+    return Array.isArray(recent) ? recent.slice(0, 4) : [];
+  } catch {
+    return [];
+  }
+};
+
+const parseDuration = (text) => {
+  const value = String(text).trim().toLowerCase().replace(",", ".");
+  let seconds = 0;
+  let match;
+  if ((match = value.match(/^(\d{1,3}):(\d{1,2})$/))) {
+    seconds = Number(match[1]) * 60 + Number(match[2]);
+  } else if ((match = value.match(/^(\d+(?:\.\d+)?)\s*s(ec)?$/))) {
+    seconds = Number(match[1]);
+  } else if ((match = value.match(/^(\d+(?:\.\d+)?)\s*(m|min)?$/))) {
+    seconds = Number(match[1]) * 60;
+  }
+  seconds = Math.round(seconds);
+  return seconds >= 5 && seconds <= 7200 ? seconds : 0;
+};
+
 export default {
   data() {
     return {
@@ -175,7 +224,9 @@ export default {
       armed: false,
       flash: false,
       label: localStorage.getItem("timerLabel") || "",
-      seconds: Number(localStorage.getItem("timerSeconds")) || 120,
+      seconds: Number(localStorage.getItem("timerSeconds")) || 300,
+      durationText: "",
+      recent: loadRecent(),
     };
   },
   computed: {
@@ -212,6 +263,12 @@ export default {
     },
   },
   watch: {
+    seconds: {
+      immediate: true,
+      handler(seconds) {
+        this.durationText = formatTime(seconds * 1000);
+      },
+    },
     timer: {
       immediate: true,
       handler(timer) {
@@ -274,13 +331,32 @@ export default {
         this.close();
       }
     },
+    readDuration() {
+      const seconds = parseDuration(this.durationText);
+      if (seconds) this.seconds = seconds;
+      this.durationText = formatTime(this.seconds * 1000);
+      return !!seconds;
+    },
     start() {
-      localStorage.setItem("timerLabel", this.label);
+      const label = this.label.trim();
+      localStorage.setItem("timerLabel", label);
       localStorage.setItem("timerSeconds", this.seconds);
-      startTimer(this.$store, {
-        label: this.label.trim(),
-        duration: this.seconds * 1000,
-      });
+      this.remember(label, this.seconds);
+      startTimer(this.$store, { label, duration: this.seconds * 1000 });
+    },
+    startRecent(item) {
+      this.label = item.label;
+      this.seconds = item.seconds;
+      this.start();
+    },
+    remember(label, seconds) {
+      this.recent = [
+        { label, seconds },
+        ...this.recent.filter(
+          (item) => item.label !== label || item.seconds !== seconds,
+        ),
+      ].slice(0, 4);
+      localStorage.setItem("recentTimers", JSON.stringify(this.recent));
     },
     restart() {
       startTimer(this.$store, {
@@ -475,7 +551,34 @@ export default {
     grid-template-columns: repeat(3, 1fr);
   }
   &.presets {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+  }
+  &.recent {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 0;
+    button {
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      overflow: hidden;
+      svg {
+        flex: none;
+        width: 0.8em;
+        opacity: 0.7;
+      }
+      .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .length {
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.8;
+      }
+    }
   }
   button {
     font: inherit;
@@ -501,10 +604,25 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  output {
-    font-size: 1.9em;
+  gap: 8px;
+  .duration-input {
+    width: 0;
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: 1.7em;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
+    padding: 2px 6px;
+    background: transparent;
+    border-color: transparent;
+    &:hover {
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    &:focus {
+      background: rgba(0, 0, 0, 0.35);
+      border-color: var(--accent);
+    }
   }
 }
 

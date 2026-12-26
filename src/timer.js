@@ -1,7 +1,7 @@
 export const clock = () => performance.now();
 
 export const timerLabels = ["Discussion", "Nominations", "Private chats"];
-export const timerPresets = [60, 120, 180, 300, 600];
+export const timerPresets = [300, 600, 900];
 
 export const remainingOf = (timer, now = clock()) =>
   !timer
