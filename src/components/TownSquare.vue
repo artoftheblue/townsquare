@@ -74,7 +74,7 @@
             v-if="nightOrder.get(role).first && grimoire.isNightOrder"
             class="night-order first"
           >
-            <em>{{ nightOrder.get(role).first }}.</em>
+            <em>{{ nightOrder.get(role).first }}</em>
             <span v-if="role.firstNightReminder">{{
               role.firstNightReminder
             }}</span>
@@ -83,7 +83,7 @@
             v-if="nightOrder.get(role).other && grimoire.isNightOrder"
             class="night-order other"
           >
-            <em>{{ nightOrder.get(role).other }}.</em>
+            <em>{{ nightOrder.get(role).other }}</em>
             <span v-if="role.otherNightReminder">{{
               role.otherNightReminder
             }}</span>
