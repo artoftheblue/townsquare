@@ -33,14 +33,16 @@ export function isConnected(store, player) {
   return !!(player && player.id && session.sessionId && !session.isSpectator);
 }
 
+export const newMessage = ({ heading, roles, note }) => ({
+  id: Math.random().toString(36).slice(2, 10),
+  heading: heading.trim(),
+  roles: roles.map((role) => role.id),
+  note: note.trim(),
+  at: Date.now(),
+});
+
 export function deliver(store, { player, heading, roles, note, assign }) {
-  const message = {
-    id: Math.random().toString(36).slice(2, 10),
-    heading: heading.trim(),
-    roles: roles.map((role) => role.id),
-    note: note.trim(),
-    at: Date.now(),
-  };
+  const message = newMessage({ heading, roles, note });
   if (assign && roles.length === 1 && player) {
     store.commit("players/update", {
       player,

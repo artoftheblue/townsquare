@@ -1,6 +1,7 @@
 import { partySession, resolveRelay } from "./relay.js";
 import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
+import { newMessage } from "../messages.js";
 
 class LiveSession {
   constructor(store) {
@@ -789,6 +790,7 @@ class LiveSession {
   distributeRoles() {
     if (this._isSpectator) return;
     const message = {};
+    const cards = {};
     this._store.state.players.players.forEach((player, index) => {
       if (player.id && player.role) {
         message[player.id] = [
@@ -796,9 +798,18 @@ class LiveSession {
           { index, property: "role", value: player.role.id },
         ];
       }
+      if (player.id && player.role && player.role.id) {
+        cards[player.id] = [
+          "message",
+          newMessage({ heading: "You are", roles: [player.role], note: "" }),
+        ];
+      }
     });
     if (Object.keys(message).length) {
       this._send("direct", message);
+    }
+    if (Object.keys(cards).length) {
+      this._send("direct", cards);
     }
   }
 
