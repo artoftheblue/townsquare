@@ -8,7 +8,9 @@ A fork of [bra1n/townsquare](https://github.com/bra1n/townsquare), the unofficia
 
 - **Works on phones.** The town square, menus and character sheets fit portrait and landscape screens.
 - **A new menu.** Everything sits in one drawer with tabs (Grimoire, Live, Players, Characters, Help). Browser pop-ups are replaced by in-app dialogs and short notices.
-- **Timer.** The Storyteller starts a countdown (Discussion, Nominations, or any label). Every player sees it in the top bar, and it chimes when time is up. Open it from the stopwatch button or press **T**.
+- **One game, one link.** The site is a single game for one group. Opening the link joins it as a player. Anyone can take the Storyteller seat from **Menu → Live → Be the Storyteller**, as long as nobody else holds it.
+- **Timer.** The Storyteller starts a countdown (Discussion, Nominations, or any label). Type any length, or pick 5, 10 or 15 minutes; the last four timers are one tap away. Every player sees it in the top bar, and it chimes when time is up. Open it from the stopwatch button or press **T**.
+- **Player menu.** Click a name to open it. Players can rename themselves. The Storyteller can mark or unmark a player for execution at any time; the mark also clears when the marked player dies. **Send their character** sends one player their current character with a "You are" card, for example after a character change.
 - **Private messages.** In a player's menu, the Storyteller can **Send a message** or **Show characters** with a heading such as "You are" or "These characters are not in play". Only that player sees the card, and the Storyteller gets a notice once they've read it. A single character can also be made the player's new character. If nobody is connected in the seat, the card opens full screen on the Storyteller's own screen so they can show it in person. Players can re-read everything from the envelope button.
 - **My notes.** Every player and the Storyteller has a private notepad, the pencil button in the top bar. It saves on their own device and is never sent anywhere. Tap a name to start a line about that player.
 - **One link for the whole game,** when you host from your own PC (see below).
@@ -19,12 +21,12 @@ The page works on its own through the public clocktower.online relay. To run the
 
 1. Install [Node.js](https://nodejs.org) (once).
 2. Double-click `host.bat` (or run `npm run host`).
-3. The Storyteller page opens. Open the menu, then **Live → Host a game**. The player link is copied for you.
+3. The game page opens. Open the menu, then **Live → Be the Storyteller**. The player link is copied for you.
 4. Keep the window open during the game. Close it, or press Ctrl+C, to stop hosting.
 
 The relay runs on your PC and reaches players through a free tunnel. The default tunnel is [localhost.run](https://localhost.run) over `ssh`, which is built into Windows 10 and 11. Free tunnel addresses change between runs and can change mid-game.
 
-**Stable link.** If the host window finds a GitHub login for the account that owns the site, it keeps the current relay address in a public gist called `townsquare-relay.json`. The page reads that gist. Players then join at `https://<owner>.github.io/townsquare/#<session name>`, which stays the same every time. If the tunnel moves, everyone reconnects by themselves. The login comes from `GH_TOKEN` / `GITHUB_TOKEN`, or from the [GitHub CLI](https://cli.github.com) (`gh auth login`; on Windows it also tries `gh` inside WSL). The token needs the `gist` scope. Without a login the player link carries the tunnel address instead, and when the tunnel moves the window prints a new link to send round.
+**Stable link.** If the host window finds a GitHub login for the account that owns the site, it keeps the current relay address in a public gist called `townsquare-relay.json`. The page reads that gist. Players then join at `https://<owner>.github.io/townsquare/`, which stays the same every time. If the tunnel moves, everyone reconnects by themselves. The login comes from `GH_TOKEN` / `GITHUB_TOKEN`, or from the [GitHub CLI](https://cli.github.com) (`gh auth login`; on Windows it also tries `gh` inside WSL). The token needs the `gist` scope. Without a login the player link carries the tunnel address instead, and when the tunnel moves the window prints a new link to send round.
 
 | Option | |
 | --- | --- |
