@@ -538,15 +538,13 @@ export default {
         placeholder: "Name",
         confirm: "Add",
       });
-      if (name) {
-        this.$store.commit("players/add", name);
+      if (name !== null) {
+        this.$store.commit("players/add", name.trim());
       }
     },
-    async randomizeSeatings() {
+    randomizeSeatings() {
       if (this.session.isSpectator) return;
-      if (await askConfirm("Shuffle the seats?", { confirm: "Shuffle" })) {
-        this.$store.dispatch("players/randomize");
-      }
+      this.$store.dispatch("players/randomize");
     },
     async clearPlayers() {
       if (this.session.isSpectator) return;
