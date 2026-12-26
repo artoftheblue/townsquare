@@ -9,16 +9,16 @@
       @click.stop=""
     >
       <div class="top-right-buttons">
-        <font-awesome-icon
+        <button
           class="top-right-button"
-          :icon="['fas', isMaximized ? 'window-minimize' : 'window-maximize']"
+          :aria-label="isMaximized ? 'Smaller' : 'Full screen'"
           @click="isMaximized = !isMaximized"
-        />
-        <font-awesome-icon
-          class="top-right-button"
-          icon="times-circle"
-          @click="close"
-        />
+        >
+          <font-awesome-icon :icon="isMaximized ? 'compress' : 'expand'" />
+        </button>
+        <button class="top-right-button" aria-label="Close" @click="close">
+          <font-awesome-icon icon="xmark" />
+        </button>
       </div>
       <div class="slot">
         <slot></slot>
@@ -94,13 +94,26 @@ export default {
   > .top-right-buttons {
     position: absolute;
     z-index: 100;
-    top: 15px;
-    right: 20px;
+    top: 10px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
     > .top-right-button {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8em;
+      color: white;
       cursor: pointer;
-      width: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.08);
+      transition: background 150ms;
       &:hover {
-        color: red;
+        background: rgba(255, 255, 255, 0.2);
       }
     }
   }
@@ -108,6 +121,13 @@ export default {
   > .slot {
     max-height: 100%;
     position: initial;
+    > h3:first-child {
+      padding: 0 72px;
+      @media (max-width: 600px) {
+        padding: 0 76px 0 4px;
+        text-align: left;
+      }
+    }
   }
 }
 

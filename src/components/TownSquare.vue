@@ -32,8 +32,14 @@
       <h3>
         <span v-if="session.isSpectator">Other characters</span>
         <span v-else>Demon bluffs</span>
-        <font-awesome-icon icon="times-circle" @click.stop="toggleBluffs" />
-        <font-awesome-icon icon="plus-circle" @click.stop="toggleBluffs" />
+        <button
+          class="fold-button"
+          aria-label="Fold"
+          @click.stop="toggleBluffs"
+        >
+          <font-awesome-icon icon="minus" class="fold" />
+          <font-awesome-icon icon="plus" class="unfold" />
+        </button>
       </h3>
       <ul>
         <li
@@ -49,8 +55,14 @@
     <div v-if="fabled.length" class="fabled" :class="{ closed: !isFabledOpen }">
       <h3>
         <span>Fabled</span>
-        <font-awesome-icon icon="times-circle" @click.stop="toggleFabled" />
-        <font-awesome-icon icon="plus-circle" @click.stop="toggleFabled" />
+        <button
+          class="fold-button"
+          aria-label="Fold"
+          @click.stop="toggleFabled"
+        >
+          <font-awesome-icon icon="minus" class="fold" />
+          <font-awesome-icon icon="plus" class="unfold" />
+        </button>
       </h3>
       <ul>
         <li
@@ -448,20 +460,27 @@ export default {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    svg {
+    .fold-button {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      margin-left: 1vh;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.55em;
+      color: white;
       cursor: pointer;
-      flex-grow: 0;
-      &.fa-circle-xmark {
-        margin-left: 1vh;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.08);
+      transition: background 150ms;
+      &:hover {
+        background: rgba(255, 255, 255, 0.2);
       }
-      &.fa-circle-plus {
-        margin-left: 1vh;
+      .unfold {
         display: none;
-      }
-      &:hover path {
-        fill: url(#demon);
-        stroke-width: 30px;
-        stroke: white;
       }
     }
   }
@@ -478,10 +497,10 @@ export default {
     }
   }
   &.closed {
-    svg.fa-circle-xmark {
+    .fold-button .fold {
       display: none;
     }
-    svg.fa-circle-plus {
+    .fold-button .unfold {
       display: block;
     }
     ul li {

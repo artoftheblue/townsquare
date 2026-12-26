@@ -295,85 +295,56 @@ ul {
   display: flex;
   align-items: center;
   justify-content: center;
-  align-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
   .button {
-    margin: 5px 0;
-    border-radius: 0;
-    &:first-child {
-      border-top-left-radius: 15px;
-      border-bottom-left-radius: 15px;
-    }
-    &:last-child {
-      border-top-right-radius: 15px;
-      border-bottom-right-radius: 15px;
-    }
+    margin: 0;
   }
 }
 .button {
-  padding: 0;
-  border: solid 0.125em transparent;
-  border-radius: 15px;
-  box-shadow:
-    inset 0 1px 1px #9c9c9c,
-    0 0 10px #000;
-  background:
-    radial-gradient(at 0 -15%, rgba(#fff, 0.07) 70%, rgba(#fff, 0) 71%) 0 0/ 80%
-      90% no-repeat content-box,
-    linear-gradient(#4e4e4e, #040404) content-box,
-    linear-gradient(#292929, #010101) border-box;
-  color: white;
-  font-weight: bold;
-  text-shadow: 1px 1px rgba(0, 0, 0, 0.5);
-  line-height: 170%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 16px;
   margin: 5px auto;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(14, 14, 20, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  color: white;
+  line-height: 1.4;
   cursor: pointer;
-  transition: all 200ms;
   white-space: nowrap;
+  transition:
+    background 150ms,
+    transform 100ms,
+    filter 150ms;
   &:hover {
-    color: red;
+    background: rgba(40, 40, 52, 0.95);
+  }
+  &:active {
+    transform: scale(0.97);
   }
   &.disabled {
-    color: gray;
+    opacity: 0.45;
     cursor: default;
-    opacity: 0.75;
-  }
-  &:before,
-  &:after {
-    content: " ";
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-  }
-  &.townsfolk {
-    background:
-      radial-gradient(
-          at 0 -15%,
-          rgba(255, 255, 255, 0.07) 70%,
-          rgba(255, 255, 255, 0) 71%
-        )
-        0 0/80% 90% no-repeat content-box,
-      linear-gradient(#0031ad, rgba(5, 0, 0, 0.22)) content-box,
-      linear-gradient(#292929, #001142) border-box;
-    box-shadow:
-      inset 0 1px 1px #002c9c,
-      0 0 10px #000;
-    &:hover:not(.disabled) {
-      color: #008cf7;
+    &:hover {
+      background: rgba(14, 14, 20, 0.85);
     }
   }
+  &.townsfolk {
+    background: var(--accent);
+    border-color: transparent;
+  }
   &.demon {
-    background:
-      radial-gradient(
-          at 0 -15%,
-          rgba(255, 255, 255, 0.07) 70%,
-          rgba(255, 255, 255, 0) 71%
-        )
-        0 0/80% 90% no-repeat content-box,
-      linear-gradient(#ad0000, rgba(5, 0, 0, 0.22)) content-box,
-      linear-gradient(#292929, #420000) border-box;
-    box-shadow:
-      inset 0 1px 1px #9c0000,
-      0 0 10px #000;
+    background: var(--danger);
+    border-color: transparent;
+  }
+  &.townsfolk:hover,
+  &.demon:hover {
+    filter: brightness(1.15);
   }
 }
 

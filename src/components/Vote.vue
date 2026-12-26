@@ -6,89 +6,92 @@
     </div>
     <div class="overlay">
       <audio :src="countdownSound" preload="auto"></audio>
-      <em class="blue">{{ nominator.name }}</em> nominated
-      <em>{{ nominee.name }}</em>!
-      <br />
-      <em class="blue">
-        {{ voters.length }} vote{{ voters.length !== 1 ? "s" : "" }}
-      </em>
-      in favor
-      <em v-if="nominee.role.team !== 'traveler'">
-        (majority is {{ Math.ceil(alive / 2) }})
-      </em>
-      <em v-else>(majority is {{ Math.ceil(players.length / 2) }})</em>
+      <p class="headline">
+        <em class="blue">{{ nominatorName }}</em> nominated
+        <em>{{ nomineeName }}</em>
+      </p>
+      <p class="tally">
+        <strong>{{ voters.length }}</strong>
+        vote{{ voters.length !== 1 ? "s" : "" }} in favour
+        <span class="majority">majority {{ majority }}</span>
+      </p>
 
       <template v-if="!session.isSpectator">
-        <div v-if="!session.isVoteInProgress && session.lockedVote < 1">
-          Time per player:
-          <font-awesome-icon
-            icon="minus-circle"
-            @mousedown.prevent="setVotingSpeed(-500)"
-          />
-          {{ session.votingSpeed / 1000 }}s
-          <font-awesome-icon
-            icon="plus-circle"
-            @mousedown.prevent="setVotingSpeed(500)"
-          />
+        <div
+          v-if="!session.isVoteInProgress && session.lockedVote < 1"
+          class="speed"
+        >
+          <span>Time per player</span>
+          <span class="stepper">
+            <button aria-label="Less time" @click="setVotingSpeed(-500)">
+              <font-awesome-icon icon="minus" />
+            </button>
+            <output>{{ session.votingSpeed / 1000 }}s</output>
+            <button aria-label="More time" @click="setVotingSpeed(500)">
+              <font-awesome-icon icon="plus" />
+            </button>
+          </span>
         </div>
-        <div class="button-group">
-          <div
-            v-if="!session.isVoteInProgress"
-            class="button townsfolk"
-            @click="countdown"
-          >
-            Countdown
-          </div>
-          <div v-if="!session.isVoteInProgress" class="button" @click="start">
-            {{ session.lockedVote ? "Restart" : "Start" }}
-          </div>
+        <div class="actions">
+          <template v-if="!session.isVoteInProgress">
+            <button class="btn primary" @click="countdown">
+              <font-awesome-icon icon="hourglass-start" />Countdown
+            </button>
+            <button class="btn" @click="start">
+              <font-awesome-icon icon="play" />
+              {{ session.lockedVote ? "Restart" : "Start" }}
+            </button>
+          </template>
           <template v-else>
-            <div
-              class="button townsfolk"
-              :class="{ disabled: !session.lockedVote }"
+            <button
+              class="btn primary"
+              :disabled="!session.lockedVote"
               @click="pause"
             >
+              <font-awesome-icon :icon="voteTimer ? 'pause' : 'play'" />
               {{ voteTimer ? "Pause" : "Resume" }}
-            </div>
-            <div class="button" @click="stop">Reset</div>
+            </button>
+            <button class="btn" @click="stop">
+              <font-awesome-icon icon="rotate-left" />Reset
+            </button>
           </template>
-          <div class="button demon" @click="finish">Close</div>
+          <button class="btn danger" @click="finish">
+            <font-awesome-icon icon="xmark" />Close
+          </button>
         </div>
-        <div v-if="nominee.role.team !== 'traveler'" class="button-group mark">
-          <div
-            class="button"
-            :class="{
-              disabled: session.nomination[1] === session.markedPlayer,
-            }"
-            @click="setMarked"
+        <div v-if="nominee.role.team !== 'traveler'" class="actions">
+          <button
+            class="btn ghost mark"
+            :class="{ on: isMarked }"
+            @click="toggleMarked"
           >
-            Mark for execution
-          </div>
-          <div class="button" @click="removeMarked">Clear mark</div>
+            <font-awesome-icon :icon="isMarked ? 'eraser' : 'skull'" />
+            {{ isMarked ? "Remove the mark" : "Mark for execution" }}
+          </button>
         </div>
       </template>
       <template v-else-if="canVote">
-        <div v-if="!session.isVoteInProgress">
+        <p v-if="!session.isVoteInProgress" class="hint">
           {{ session.votingSpeed / 1000 }} seconds between votes
-        </div>
-        <div class="button-group">
-          <div
-            class="button townsfolk"
-            :class="{ disabled: !currentVote }"
+        </p>
+        <div class="actions hands">
+          <button
+            class="btn"
+            :class="{ on: currentVote === false }"
             @click="vote(false)"
           >
-            Hand DOWN
-          </div>
-          <div
-            class="button demon"
-            :class="{ disabled: currentVote }"
+            <font-awesome-icon icon="hand-fist" />Hand down
+          </button>
+          <button
+            class="btn up"
+            :class="{ on: currentVote }"
             @click="vote(true)"
           >
-            Hand UP
-          </div>
+            <font-awesome-icon icon="hand" />Hand up
+          </button>
         </div>
       </template>
-      <div v-else-if="!player">Please claim a seat to vote.</div>
+      <p v-else-if="!player" class="hint">Claim a seat to vote.</p>
     </div>
     <transition name="blur">
       <div
@@ -120,6 +123,22 @@ export default {
     ...mapGetters({ alive: "players/alive" }),
     nominator: function () {
       return this.players[this.session.nomination[0]];
+    },
+    nominatorName() {
+      return this.nominator.name || `Seat ${this.session.nomination[0] + 1}`;
+    },
+    nomineeName() {
+      return this.nominee.name || `Seat ${this.session.nomination[1] + 1}`;
+    },
+    majority() {
+      const count =
+        this.nominee.role.team === "traveler"
+          ? this.players.length
+          : this.alive;
+      return Math.ceil(count / 2);
+    },
+    isMarked() {
+      return this.session.markedPlayer === this.session.nomination[1];
     },
     nominatorStyle: function () {
       const players = this.players.length;
@@ -246,11 +265,11 @@ export default {
         this.$store.commit("session/setVotingSpeed", speed);
       }
     },
-    setMarked() {
-      this.$store.commit("session/setMarkedPlayer", this.session.nomination[1]);
-    },
-    removeMarked() {
-      this.$store.commit("session/setMarkedPlayer", -1);
+    toggleMarked() {
+      this.$store.commit(
+        "session/setMarkedPlayer",
+        this.isMarked ? -1 : this.session.nomination[1],
+      );
     },
   },
 };
@@ -276,11 +295,6 @@ export default {
     1px 0 2px #000000,
     -1px 0 2px #000000;
 
-  .mark .button {
-    font-size: 75%;
-    margin: 0;
-  }
-
   &:after {
     content: " ";
     padding-bottom: 100%;
@@ -295,13 +309,124 @@ export default {
       color: $townsfolk;
     }
   }
+}
 
-  svg {
-    cursor: pointer;
-    &:hover path {
-      fill: url(#demon);
-      stroke-width: 30px;
-      stroke: white;
+.overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  width: max-content;
+  max-width: min(380px, 92vw);
+
+  p {
+    margin: 0;
+  }
+
+  .headline {
+    font-size: 1.05em;
+    line-height: 1.2;
+  }
+
+  .tally {
+    strong {
+      color: $townsfolk;
+      font-size: 1.3em;
+    }
+    .majority {
+      display: block;
+      font-size: 0.75em;
+      color: rgba(255, 255, 255, 0.75);
+    }
+  }
+
+  .hint {
+    font-size: 0.8em;
+    color: rgba(255, 255, 255, 0.8);
+  }
+
+  .speed {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8em;
+    .stepper button {
+      background: rgba(14, 14, 20, 0.85);
+    }
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    text-shadow: none;
+  }
+
+  .btn {
+    font-size: 0.8em;
+    padding: 5px 12px;
+    gap: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    &:not(.primary):not(.danger) {
+      background: rgba(14, 14, 20, 0.85);
+      &:hover {
+        background: rgba(40, 40, 52, 0.95);
+      }
+    }
+  }
+
+  .mark {
+    font-size: 0.72em;
+    &.on {
+      border-color: $demon;
+      color: #ff8a8a;
+    }
+  }
+
+  .hands .btn {
+    font-size: 0.95em;
+    padding: 8px 16px;
+    &.on {
+      border-color: transparent;
+      background: var(--accent);
+    }
+    &.up.on {
+      background: var(--danger);
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  #vote {
+    z-index: 60;
+  }
+  .overlay {
+    width: auto;
+    max-width: none;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 12px 14px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+    text-shadow: none;
+    gap: 8px;
+
+    .btn {
+      font-size: 0.85em;
+      padding: 8px 14px;
+    }
+    .actions {
+      width: 100%;
+      .btn {
+        flex: 1 1 0;
+      }
     }
   }
 }
