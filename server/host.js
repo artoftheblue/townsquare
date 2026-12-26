@@ -340,11 +340,10 @@ function announceStable(relay, first) {
   box([
     "Your game is open.",
     "",
-    `Storyteller page:  ${SITE}`,
+    `Game link:  ${SITE}`,
     "",
-    "On that page: Menu, Live, Host a game.",
-    `Players join at ${SITE}#<session name>,`,
-    "the same link every time you use the same session name.",
+    "Everyone uses this link, every time.",
+    "On your own page: Menu, Live, Be the Storyteller.",
     "",
     "Keep this window open while you play. Ctrl+C stops hosting.",
   ]);
@@ -360,20 +359,19 @@ function announce(relay, first) {
     ? [
         "Your game is open.",
         "",
-        `Storyteller page:  ${link}`,
+        `Game link:  ${link}`,
         "",
-        "On that page: Menu, Live, Host a game.",
-        "The player link it copies already points at this PC.",
+        "Send this link to everyone.",
+        "On your own page: Menu, Live, Be the Storyteller.",
         "",
         "Keep this window open while you play. Ctrl+C stops hosting.",
       ]
     : [
         "The tunnel address changed.",
         "",
-        `New Storyteller page:  ${link}`,
+        `New game link:  ${link}`,
         "",
-        "Open it, then Menu, Live, Copy player link,",
-        "and send players the new link. Your grimoire is kept.",
+        "Send everyone the new link. Your grimoire is kept.",
       ];
   box(lines);
   if (!flag("no-open")) openBrowser(link);

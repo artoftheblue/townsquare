@@ -175,25 +175,15 @@
 
             <section v-if="tab === 'session'">
               <template v-if="!session.sessionId">
-                <p class="hint">
-                  Run the game live: the Storyteller hosts, players join with a
-                  link.
-                </p>
-                <button class="item" @click="hostSession">
-                  <font-awesome-icon class="lead" icon="hat-wizard" />
-                  <span class="text">
-                    Host a game
-                    <small>You are the Storyteller</small>
-                  </span>
-                  <kbd>H</kbd>
-                </button>
                 <button class="item" @click="joinSession">
                   <font-awesome-icon class="lead" icon="right-to-bracket" />
-                  <span class="text">
-                    Join a game
-                    <small>Paste the link from your Storyteller</small>
-                  </span>
+                  <span class="text">Join the game</span>
                   <kbd>J</kbd>
+                </button>
+                <button class="item" @click="hostSession">
+                  <font-awesome-icon class="lead" icon="hat-wizard" />
+                  <span class="text">Be the Storyteller</span>
+                  <kbd>H</kbd>
                 </button>
               </template>
               <template v-else>
@@ -202,7 +192,6 @@
                   <div>
                     <strong>{{ sessionLabel }}</strong>
                     <small>
-                      Session “{{ session.sessionId }}” ·
                       {{ session.playerCount }} connected
                       <template v-if="session.ping">
                         · {{ session.ping }} ms
@@ -235,10 +224,16 @@
                   @click="distributeRoles"
                 >
                   <font-awesome-icon class="lead" icon="paper-plane" />
-                  <span class="text">
-                    Send characters
-                    <small>Every seated player sees their character</small>
-                  </span>
+                  <span class="text">Send characters to everyone</span>
+                </button>
+                <button
+                  v-if="session.isSpectator"
+                  class="item"
+                  @click="hostSession"
+                >
+                  <font-awesome-icon class="lead" icon="hat-wizard" />
+                  <span class="text">Be the Storyteller</span>
+                  <kbd>H</kbd>
                 </button>
                 <button
                   v-if="session.voteHistory.length || !session.isSpectator"
@@ -251,7 +246,7 @@
                 </button>
                 <button class="item danger" @click="leaveSession">
                   <font-awesome-icon class="lead" icon="right-from-bracket" />
-                  <span class="text">Leave the session</span>
+                  <span class="text">Leave the game</span>
                 </button>
               </template>
             </section>
@@ -361,6 +356,7 @@
 import { mapMutations, mapState } from "vuex";
 import { askConfirm, askText, toast, ui } from "../ui.js";
 import { clearTimer } from "../timer.js";
+import { partySession } from "../store/relay.js";
 
 export default {
   data() {
@@ -401,7 +397,7 @@ export default {
       }`;
     },
     playerLink() {
-      return window.location.href.split("#")[0] + "#" + this.session.sessionId;
+      return window.location.href.split("#")[0];
     },
   },
   methods: {
@@ -428,21 +424,19 @@ export default {
       }
     },
     async hostSession() {
-      if (this.session.sessionId) return;
+      if (this.session.sessionId && !this.session.isSpectator) return;
       this.closeMenu();
-      const sessionId = await askText("Host a live game", {
-        message:
-          "Pick a session name. The player link ends with it, so reuse the name to keep the same link.",
-        value:
-          localStorage.getItem("lastSessionName") ||
-          String(Math.round(Math.random() * 10000)),
-        confirm: "Start hosting",
-      });
-      if (!sessionId) return;
+      if (
+        this.session.sessionId &&
+        !(await askConfirm("Become the Storyteller?", {
+          confirm: "Be the Storyteller",
+        }))
+      ) {
+        return;
+      }
       this.$store.commit("session/clearVoteHistory");
       this.$store.commit("session/setSpectator", false);
-      this.$store.commit("session/setSessionId", sessionId);
-      localStorage.setItem("lastSessionName", this.session.sessionId);
+      this.$store.commit("session/setSessionId", partySession());
       this.copySessionUrl();
     },
     async copySessionUrl() {
@@ -484,29 +478,13 @@ export default {
         this.toggleImageOptIn();
       }
     },
-    async joinSession() {
-      if (this.session.sessionId) return this.leaveSession();
+    joinSession() {
+      if (this.session.sessionId) return;
       this.closeMenu();
-      let sessionId = await askText("Join a live game", {
-        message: "Paste the player link, or type the session name.",
-        placeholder: "Link or session name",
-        confirm: "Join",
-      });
-      if (sessionId && sessionId.match(/^https?:\/\//i)) {
-        const link = new URL(sessionId);
-        const here = new URLSearchParams(window.location.search);
-        if (link.searchParams.get("relay") !== here.get("relay")) {
-          window.location.assign(link.href);
-          return;
-        }
-        sessionId = link.hash.substr(1);
-      }
-      if (sessionId) {
-        this.$store.commit("session/clearVoteHistory");
-        this.$store.commit("session/setSpectator", true);
-        this.$store.commit("toggleGrimoire", false);
-        this.$store.commit("session/setSessionId", sessionId);
-      }
+      this.$store.commit("session/clearVoteHistory");
+      this.$store.commit("session/setSpectator", true);
+      this.$store.commit("toggleGrimoire", false);
+      this.$store.commit("session/setSessionId", partySession());
     },
     openInbox() {
       this.closeMenu();
@@ -521,7 +499,7 @@ export default {
       ui.timerPanel = true;
     },
     async leaveSession() {
-      const leave = await askConfirm("Leave the live game?", {
+      const leave = await askConfirm("Leave the game?", {
         confirm: "Leave",
         danger: true,
       });
@@ -699,12 +677,6 @@ export default {
 .drawer-body {
   overflow-y: auto;
   padding: 6px;
-}
-
-.hint {
-  margin: 6px 10px 8px;
-  font-size: 0.85em;
-  color: rgba(255, 255, 255, 0.65);
 }
 
 .item {

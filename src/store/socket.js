@@ -1,4 +1,4 @@
-import { resolveRelay } from "./relay.js";
+import { partySession, resolveRelay } from "./relay.js";
 import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
 
@@ -16,6 +16,8 @@ class LiveSession {
     this._pingTimer = null;
     this._reconnectTimer = null;
     this._players = {}; // map of players connected to a session
+    this._hosted = false;
+    this._hostRejections = 0;
     this._pings = {}; // map of player IDs to ping
     // reconnect to previous session
     if (this._store.state.session.sessionId) {
@@ -54,29 +56,59 @@ class LiveSession {
       this._retry(channel);
       return;
     }
-    this._socket = new WebSocket(
+    const socket = new WebSocket(
       this._wss +
         channel +
         "/" +
         (this._isSpectator ? this._store.state.session.playerId : "host"),
     );
-    this._socket.addEventListener("message", this._handleMessage.bind(this));
-    this._socket.onopen = () => {
+    this._socket = socket;
+    socket.addEventListener("message", (event) => {
+      if (this._socket === socket) this._handleMessage(event);
+    });
+    socket.onopen = () => {
+      if (this._socket !== socket) return;
       this._failures = 0;
+      if (!this._isSpectator) {
+        setTimeout(() => {
+          if (this._socket !== socket) return;
+          this._hosted = true;
+          this._hostRejections = 0;
+        }, 1500);
+      }
       this._store.commit("session/setReconnecting", false);
       this._onOpen();
     };
-    this._socket.onclose = (err) => {
+    socket.onclose = (err) => {
+      if (this._socket !== socket) return;
       this._socket = null;
       clearInterval(this._pingTimer);
       this._pingTimer = null;
       if (err.code !== 1000) {
         this._retry(channel);
+      } else if (!this._isSpectator && /already has a host/.test(err.reason)) {
+        this._handleHostTaken(channel);
       } else {
         this._store.commit("session/setSessionId", "");
         if (err.reason) tell(err.reason);
       }
     };
+  }
+
+  _handleHostTaken(channel) {
+    if (this._hosted && this._hostRejections < 5) {
+      this._hostRejections++;
+      this._retry(channel);
+      return;
+    }
+    this._hosted = false;
+    this._hostRejections = 0;
+    tell("Someone else is the Storyteller", {
+      message: "You joined the game as a player.",
+    });
+    this._store.commit("session/setSpectator", true);
+    this._store.commit("toggleGrimoire", false);
+    this._store.commit("session/setSessionId", channel);
   }
 
   _retry(channel) {
@@ -277,6 +309,12 @@ class LiveSession {
     this._store.commit("session/setPing", 0);
     this._isSpectator = this._store.state.session.isSpectator;
     this._open(channel);
+  }
+
+  leave() {
+    this._hosted = false;
+    this._hostRejections = 0;
+    this.disconnect();
   }
 
   /**
@@ -970,8 +1008,7 @@ export default (store) => {
         if (state.session.sessionId) {
           session.connect(state.session.sessionId);
         } else {
-          window.location.hash = "";
-          session.disconnect();
+          session.leave();
         }
         break;
       case "session/claimSeat":
@@ -1051,11 +1088,16 @@ export default (store) => {
     }
   });
 
-  // check for session Id in hash
-  const sessionId = window.location.hash.substr(1);
-  if (sessionId) {
+  if (window.location.hash) {
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+  }
+  if (!store.state.session.sessionId) {
     store.commit("session/setSpectator", true);
-    store.commit("session/setSessionId", sessionId);
     store.commit("toggleGrimoire", false);
+    store.commit("session/setSessionId", partySession());
   }
 };

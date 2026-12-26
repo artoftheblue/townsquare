@@ -4,12 +4,22 @@
     <div>
       Welcome to the (unofficial)
       <b>Virtual Town Square and Grimoire</b> for Blood on the Clocktower!
-      Please add more players through the
-      <span class="button" @click="toggleMenu">
-        <font-awesome-icon icon="cog" /> Menu
-      </span>
-      on the top right or by pressing <b>[A]</b>. You can also join a game
-      session by pressing <b>[J]</b>.<br />
+      <template v-if="session.isSpectator">
+        You're in the game. The town appears once the Storyteller sets it up. To
+        run the game yourself, open the
+        <span class="button" @click="toggleMenu">
+          <font-awesome-icon icon="bars" /> Menu
+        </span>
+        and choose <b>Live, Be the Storyteller</b>.
+      </template>
+      <template v-else>
+        Add players through the
+        <span class="button" @click="toggleMenu">
+          <font-awesome-icon icon="bars" /> Menu
+        </span>
+        on the top right or by pressing <b>[A]</b>.
+      </template>
+      <br />
       <div class="footer">
         This project is free and open source and can be found on
         <a href="https://github.com/bra1n/townsquare" target="_blank">GitHub</a
@@ -30,7 +40,7 @@
 </template>
 
 <script>
-import { mapMutations } from "vuex";
+import { mapMutations, mapState } from "vuex";
 
 export default {
   data() {
@@ -38,6 +48,7 @@ export default {
       language: window.navigator.userLanguage || window.navigator.language,
     };
   },
+  computed: mapState(["session"]),
   methods: mapMutations(["toggleMenu"]),
 };
 </script>
@@ -46,7 +57,7 @@ export default {
 // Intro
 .intro {
   text-align: center;
-  width: 50%;
+  width: min(640px, 92vw);
   font-size: 120%;
   position: absolute;
   padding: 10px;
@@ -94,6 +105,12 @@ export default {
   .footer {
     font-size: 60%;
     opacity: 0.75;
+  }
+}
+
+@media (max-width: 600px) {
+  .intro {
+    font-size: 100%;
   }
 }
 </style>

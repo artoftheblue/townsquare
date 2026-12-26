@@ -1,3 +1,7 @@
+import { partySession } from "./relay.js";
+
+const MESSAGE_LIFETIME = 12 * 60 * 60 * 1000;
+
 export default (store) => {
   const updatePagetitle = (isPublic) =>
     (document.title = `Blood on the Clocktower ${
@@ -63,10 +67,10 @@ export default (store) => {
   if (localStorage.getItem("playerId")) {
     store.commit("session/setPlayerId", localStorage.getItem("playerId"));
   }
-  if (localStorage.getItem("session") && !window.location.hash.substr(1)) {
-    const [spectator, sessionId] = JSON.parse(localStorage.getItem("session"));
+  if (localStorage.getItem("session")) {
+    const [spectator] = JSON.parse(localStorage.getItem("session"));
     store.commit("session/setSpectator", spectator);
-    store.commit("session/setSessionId", sessionId);
+    store.commit("session/setSessionId", partySession());
   }
   const syncInbox = (starting = false) => {
     const { sessionId, inbox } = store.state.session;
@@ -78,7 +82,10 @@ export default (store) => {
       saved = null;
     }
     if (saved && sessionId && saved.sessionId === sessionId) {
-      if (!inbox.length) store.commit("session/setInbox", saved.messages);
+      const fresh = saved.messages.filter(
+        (message) => Date.now() - message.at < MESSAGE_LIFETIME,
+      );
+      if (!inbox.length) store.commit("session/setInbox", fresh);
     } else {
       localStorage.removeItem("inbox");
       if (inbox.length) store.commit("session/setInbox", []);

@@ -8,6 +8,15 @@ export const normaliseRelay = (relay) => {
   return url.endsWith("/") ? url : url + "/";
 };
 
+export const partySession = () => {
+  const site = window.location.hostname + window.location.pathname;
+  let hash = 5381;
+  for (const char of site.replace(/index\.html$/, "")) {
+    hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
+  }
+  return "party" + hash.toString(36).slice(0, 5);
+};
+
 export const siteOwner = () => {
   if (import.meta.env.VITE_HOST_OWNER) return import.meta.env.VITE_HOST_OWNER;
   const match = window.location.hostname.match(/^([^.]+)\.github\.io$/i);
