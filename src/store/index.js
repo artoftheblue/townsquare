@@ -127,6 +127,8 @@ export default createStore({
     jinxes,
   },
   getters: {
+    showNightOrder: ({ grimoire, session }) =>
+      grimoire.isNightOrder && !session.isSpectator,
     /**
      * Return all custom roles, with default values and non-essential data stripped.
      * Role object keys will be replaced with a numerical index to conserve bandwidth.

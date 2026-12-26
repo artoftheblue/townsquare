@@ -95,7 +95,7 @@
                 <span class="text">New game</span>
               </button>
               <button
-                v-if="players.length"
+                v-if="!session.isSpectator && players.length"
                 class="item"
                 role="switch"
                 :aria-checked="grimoire.isNightOrder"

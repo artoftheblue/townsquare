@@ -71,7 +71,7 @@
           @click="removeFabled(index)"
         >
           <div
-            v-if="nightOrder.get(role).first && grimoire.isNightOrder"
+            v-if="showNightOrder && nightOrder.get(role).first"
             class="night-order first"
           >
             <em>{{ nightOrder.get(role).first }}</em>
@@ -80,7 +80,7 @@
             }}</span>
           </div>
           <div
-            v-if="nightOrder.get(role).other && grimoire.isNightOrder"
+            v-if="showNightOrder && nightOrder.get(role).other"
             class="night-order other"
           >
             <em>{{ nightOrder.get(role).other }}</em>
@@ -115,6 +115,7 @@ export default {
   },
   computed: {
     ...mapGetters({ nightOrder: "players/nightOrder" }),
+    ...mapGetters(["showNightOrder"]),
     ...mapState(["grimoire", "roles", "session"]),
     ...mapState("players", ["players", "bluffs", "fabled"]),
   },

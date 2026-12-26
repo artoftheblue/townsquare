@@ -19,7 +19,7 @@
       <div class="life" @click="toggleStatus()"></div>
 
       <div
-        v-if="nightOrder.get(player).first && grimoire.isNightOrder"
+        v-if="showNightOrder && nightOrder.get(player).first"
         class="night-order first"
       >
         <em>{{ nightOrder.get(player).first }}</em>
@@ -28,7 +28,7 @@
         }}</span>
       </div>
       <div
-        v-if="nightOrder.get(player).other && grimoire.isNightOrder"
+        v-if="showNightOrder && nightOrder.get(player).other"
         class="night-order other"
       >
         <em>{{ nightOrder.get(player).other }}</em>
@@ -256,6 +256,7 @@ export default {
     ...mapState("players", ["players"]),
     ...mapState(["grimoire", "session"]),
     ...mapGetters({ nightOrder: "players/nightOrder" }),
+    ...mapGetters(["showNightOrder"]),
     index: function () {
       return this.players.indexOf(this.player);
     },
