@@ -23,11 +23,19 @@
         >
           <span>Time per player</span>
           <span class="stepper">
-            <button aria-label="Less time" @click="setVotingSpeed(-500)">
+            <button
+              aria-label="Less time"
+              @pointerdown.prevent="holdSpeed(-100)"
+              @click="$event.detail === 0 && setVotingSpeed(-100)"
+            >
               <font-awesome-icon icon="minus" />
             </button>
-            <output>{{ session.votingSpeed / 1000 }}s</output>
-            <button aria-label="More time" @click="setVotingSpeed(500)">
+            <output>{{ speedLabel }}s</output>
+            <button
+              aria-label="More time"
+              @pointerdown.prevent="holdSpeed(100)"
+              @click="$event.detail === 0 && setVotingSpeed(100)"
+            >
               <font-awesome-icon icon="plus" />
             </button>
           </span>
@@ -72,7 +80,7 @@
       </template>
       <template v-else-if="canVote">
         <p v-if="!session.isVoteInProgress" class="hint">
-          {{ session.votingSpeed / 1000 }} seconds between votes
+          {{ speedLabel }} seconds between votes
         </p>
         <div class="actions hands">
           <button
@@ -129,6 +137,9 @@ export default {
     },
     nomineeName() {
       return this.nominee.name || `Seat ${this.session.nomination[1] + 1}`;
+    },
+    speedLabel() {
+      return Math.round(this.session.votingSpeed / 100) / 10;
     },
     majority() {
       const count =
@@ -203,7 +214,12 @@ export default {
     return {
       countdownSound,
       voteTimer: null,
+      holdTimer: null,
+      holdRepeat: null,
     };
+  },
+  beforeUnmount() {
+    this.releaseSpeed();
   },
   methods: {
     countdown() {
@@ -258,6 +274,23 @@ export default {
       if (index >= 0 && !!this.session.votes[index] !== vote) {
         this.$store.commit("session/voteSync", [index, vote]);
       }
+    },
+    holdSpeed(diff) {
+      this.releaseSpeed();
+      this.setVotingSpeed(diff);
+      this.holdTimer = setTimeout(() => {
+        this.holdRepeat = setInterval(() => this.setVotingSpeed(diff), 90);
+      }, 400);
+      window.addEventListener("pointerup", this.releaseSpeed, { once: true });
+      window.addEventListener("pointercancel", this.releaseSpeed, {
+        once: true,
+      });
+    },
+    releaseSpeed() {
+      clearTimeout(this.holdTimer);
+      clearInterval(this.holdRepeat);
+      this.holdTimer = null;
+      this.holdRepeat = null;
     },
     setVotingSpeed(diff) {
       const speed = Math.round(this.session.votingSpeed + diff);

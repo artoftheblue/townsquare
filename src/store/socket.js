@@ -841,10 +841,12 @@ class LiveSession {
    * @param votingSpeed voting speed in seconds, minimum 1
    */
   setVotingSpeed(votingSpeed) {
-    if (this._isSpectator) return;
-    if (votingSpeed) {
-      this._send("votingSpeed", votingSpeed);
-    }
+    if (this._isSpectator || !votingSpeed) return;
+    clearTimeout(this._votingSpeedTimer);
+    this._votingSpeedTimer = setTimeout(
+      () => this._send("votingSpeed", votingSpeed),
+      500,
+    );
   }
 
   /**
