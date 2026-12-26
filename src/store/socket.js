@@ -160,6 +160,7 @@ class LiveSession {
         this._store.state.session.playerId,
       );
     } else {
+      this._hostSince = Date.now();
       this.sendGamestate();
     }
     this._ping();
@@ -677,9 +678,9 @@ class LiveSession {
           delete this._pings[player];
         }
       }
-      // remove claimed seats from players that are no longer connected
+      const settled = now - (this._hostSince || 0) > this._pingInterval * 2;
       this._store.state.players.players.forEach((player) => {
-        if (player.id && !this._players[player.id]) {
+        if (settled && player.id && !this._players[player.id]) {
           this._store.commit("players/update", {
             player,
             property: "id",
