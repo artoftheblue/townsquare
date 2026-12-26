@@ -801,7 +801,12 @@ class LiveSession {
       if (player.id && player.role && player.role.id) {
         cards[player.id] = [
           "message",
-          newMessage({ heading: "You are", roles: [player.role], note: "" }),
+          newMessage({
+            heading: "You are",
+            roles: [player.role],
+            note: "",
+            assigned: true,
+          }),
         ];
       }
     });

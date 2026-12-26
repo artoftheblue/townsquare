@@ -33,4 +33,14 @@ export function playTones(frequencies, step = 0.22) {
 }
 
 export const timerChime = () => playTones([880, 660, 880]);
-export const messageChime = () => playTones([660, 990], 0.16);
+const clips = {};
+
+export function playClip(src) {
+  try {
+    clips[src] = clips[src] || new Audio(src);
+    clips[src].currentTime = 0;
+    clips[src].play().catch(() => {});
+  } catch {
+    return;
+  }
+}
