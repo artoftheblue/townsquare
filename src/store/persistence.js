@@ -1,4 +1,5 @@
 import { partySession } from "./relay.js";
+import { isNightPhase } from "../phase.js";
 
 const MESSAGE_LIFETIME = 12 * 60 * 60 * 1000;
 
@@ -62,6 +63,11 @@ export default (store) => {
           {},
       })),
     );
+  }
+  if (localStorage.getItem("phase")) {
+    const phase = Number(localStorage.getItem("phase")) || 0;
+    store.commit("session/setPhase", phase);
+    if (phase > 0) store.commit("toggleNight", isNightPhase(phase));
   }
   /**** Session related data *****/
   if (localStorage.getItem("playerId")) {
@@ -201,6 +207,19 @@ export default (store) => {
         }
         syncInbox();
         break;
+      case "session/setPhase":
+        if (payload) {
+          localStorage.setItem("phase", payload);
+        } else {
+          localStorage.removeItem("phase");
+        }
+        break;
+      case "session/setInbox":
+        if (!payload.length) {
+          localStorage.removeItem("inbox");
+          break;
+        }
+      // falls through
       case "session/receiveMessage":
       case "session/markMessageSeen":
         localStorage.setItem(

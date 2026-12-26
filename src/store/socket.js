@@ -279,6 +279,14 @@ class LiveSession {
       case "name":
         this._handleName(params);
         break;
+      case "phase":
+        if (!this._isSpectator) return;
+        this._store.commit("session/setPhase", Number(params) || 0);
+        break;
+      case "newGame":
+        if (!this._isSpectator) return;
+        this._store.commit("session/setInbox", []);
+        break;
       case "timer":
         if (!this._isSpectator) return;
         this._store.commit("session/setTimer", fromWire(params));
@@ -376,6 +384,7 @@ class LiveSession {
         markedPlayer: session.markedPlayer,
         fabled: fabled.map((f) => (f.isCustom ? f : { id: f.id })),
         timer: toWire(session.timer),
+        phase: session.phase,
         ...(session.nomination ? { votes: session.votes } : {}),
       });
     }
@@ -401,6 +410,7 @@ class LiveSession {
       markedPlayer,
       fabled,
       timer,
+      phase,
     } = data;
     const players = this._store.state.players.players;
     // adjust number of players
@@ -456,6 +466,7 @@ class LiveSession {
       });
       this._store.commit("session/setMarkedPlayer", markedPlayer);
       this._store.commit("session/setTimer", fromWire(timer || null));
+      this._store.commit("session/setPhase", phase || 0);
       this._store.commit("players/setFabled", {
         fabled: fabled.map((f) => this._store.state.fabled.get(f.id) || f),
       });
@@ -850,6 +861,16 @@ class LiveSession {
     );
   }
 
+  sendPhase() {
+    if (this._isSpectator) return;
+    this._send("phase", this._store.state.session.phase);
+  }
+
+  sendNewGame() {
+    if (this._isSpectator) return;
+    this._send("newGame", true);
+  }
+
   /**
    * Set which player is on the block. ST only
    * @param playerIndex, player id or -1 for empty
@@ -1058,6 +1079,12 @@ export default (store) => {
         break;
       case "session/setTimer":
         session.sendTimer();
+        break;
+      case "session/setPhase":
+        session.sendPhase();
+        break;
+      case "session/newGame":
+        session.sendNewGame();
         break;
       case "session/sendMessage":
         session.sendMessage(payload);

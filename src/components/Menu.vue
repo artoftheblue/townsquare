@@ -87,6 +87,14 @@
                 <kbd>S</kbd>
               </button>
               <button
+                v-if="!session.isSpectator && players.length"
+                class="item"
+                @click="startNewGame"
+              >
+                <font-awesome-icon class="lead" icon="arrows-rotate" />
+                <span class="text">New game</span>
+              </button>
+              <button
                 v-if="players.length"
                 class="item"
                 role="switch"
@@ -357,6 +365,7 @@ import { mapMutations, mapState } from "vuex";
 import { askConfirm, askText, toast, ui } from "../ui.js";
 import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
+import { newGame, nextPhase } from "../phase.js";
 
 export default {
   data() {
@@ -547,10 +556,19 @@ export default {
       }
     },
     toggleNight() {
-      this.$store.commit("toggleNight");
-      if (this.grimoire.isNight) {
-        this.$store.commit("session/setMarkedPlayer", -1);
-      }
+      nextPhase(this.$store);
+    },
+    async startNewGame() {
+      const start = await askConfirm("Start a new game?", {
+        message:
+          "Characters, deaths, votes and the day count reset. Players keep their seats.",
+        confirm: "New game",
+        danger: true,
+      });
+      if (!start) return;
+      this.closeMenu();
+      newGame(this.$store);
+      toast("New game", { kind: "success" });
     },
     ...mapMutations([
       "toggleGrimoire",

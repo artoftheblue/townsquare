@@ -38,6 +38,7 @@
           <font-awesome-icon icon="envelope" />
           {{ session.inbox.length }}
         </button>
+        <PhaseChip />
         <NotesChip />
         <TimerChip />
       </template>
@@ -78,6 +79,7 @@ import AppDialog from "./components/AppDialog.vue";
 import Toasts from "./components/Toasts.vue";
 import TimerChip from "./components/TimerChip.vue";
 import NotesChip from "./components/NotesChip.vue";
+import PhaseChip from "./components/PhaseChip.vue";
 import MessageComposer from "./components/MessageComposer.vue";
 import RevealOverlay from "./components/RevealOverlay.vue";
 import { ui } from "./ui.js";
@@ -86,6 +88,7 @@ export default {
   components: {
     TimerChip,
     NotesChip,
+    PhaseChip,
     MessageComposer,
     RevealOverlay,
     AppDialog,
@@ -168,6 +171,7 @@ export default {
         case "escape":
           ui.timerPanel = false;
           ui.notesPanel = false;
+          ui.phasePanel = false;
           if (this.grimoire.isMenuOpen) this.$store.commit("toggleMenu");
           this.$store.commit("toggleModal");
       }

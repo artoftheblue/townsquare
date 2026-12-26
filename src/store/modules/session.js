@@ -30,6 +30,7 @@ const state = () => ({
   isVoteHistoryAllowed: true,
   isRolesDistributed: false,
   timer: null,
+  phase: 0,
   inbox: [],
   outbox: [],
 });
@@ -58,6 +59,8 @@ const mutations = {
   claimSeat: set("claimedSeat"),
   distributeRoles: set("isRolesDistributed"),
   setTimer: set("timer"),
+  setPhase: set("phase"),
+  newGame() {},
   setInbox: set("inbox"),
   receiveMessage(state, message) {
     if (state.inbox.some(({ id }) => id === message.id)) return;
