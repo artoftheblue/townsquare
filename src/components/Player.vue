@@ -112,11 +112,10 @@
         @click="toggleMenu"
       >
         <span>{{ player.name }}</span>
-        <font-awesome-icon v-if="player.pronouns" icon="venus-mars" />
         <font-awesome-icon icon="chevron-down" class="caret" />
-        <div v-if="player.pronouns" class="pronouns">
-          <span>{{ player.pronouns }}</span>
-        </div>
+        <small v-if="player.pronouns" class="pronouns">{{
+          player.pronouns
+        }}</small>
       </div>
 
       <Teleport to="#app" defer>
@@ -868,6 +867,7 @@ li.move:not(.from) .player .overlay svg.move {
 .player > .name {
   right: 10%;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   font-size: 120%;
   line-height: 120%;
@@ -939,38 +939,16 @@ li.move:not(.from) .player .overlay svg.move {
     }
   }
 
-  &:hover .pronouns {
-    opacity: 1;
-    color: white;
-  }
-
   .pronouns {
-    display: flex;
-    position: absolute;
-    right: 110%;
-    max-width: 250px;
-    z-index: 25;
-    background: rgba(0, 0, 0, 0.5);
-    border-radius: 10px;
-    border: 3px solid black;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
-    align-items: center;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 200ms ease-in-out;
-    padding: 0 4px;
-    bottom: -3px;
-
-    &:before {
-      content: " ";
-      border: 10px solid transparent;
-      width: 0;
-      height: 0;
-      border-left-color: black;
-      position: absolute;
-      margin-left: 2px;
-      left: 100%;
-    }
+    flex-basis: 100%;
+    margin: -3px 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    font-size: 65%;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.7);
   }
 }
 
