@@ -104,81 +104,104 @@
         <font-awesome-icon icon="skull" />
       </div>
       <div
+        ref="name"
         class="name"
-        :class="{ active: isMenuOpen }"
+        :class="{ active: isMenuOpen, empty: !player.name }"
+        role="button"
+        :aria-expanded="isMenuOpen"
         @click="isMenuOpen = !isMenuOpen"
       >
         <span>{{ player.name }}</span>
         <font-awesome-icon v-if="player.pronouns" icon="venus-mars" />
+        <font-awesome-icon icon="chevron-down" class="caret" />
         <div v-if="player.pronouns" class="pronouns">
           <span>{{ player.pronouns }}</span>
         </div>
       </div>
 
-      <transition name="fold">
-        <ul v-if="isMenuOpen" class="menu">
-          <li
-            v-if="
-              !session.isSpectator ||
-              (session.isSpectator && player.id === session.playerId)
-            "
-            @click="changePronouns"
+      <Teleport to="#app" defer>
+        <transition name="fold">
+          <ul
+            v-if="isMenuOpen"
+            ref="menu"
+            class="player-menu"
+            :class="menuSide"
+            :style="menuPosition"
           >
-            <font-awesome-icon icon="venus-mars" />Pronouns
-          </li>
-          <template v-if="!session.isSpectator">
-            <li @click="changeName">
-              <font-awesome-icon icon="user-pen" />Rename
-            </li>
-            <li class="separator"></li>
-            <li @click="compose('message')">
-              <font-awesome-icon icon="envelope" />Send a message
-            </li>
-            <li @click="compose('characters')">
-              <font-awesome-icon icon="masks-theater" />Show characters
-            </li>
-            <li class="separator"></li>
-            <li :class="{ disabled: session.lockedVote }" @click="movePlayer()">
-              <font-awesome-icon icon="rotate-right" />Move to another seat
-            </li>
-            <li :class="{ disabled: session.lockedVote }" @click="swapPlayer()">
-              <font-awesome-icon icon="right-left" />Swap seats
-            </li>
-            <li
-              v-if="player.id && session.sessionId"
-              @click="updatePlayer('id', '', true)"
-            >
-              <font-awesome-icon icon="chair" />Empty the seat
-            </li>
-            <template v-if="!session.nomination">
-              <li class="separator"></li>
-              <li @click="nominatePlayer()">
-                <font-awesome-icon icon="hand-point-right" />Nominate
+            <li class="heading">{{ displayName }}</li>
+            <template v-if="canEditSelf">
+              <li @click="changeName">
+                <font-awesome-icon icon="user-pen" />Rename
+              </li>
+              <li @click="changePronouns">
+                <font-awesome-icon icon="venus-mars" />Pronouns
               </li>
             </template>
-            <li class="separator"></li>
-            <li
-              class="danger"
-              :class="{ disabled: session.lockedVote }"
-              @click="removePlayer"
-            >
-              <font-awesome-icon icon="circle-xmark" />Remove player
-            </li>
-          </template>
-          <li
-            v-if="session.isSpectator"
-            :class="{ disabled: player.id && player.id !== session.playerId }"
-            @click="claimSeat"
-          >
-            <font-awesome-icon icon="chair" />
-            <template v-if="!player.id">Claim this seat</template>
-            <template v-else-if="player.id === session.playerId">
-              Leave this seat
+            <template v-if="!session.isSpectator">
+              <li class="separator"></li>
+              <li :class="{ disabled: !player.role.id }" @click="sendCharacter">
+                <font-awesome-icon icon="paper-plane" />
+                {{ isSeated ? "Send their character" : "Show their character" }}
+              </li>
+              <li @click="compose('message')">
+                <font-awesome-icon icon="envelope" />Send a message
+              </li>
+              <li @click="compose('characters')">
+                <font-awesome-icon icon="masks-theater" />Show characters
+              </li>
+              <li class="separator"></li>
+              <li
+                :class="{ disabled: session.lockedVote }"
+                @click="movePlayer()"
+              >
+                <font-awesome-icon icon="rotate-right" />Move to another seat
+              </li>
+              <li
+                :class="{ disabled: session.lockedVote }"
+                @click="swapPlayer()"
+              >
+                <font-awesome-icon icon="right-left" />Swap seats
+              </li>
+              <li
+                v-if="player.id && session.sessionId"
+                @click="updatePlayer('id', '', true)"
+              >
+                <font-awesome-icon icon="chair" />Empty the seat
+              </li>
+              <li class="separator"></li>
+              <li v-if="!session.nomination" @click="nominatePlayer()">
+                <font-awesome-icon icon="hand-point-right" />Nominate
+              </li>
+              <li v-if="isMarked" @click="setMarked(false)">
+                <font-awesome-icon icon="eraser" />Remove the execution mark
+              </li>
+              <li v-else @click="setMarked(true)">
+                <font-awesome-icon icon="skull" />Mark for execution
+              </li>
+              <li class="separator"></li>
+              <li
+                class="danger"
+                :class="{ disabled: session.lockedVote }"
+                @click="removePlayer"
+              >
+                <font-awesome-icon icon="circle-xmark" />Remove player
+              </li>
             </template>
-            <template v-else>Seat taken</template>
-          </li>
-        </ul>
-      </transition>
+            <li
+              v-if="session.isSpectator"
+              :class="{ disabled: player.id && player.id !== session.playerId }"
+              @click="claimSeat"
+            >
+              <font-awesome-icon icon="chair" />
+              <template v-if="!player.id">Claim this seat</template>
+              <template v-else-if="player.id === session.playerId">
+                Leave this seat
+              </template>
+              <template v-else>Seat taken</template>
+            </li>
+          </ul>
+        </transition>
+      </Teleport>
     </div>
 
     <template v-if="player.reminders">
@@ -211,6 +234,7 @@
 
 <script>
 import { askText, ui } from "../ui.js";
+import { deliver } from "../messages.js";
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
@@ -232,6 +256,21 @@ export default {
     index: function () {
       return this.players.indexOf(this.player);
     },
+    displayName() {
+      return this.player.name || `Seat ${this.index + 1}`;
+    },
+    isMarked() {
+      return this.session.markedPlayer === this.index;
+    },
+    isOwnSeat() {
+      return !!this.player.id && this.player.id === this.session.playerId;
+    },
+    canEditSelf() {
+      return !this.session.isSpectator || this.isOwnSeat;
+    },
+    isSeated() {
+      return !!(this.player.id && this.session.sessionId);
+    },
     voteLocked: function () {
       const session = this.session;
       const players = this.players.length;
@@ -252,21 +291,65 @@ export default {
     return {
       isMenuOpen: false,
       isSwap: false,
+      menuSide: "right",
+      menuPosition: {},
     };
   },
   watch: {
     isMenuOpen(open) {
       const action = open ? "addEventListener" : "removeEventListener";
       document[action]("pointerdown", this.closeOnOutside, true);
+      document[action]("keydown", this.closeOnEscape);
+      window[action]("resize", this.placeMenu);
+      if (open) this.$nextTick(this.placeMenu);
     },
   },
   beforeUnmount() {
     document.removeEventListener("pointerdown", this.closeOnOutside, true);
+    document.removeEventListener("keydown", this.closeOnEscape);
+    window.removeEventListener("resize", this.placeMenu);
   },
   methods: {
     closeOnOutside(event) {
-      if (!this.$refs.player.contains(event.target)) {
-        this.isMenuOpen = false;
+      const inside = [this.$refs.player, this.$refs.menu].some(
+        (element) => element && element.contains(event.target),
+      );
+      if (!inside) this.isMenuOpen = false;
+    },
+    closeOnEscape(event) {
+      if (event.key === "Escape") this.isMenuOpen = false;
+    },
+    placeMenu() {
+      const { menu, name } = this.$refs;
+      if (!menu || !name) return;
+      const pad = 8;
+      const gap = 12;
+      const box = name.getBoundingClientRect();
+      const width = menu.offsetWidth;
+      const height = Math.min(menu.offsetHeight, window.innerHeight - pad * 2);
+      const fits = {
+        left: box.left - gap - width >= pad,
+        right: box.right + gap + width <= window.innerWidth - pad,
+      };
+      const other = { left: "right", right: "left" };
+      let side = this.index <= this.players.length / 2 ? "left" : "right";
+      if (!fits[side] && fits[other[side]]) side = other[side];
+      const x = side === "left" ? box.left - gap - width : box.right + gap;
+      const clamp = (value, size, room) =>
+        Math.max(pad, Math.min(value, room - size - pad));
+      this.menuSide = side;
+      this.menuPosition = {
+        left: `${clamp(x, width, window.innerWidth)}px`,
+        top: `${clamp(box.bottom - height, height, window.innerHeight)}px`,
+      };
+    },
+    setMarked(marked) {
+      this.isMenuOpen = false;
+      this.$store.commit("session/setMarkedPlayer", marked ? this.index : -1);
+    },
+    clearMarkIfDead() {
+      if (this.player.isDead && this.isMarked && !this.session.isSpectator) {
+        this.$store.commit("session/setMarkedPlayer", -1);
       }
     },
     async changePronouns() {
@@ -286,9 +369,6 @@ export default {
       if (this.grimoire.isPublic) {
         if (!this.player.isDead) {
           this.updatePlayer("isDead", true);
-          if (this.player.isMarked) {
-            this.updatePlayer("isMarked", false);
-          }
         } else if (this.player.isVoteless) {
           this.updatePlayer("isVoteless", false);
           this.updatePlayer("isDead", false);
@@ -297,22 +377,39 @@ export default {
         }
       } else {
         this.updatePlayer("isDead", !this.player.isDead);
-        if (this.player.isMarked) {
-          this.updatePlayer("isMarked", false);
-        }
         if (this.player.isVoteless) {
           this.updatePlayer("isVoteless", false);
         }
       }
+      this.clearMarkIfDead();
     },
     async changeName() {
-      if (this.session.isSpectator) return;
+      if (!this.canEditSelf) return;
       this.isMenuOpen = false;
-      const name = await askText("Rename player", {
-        value: this.player.name,
-        confirm: "Rename",
+      const name = await askText(
+        this.session.isSpectator ? "Your name" : "Rename player",
+        { value: this.player.name, placeholder: "Name", confirm: "Save" },
+      );
+      if (name !== null) this.setName(name);
+    },
+    setName(name) {
+      if (name.trim() === this.player.name) return;
+      this.$store.commit("players/update", {
+        player: this.player,
+        property: "name",
+        value: name.trim(),
       });
-      if (name) this.updatePlayer("name", name, true);
+    },
+    sendCharacter() {
+      if (!this.player.role.id) return;
+      this.isMenuOpen = false;
+      deliver(this.$store, {
+        player: this.player,
+        heading: "You are",
+        roles: [this.player.role],
+        note: "",
+        assign: true,
+      });
     },
     removeReminder(reminder) {
       const reminders = [...this.player.reminders];
@@ -358,9 +455,16 @@ export default {
     cancel() {
       this.$emit("trigger", ["cancel"]);
     },
-    claimSeat() {
+    async claimSeat() {
       this.isMenuOpen = false;
+      const claiming = !this.player.id;
       this.$emit("trigger", ["claimSeat"]);
+      if (!claiming || this.player.name) return;
+      const name = await askText("Your name", {
+        placeholder: "Name",
+        confirm: "Save",
+      });
+      if (name) this.setName(name);
     },
     /**
      * Allow the ST to override a locked vote.
@@ -389,6 +493,16 @@ export default {
 .fold-enter-from,
 .fold-leave-to {
   transform: perspective(200px) rotateY(90deg);
+}
+.player-menu.left {
+  &.fold-enter-active,
+  &.fold-leave-active {
+    transform-origin: right center;
+  }
+  &.fold-enter-from,
+  &.fold-leave-to {
+    transform: perspective(200px) rotateY(-90deg);
+  }
 }
 
 /***** Player token *****/
@@ -746,24 +860,64 @@ li.move:not(.from) .player .overlay svg.move {
   border-radius: 10px;
   top: 5px;
   box-shadow: 0 0 5px black;
-  padding: 0 4px;
+  padding: 0 3px 0 5px;
+  transition:
+    border-color 150ms,
+    background 150ms,
+    color 150ms;
 
   svg {
     top: 3px;
     margin-right: 2px;
   }
 
-  span {
+  > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: center;
     flex-grow: 1;
+    min-height: 1.2em;
   }
 
-  #townsquare:not(.spectator) &:hover,
+  .caret {
+    top: 0;
+    flex: none;
+    align-self: center;
+    width: 0.5em;
+    margin: 0 0 0 2px;
+    opacity: 0.55;
+    transition:
+      transform 200ms,
+      opacity 150ms;
+  }
+
+  &.empty {
+    > span {
+      flex-grow: 0;
+    }
+    .caret {
+      margin: 0;
+    }
+  }
+
+  &:hover {
+    color: red;
+    border-color: rgba(255, 255, 255, 0.45);
+    background: rgba(0, 0, 0, 0.7);
+    .caret {
+      opacity: 1;
+    }
+  }
+
   &.active {
     color: red;
+    border-color: var(--accent);
+    background: rgba(0, 0, 0, 0.75);
+    .caret {
+      opacity: 1;
+      transform: rotate(180deg);
+    }
   }
 
   &:hover .pronouns {
@@ -806,11 +960,13 @@ li.move:not(.from) .player .overlay svg.move {
 }
 
 /***** Player menu *****/
-.player > .menu {
-  position: absolute;
-  left: 110%;
-  bottom: -5px;
-  margin: 0 0 0 15px;
+.player-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 85;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   min-width: 190px;
   padding: 6px;
   list-style: none;
@@ -846,6 +1002,16 @@ li.move:not(.from) .player .overlay svg.move {
     &.danger,
     &.danger svg {
       color: #ff6b6b;
+    }
+    &.heading {
+      display: block;
+      max-width: 240px;
+      padding: 2px 10px 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.8em;
+      color: rgba(255, 255, 255, 0.55);
+      pointer-events: none;
     }
     &.separator {
       height: 1px;

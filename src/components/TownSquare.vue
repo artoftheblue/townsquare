@@ -329,26 +329,6 @@ export default {
       @if $i - 1 <= math.div($item-count, 2) {
         // first half of players
         z-index: $item-count - $i + 1;
-        // open menu on the left
-        .player > .menu {
-          left: auto;
-          right: 110%;
-          margin-right: 15px;
-          &:before {
-            border-left-color: black;
-            border-right-color: transparent;
-            right: auto;
-            left: 100%;
-          }
-        }
-        .fold-enter-active,
-        .fold-leave-active {
-          transform-origin: right center;
-        }
-        .fold-enter-from,
-        .fold-leave-to {
-          transform: perspective(200px) rotateY(-90deg);
-        }
         // show ability tooltip on the left
         .ability {
           right: 120%;

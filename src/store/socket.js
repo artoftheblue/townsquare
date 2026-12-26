@@ -243,6 +243,9 @@ class LiveSession {
       case "pronouns":
         this._updatePlayerPronouns(params);
         break;
+      case "name":
+        this._handleName(params);
+        break;
       case "timer":
         if (!this._isSpectator) return;
         this._store.commit("session/setTimer", fromWire(params));
@@ -551,9 +554,38 @@ class LiveSession {
         });
       }
     } else {
-      // just update the player otherwise
-      this._store.commit("players/update", { player, property, value });
+      this._store.commit("players/update", {
+        player,
+        property,
+        value,
+        isFromSockets: true,
+      });
     }
+  }
+
+  sendPlayerName({ player, value, isFromSockets }) {
+    if (!this._isSpectator) {
+      this.sendPlayer({ player, property: "name", value });
+      return;
+    }
+    if (isFromSockets) return;
+    const index = this._store.state.players.players.indexOf(player);
+    this._sendDirect("host", "name", [
+      index,
+      value,
+      this._store.state.session.playerId,
+    ]);
+  }
+
+  _handleName([index, value, playerId] = []) {
+    if (this._isSpectator || typeof value !== "string") return;
+    const player = this._store.state.players.players[index];
+    if (!player || !playerId || player.id !== playerId) return;
+    this._store.commit("players/update", {
+      player,
+      property: "name",
+      value: value.trim(),
+    });
   }
 
   /**
@@ -1010,6 +1042,8 @@ export default (store) => {
       case "players/update":
         if (payload.property === "pronouns") {
           session.sendPlayerPronouns(payload);
+        } else if (payload.property === "name") {
+          session.sendPlayerName(payload);
         } else {
           session.sendPlayer(payload);
         }
