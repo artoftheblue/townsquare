@@ -21,7 +21,6 @@
             <font-awesome-icon icon="pen-to-square" />
             My notes
           </h4>
-          <small>Saved on this device · nobody else sees them</small>
         </header>
         <div v-if="players.length" class="names">
           <button
@@ -198,10 +197,6 @@ export default {
       display: flex;
       align-items: center;
       gap: 8px;
-    }
-    small {
-      color: rgba(255, 255, 255, 0.55);
-      font-size: 0.75em;
     }
   }
 }

@@ -69,11 +69,6 @@
                 />
                 <span class="text">
                   {{ grimoire.isPublic ? "Show grimoire" : "Hide grimoire" }}
-                  <small>{{
-                    grimoire.isPublic
-                      ? "Reveal characters and reminders"
-                      : "Back to the public town square"
-                  }}</small>
                 </span>
                 <kbd>G</kbd>
               </button>
@@ -108,10 +103,7 @@
                 @click="openTimer"
               >
                 <font-awesome-icon class="lead" icon="stopwatch" />
-                <span class="text">
-                  Timer
-                  <small>Count down for everyone</small>
-                </span>
+                <span class="text">Timer</span>
                 <kbd>T</kbd>
               </button>
               <button
@@ -120,10 +112,7 @@
                 @click="openNotes"
               >
                 <font-awesome-icon class="lead" icon="pen-to-square" />
-                <span class="text">
-                  My notes
-                  <small>Private, saved on this device</small>
-                </span>
+                <span class="text">My notes</span>
               </button>
               <div v-if="players.length" class="item static">
                 <font-awesome-icon class="lead" icon="magnifying-glass" />
@@ -311,12 +300,7 @@
                   @click="openModal('roles')"
                 >
                   <font-awesome-icon class="lead" icon="dice" />
-                  <span class="text">
-                    Choose and assign characters
-                    <small v-if="players.length < 5">
-                      Needs at least 5 players
-                    </small>
-                  </span>
+                  <span class="text">Choose and assign characters</span>
                   <kbd>C</kbd>
                 </button>
                 <button class="item" @click="openModal('fabled')">
@@ -355,10 +339,7 @@
                 target="_blank"
               >
                 <font-awesome-icon class="lead" :icon="['fab', 'github']" />
-                <span class="text">
-                  Source code
-                  <small>Fork of bra1n/townsquare</small>
-                </span>
+                <span class="text">Source code</span>
               </a>
               <a
                 class="item"

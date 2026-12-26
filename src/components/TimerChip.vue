@@ -47,7 +47,6 @@
             <font-awesome-icon icon="stopwatch" />
             Timer
           </h4>
-          <small>Everyone in the game sees it</small>
         </header>
 
         <template v-if="timer">
@@ -407,10 +406,6 @@ export default {
       display: flex;
       align-items: center;
       gap: 8px;
-    }
-    small {
-      color: rgba(255, 255, 255, 0.55);
-      font-size: 0.75em;
     }
   }
 }

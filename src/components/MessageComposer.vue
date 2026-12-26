@@ -13,14 +13,7 @@
         @keydown.esc.stop.prevent="close"
       >
         <header>
-          <h3>{{ connected ? "Send to" : "Show to" }} {{ player.name }}</h3>
-          <small>
-            {{
-              connected
-                ? "Only they will see this."
-                : "Nobody is connected in this seat, so it opens full screen here for you to show them."
-            }}
-          </small>
+          <h3>{{ connected ? "Send to" : "Show to" }} {{ playerName }}</h3>
         </header>
 
         <div class="body">
@@ -100,14 +93,7 @@
             ></span>
             <input v-model="assign" type="checkbox" />
             <span>
-              Make {{ selected[0].name }} {{ player.name }}’s character
-              <small>
-                {{
-                  connected
-                    ? "Changes it in the grimoire and on their screen"
-                    : "Changes it in the grimoire"
-                }}
-              </small>
+              Make {{ selected[0].name }} {{ playerName }}’s character
             </span>
           </label>
         </div>
@@ -153,6 +139,10 @@ export default {
     ...mapState("players", ["players"]),
     player() {
       return ui.compose ? this.players[ui.compose.playerIndex] : null;
+    },
+    playerName() {
+      if (!this.player) return "";
+      return this.player.name || `Seat ${ui.compose.playerIndex + 1}`;
     },
     connected() {
       return isConnected(this.$store, this.player);
@@ -238,10 +228,6 @@ export default {
       font-family: PiratesBay, sans-serif;
       font-weight: normal;
       font-size: 1.4em;
-    }
-    small {
-      color: rgba(255, 255, 255, 0.6);
-      font-size: 0.8em;
     }
   }
 }
@@ -398,11 +384,6 @@ export default {
   cursor: pointer;
   input {
     display: none;
-  }
-  small {
-    display: block;
-    font-size: 0.8em;
-    color: rgba(255, 255, 255, 0.55);
   }
 }
 
