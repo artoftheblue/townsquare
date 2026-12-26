@@ -166,7 +166,7 @@ export default {
 @use "../../vars.scss" as *;
 
 ul.tokens {
-  padding-left: 5%;
+  padding-left: max(5%, 52px);
   li {
     border-radius: 50%;
     width: max(5vw, 44px);
@@ -248,15 +248,14 @@ ul.tokens {
     left: 0;
     font-weight: bold;
     font-size: 75%;
-    width: 5%;
+    width: auto;
+    min-width: 3.2em;
+    aspect-ratio: 1;
+    padding: 0 4px;
+    white-space: nowrap;
     display: flex;
     align-items: center;
     justify-content: center;
-    &:after {
-      content: " ";
-      display: block;
-      padding-top: 100%;
-    }
     &.townsfolk {
       color: $townsfolk;
     }

@@ -116,6 +116,7 @@ export default {
 
   p {
     margin: 0;
+    text-align: center;
     color: rgba(255, 255, 255, 0.8);
     line-height: 1.35;
   }
@@ -139,7 +140,7 @@ export default {
 
   .actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 8px;
   }
 }
