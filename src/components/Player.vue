@@ -109,7 +109,7 @@
         :class="{ active: isMenuOpen, empty: !player.name }"
         role="button"
         :aria-expanded="isMenuOpen"
-        @click="isMenuOpen = !isMenuOpen"
+        @click="toggleMenu"
       >
         <span>{{ player.name }}</span>
         <font-awesome-icon v-if="player.pronouns" icon="venus-mars" />
@@ -120,7 +120,7 @@
       </div>
 
       <Teleport to="#app" defer>
-        <transition name="fold">
+        <transition name="menu-pop">
           <ul
             v-if="isMenuOpen"
             ref="menu"
@@ -235,6 +235,9 @@
 <script>
 import { askText, ui } from "../ui.js";
 import { deliver } from "../messages.js";
+
+const MENU_PAD = 8;
+const MENU_GAP = 12;
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
@@ -293,6 +296,7 @@ export default {
       isSwap: false,
       menuSide: "right",
       menuPosition: {},
+      menuWidth: 240,
     };
   },
   watch: {
@@ -319,24 +323,37 @@ export default {
     closeOnEscape(event) {
       if (event.key === "Escape") this.isMenuOpen = false;
     },
+    toggleMenu() {
+      if (!this.isMenuOpen) {
+        this.menuSide = this.pickSide(
+          this.$refs.name.getBoundingClientRect(),
+          this.menuWidth,
+        );
+      }
+      this.isMenuOpen = !this.isMenuOpen;
+    },
+    pickSide(box, width) {
+      const fits = {
+        left: box.left - MENU_GAP - width >= MENU_PAD,
+        right: box.right + MENU_GAP + width <= window.innerWidth - MENU_PAD,
+      };
+      const other = { left: "right", right: "left" };
+      const side = this.index <= this.players.length / 2 ? "left" : "right";
+      return !fits[side] && fits[other[side]] ? other[side] : side;
+    },
     placeMenu() {
       const { menu, name } = this.$refs;
       if (!menu || !name) return;
-      const pad = 8;
-      const gap = 12;
+      const pad = MENU_PAD;
       const box = name.getBoundingClientRect();
       const width = menu.offsetWidth;
       const height = Math.min(menu.offsetHeight, window.innerHeight - pad * 2);
-      const fits = {
-        left: box.left - gap - width >= pad,
-        right: box.right + gap + width <= window.innerWidth - pad,
-      };
-      const other = { left: "right", right: "left" };
-      let side = this.index <= this.players.length / 2 ? "left" : "right";
-      if (!fits[side] && fits[other[side]]) side = other[side];
-      const x = side === "left" ? box.left - gap - width : box.right + gap;
+      const side = this.pickSide(box, width);
+      const x =
+        side === "left" ? box.left - MENU_GAP - width : box.right + MENU_GAP;
       const clamp = (value, size, room) =>
         Math.max(pad, Math.min(value, room - size - pad));
+      this.menuWidth = width;
       this.menuSide = side;
       this.menuPosition = {
         left: `${clamp(x, width, window.innerWidth)}px`,
@@ -484,24 +501,25 @@ export default {
 <style lang="scss">
 @use "../vars.scss" as *;
 
-.fold-enter-active,
-.fold-leave-active {
-  transition: transform 250ms ease-in-out;
-  transform-origin: left center;
-  transform: perspective(200px);
+.menu-pop-enter-active,
+.menu-pop-leave-active {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
 }
-.fold-enter-from,
-.fold-leave-to {
-  transform: perspective(200px) rotateY(90deg);
+.menu-pop-enter-from,
+.menu-pop-leave-to {
+  opacity: 0;
+  transform: translateX(-8px) scale(0.96);
 }
-.player-menu.left {
-  &.fold-enter-active,
-  &.fold-leave-active {
-    transform-origin: right center;
-  }
-  &.fold-enter-from,
-  &.fold-leave-to {
-    transform: perspective(200px) rotateY(-90deg);
+.player-menu {
+  transform-origin: left bottom;
+  &.left {
+    transform-origin: right bottom;
+    &.menu-pop-enter-from,
+    &.menu-pop-leave-to {
+      transform: translateX(8px) scale(0.96);
+    }
   }
 }
 
