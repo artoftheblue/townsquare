@@ -12,7 +12,8 @@
           'vote-yes': session.votes[index],
           'vote-lock': voteLocked,
         },
-        player.role.team,
+        finaleClass,
+        finaleClass === 'finale-pending' ? '' : player.role.team,
       ]"
     >
       <div class="shroud" @click="toggleStatus()"></div>
@@ -258,6 +259,13 @@ export default {
     ...mapGetters(["showNightOrder"]),
     index: function () {
       return this.players.indexOf(this.player);
+    },
+    finaleClass() {
+      const finale = ui.finale;
+      if (!finale || finale.step === "done") return "";
+      if (!finale.order.includes(this.index)) return "";
+      if (finale.current === this.index) return "finale-flip";
+      return finale.revealed.includes(this.index) ? "" : "finale-pending";
     },
     displayName() {
       return this.player.name || `Seat ${this.index + 1}`;
@@ -954,6 +962,34 @@ li.move:not(.from) .player .overlay svg.move {
 
 .player.dead > .name {
   opacity: 0.5;
+}
+
+.player.finale-pending {
+  > .token > * {
+    opacity: 0;
+  }
+  > .night-order {
+    visibility: hidden;
+  }
+}
+
+.player.finale-flip > .token {
+  animation: finale-flip 1000ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+
+@keyframes finale-flip {
+  0% {
+    transform: perspective(500px) rotateY(90deg) scale(1.3);
+    filter: brightness(2) drop-shadow(0 0 0 rgba(255, 230, 150, 0));
+  }
+  45% {
+    transform: perspective(500px) rotateY(0) scale(1.22);
+    filter: brightness(1.3) drop-shadow(0 0 22px rgba(255, 230, 150, 0.95));
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
 }
 
 /***** Player menu *****/

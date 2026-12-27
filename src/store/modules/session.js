@@ -31,6 +31,7 @@ const state = () => ({
   isRolesDistributed: false,
   timer: null,
   phase: 0,
+  finale: null,
   inbox: [],
   outbox: [],
 });
@@ -60,6 +61,8 @@ const mutations = {
   distributeRoles: set("isRolesDistributed"),
   setTimer: set("timer"),
   setPhase: set("phase"),
+  setFinale: set("finale"),
+  announceFinale() {},
   newGame() {},
   setInbox: set("inbox"),
   receiveMessage(state, message) {

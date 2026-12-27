@@ -51,6 +51,7 @@
     <VoteHistoryModal />
     <GameStateModal />
     <MessageComposer />
+    <FinaleOverlay />
     <RevealOverlay />
     <AppDialog />
     <Toasts />
@@ -82,6 +83,7 @@ import NotesChip from "./components/NotesChip.vue";
 import PhaseChip from "./components/PhaseChip.vue";
 import MessageComposer from "./components/MessageComposer.vue";
 import RevealOverlay from "./components/RevealOverlay.vue";
+import FinaleOverlay from "./components/FinaleOverlay.vue";
 import { ui } from "./ui.js";
 
 export default {
@@ -90,6 +92,7 @@ export default {
     NotesChip,
     PhaseChip,
     MessageComposer,
+    FinaleOverlay,
     RevealOverlay,
     AppDialog,
     Toasts,

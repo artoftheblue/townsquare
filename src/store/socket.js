@@ -2,6 +2,7 @@ import { partySession, resolveRelay } from "./relay.js";
 import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
 import { newMessage } from "../messages.js";
+import { receiveFinale, stopFinale } from "../finale.js";
 
 class LiveSession {
   constructor(store) {
@@ -287,6 +288,13 @@ class LiveSession {
       case "newGame":
         if (!this._isSpectator) return;
         this._store.commit("session/setInbox", []);
+        this._store.commit("session/setFinale", null);
+        stopFinale();
+        this._store.dispatch("players/clearRoles");
+        break;
+      case "finale":
+        if (!this._isSpectator || !params) return;
+        receiveFinale(this._store, params, { show: true });
         break;
       case "timer":
         if (!this._isSpectator) return;
@@ -386,6 +394,7 @@ class LiveSession {
         fabled: fabled.map((f) => (f.isCustom ? f : { id: f.id })),
         timer: toWire(session.timer),
         phase: session.phase,
+        finale: session.finale,
         ...(session.nomination ? { votes: session.votes } : {}),
       });
     }
@@ -412,6 +421,7 @@ class LiveSession {
       fabled,
       timer,
       phase,
+      finale,
     } = data;
     const players = this._store.state.players.players;
     // adjust number of players
@@ -468,6 +478,7 @@ class LiveSession {
       this._store.commit("session/setMarkedPlayer", markedPlayer);
       this._store.commit("session/setTimer", fromWire(timer || null));
       this._store.commit("session/setPhase", phase || 0);
+      receiveFinale(this._store, finale || null);
       this._store.commit("players/setFabled", {
         fabled: fabled.map((f) => this._store.state.fabled.get(f.id) || f),
       });
@@ -882,6 +893,11 @@ class LiveSession {
     this._send("phase", this._store.state.session.phase);
   }
 
+  sendFinale() {
+    if (this._isSpectator || !this._store.state.session.finale) return;
+    this._send("finale", this._store.state.session.finale);
+  }
+
   sendNewGame() {
     if (this._isSpectator) return;
     this._send("newGame", true);
@@ -1101,6 +1117,9 @@ export default (store) => {
         break;
       case "session/newGame":
         session.sendNewGame();
+        break;
+      case "session/announceFinale":
+        session.sendFinale();
         break;
       case "session/sendMessage":
         session.sendMessage(payload);

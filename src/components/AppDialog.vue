@@ -40,7 +40,21 @@
           >
             {{ ui.dialog.cancel }}
           </button>
+          <span v-if="ui.dialog.choices" ref="choices" class="choices">
+            <button
+              v-for="choice in ui.dialog.choices"
+              :key="choice.value"
+              type="button"
+              class="btn"
+              :class="choice.kind || 'primary'"
+              @click="choose(choice.value)"
+            >
+              <font-awesome-icon v-if="choice.icon" :icon="choice.icon" />
+              {{ choice.label }}
+            </button>
+          </span>
           <button
+            v-else
             ref="confirm"
             type="submit"
             class="btn"
@@ -66,7 +80,10 @@ export default {
       if (!dialog) return;
       this.value = dialog.value || "";
       this.$nextTick(() => {
-        const target = this.$refs.field || this.$refs.confirm;
+        const target =
+          this.$refs.field ||
+          this.$refs.confirm ||
+          (this.$refs.choices && this.$refs.choices.querySelector("button"));
         if (!target) return;
         target.focus();
         if (this.$refs.field && this.$refs.field.select) {
@@ -77,7 +94,11 @@ export default {
   },
   methods: {
     submit() {
+      if (this.ui.dialog.choices) return;
       closeDialog(this.ui.dialog.input ? this.value : true);
+    },
+    choose(value) {
+      closeDialog(value);
     },
     cancel() {
       closeDialog(this.ui.dialog.input ? null : false);
@@ -142,6 +163,10 @@ export default {
     display: flex;
     justify-content: center;
     gap: 8px;
+  }
+
+  .choices {
+    display: contents;
   }
 }
 

@@ -8,6 +8,7 @@ export const ui = reactive({
   phasePanel: false,
   compose: null,
   reveal: null,
+  finale: null,
 });
 
 let nextId = 0;
@@ -38,6 +39,9 @@ export const askText = (title, options = {}) =>
 
 export const askConfirm = (title, options = {}) =>
   open({ title, confirm: "Yes", cancel: "Cancel", ...options });
+
+export const askChoice = (title, options = {}) =>
+  open({ title, cancel: "Cancel", ...options });
 
 export const tell = (title, options = {}) =>
   open({ title, confirm: "OK", ...options });

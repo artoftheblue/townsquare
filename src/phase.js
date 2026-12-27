@@ -1,3 +1,5 @@
+import { stopFinale } from "./finale.js";
+
 export const phaseNumber = (phase) => Math.ceil(phase / 2);
 
 export const isNightPhase = (phase) => phase % 2 === 1;
@@ -34,6 +36,8 @@ export function newGame(store) {
   store.commit("session/setMarkedPlayer", -1);
   store.commit("session/setTimer", null);
   store.commit("session/setPhase", 0);
+  store.commit("session/setFinale", null);
+  stopFinale();
   if (store.state.grimoire.isNight) store.commit("toggleNight", false);
   store.commit("session/newGame");
 }
