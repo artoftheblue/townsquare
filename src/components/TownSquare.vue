@@ -276,6 +276,7 @@ export default {
 @use "../vars.scss" as *;
 
 #townsquare {
+  pointer-events: none;
   width: 100%;
   height: 100%;
   padding: 20px;
@@ -392,6 +393,7 @@ export default {
 /***** Demon bluffs / Fabled *******/
 #townsquare > .bluffs,
 #townsquare > .fabled {
+  pointer-events: auto;
   position: absolute;
   &.bluffs {
     bottom: 10px;
