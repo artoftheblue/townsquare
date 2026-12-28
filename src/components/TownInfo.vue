@@ -42,8 +42,7 @@
           :style="{ left: `${hint.x}px`, top: `${hint.y}px` }"
           role="tooltip"
         >
-          <strong>{{ hint.title }}</strong>
-          <p>{{ hint.text }}</p>
+          {{ hint.title }}
         </div>
       </Transition>
     </Teleport>
@@ -60,57 +59,39 @@ export default {
   },
   computed: {
     general() {
+      const { teams } = this;
       return [
         {
           id: "players",
           icon: "users",
           value: this.players.length,
           title: "Players",
-          text: "Everyone in the game, living and dead.",
         },
-        {
-          id: "alive",
-          icon: "heartbeat",
-          value: this.teams.alive,
-          title: "Alive",
-          text: "Players who are still living.",
-        },
+        { id: "alive", icon: "heartbeat", value: teams.alive, title: "Alive" },
         {
           id: "votes",
           icon: "vote-yea",
-          value: this.teams.votes,
+          value: teams.votes,
           title: "Votes available",
-          text: "One for each living player, plus every dead player who still has their last vote.",
         },
       ];
     },
     setup() {
       const { teams } = this;
-      const usual = `The usual number for ${
-        this.players.length - teams.traveler
-      } players, though some characters change it.`;
-      const count = (id, title, text) => ({
-        id,
-        title,
-        text,
-        value: teams[id],
-        icon: id === "townsfolk" || teams[id] > 1 ? "user-friends" : "user",
-      });
       return [
-        count("townsfolk", "Townsfolk", `Good team. ${usual}`),
-        count("outsider", "Outsiders", `Good team. ${usual}`),
-        count("minion", "Minions", `Evil team. ${usual}`),
-        count("demon", "Demon", `Evil team. ${usual}`),
-        ...(teams.traveler
-          ? [
-              count(
-                "traveler",
-                "Travelers",
-                "Players who join late or leave early. Good or evil.",
-              ),
-            ]
-          : []),
-      ];
+        ["townsfolk", "Townsfolk"],
+        ["outsider", "Outsiders"],
+        ["minion", "Minions"],
+        ["demon", "Demon"],
+        ["traveler", "Travelers"],
+      ]
+        .filter(([id]) => id !== "traveler" || teams.traveler)
+        .map(([id, title]) => ({
+          id,
+          title,
+          value: teams[id],
+          icon: id === "townsfolk" || teams[id] > 1 ? "user-friends" : "user",
+        }));
     },
     teams: function () {
       const { players } = this.$store.state.players;
@@ -136,21 +117,20 @@ export default {
       return {
         class: "count",
         tabindex: 0,
-        "aria-label": `${count.value} ${count.title}. ${count.text}`,
+        "aria-label": `${count.value} ${count.title}`,
         onMouseenter: show,
         onFocus: show,
         onMouseleave: this.hideHint,
         onBlur: this.hideHint,
       };
     },
-    showHint({ id, title, text }, target) {
+    showHint({ id, title }, target) {
       const box = target.getBoundingClientRect();
-      const half = 125;
+      const half = 80;
       const x = box.left + box.width / 2;
       this.hint = {
         id,
         title,
-        text,
         x: Math.min(Math.max(x, half + 8), window.innerWidth - half - 8),
         y: box.bottom + 8,
       };
@@ -259,41 +239,29 @@ export default {
 .hint {
   position: fixed;
   z-index: 80;
-  width: 250px;
-  padding: 10px 14px 12px;
+  padding: 5px 14px 6px;
   transform: translateX(-50%);
-  text-align: center;
+  white-space: nowrap;
   pointer-events: none;
-  strong {
-    font-family: PiratesBay, sans-serif;
-    font-weight: normal;
-    font-size: 1.25em;
-  }
-  p {
-    margin: 4px 0 0;
-    font-size: 0.85em;
-    line-height: 1.35;
-    color: rgba(255, 255, 255, 0.85);
-  }
-  &.players strong {
+  font-family: PiratesBay, sans-serif;
+  letter-spacing: 1px;
+  &.players {
     color: #00f700;
   }
-  &.alive strong {
+  &.alive,
+  &.demon {
     color: #ff4a50;
   }
-  &.townsfolk strong {
+  &.townsfolk {
     color: #6c9bff;
   }
-  &.outsider strong {
+  &.outsider {
     color: $outsider;
   }
-  &.minion strong {
+  &.minion {
     color: $minion;
   }
-  &.demon strong {
-    color: #ff4a50;
-  }
-  &.traveler strong {
+  &.traveler {
     color: $traveler;
   }
 }
