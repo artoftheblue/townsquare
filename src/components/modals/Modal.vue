@@ -54,6 +54,7 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
+  pointer-events: auto;
   z-index: 100;
 }
 
