@@ -19,7 +19,8 @@ if (flag("help")) {
 
   --site <url>        Town Square page (default: homepage in package.json)
   --port <n>          Local relay port (default 8081)
-  --tunnel <name>     localhost.run (default, uses ssh) or cloudflare
+  --tunnel <name>     pinggy, localhost.run or cloudflare
+                      (default: pinggy, with localhost.run as the backup)
   --public-url <url>  Skip the tunnel and use your own public wss:// address
   --no-tunnel         Relay on this PC only (for testing alone)
   --no-stable-link    Put the tunnel address in the player link instead of a gist
@@ -32,8 +33,12 @@ const SITE = new URL(
 ).href.replace(/[?#].*$/, "");
 const PORT = Number(option("port", process.env.PORT || 8081));
 const PUBLIC_URL = option("public-url", "");
-const TUNNEL =
-  PUBLIC_URL || flag("no-tunnel") ? "" : option("tunnel", "localhost.run");
+const TUNNELS =
+  PUBLIC_URL || flag("no-tunnel")
+    ? []
+    : option("tunnel", "pinggy,localhost.run").split(",");
+const CHECK_EVERY = 20000;
+const SLOW = 4000;
 const BIN_DIR = path.join(__dirname, "bin");
 const children = [];
 let stopping = false;
@@ -74,7 +79,7 @@ function watch(child, name, logFile) {
   children.push(child);
   return child;
 }
-function probe(url, origin) {
+function probe(url, origin, limit = 5000) {
   return new Promise((resolve) => {
     const ws = new WebSocket(url + "host-check/" + Date.now(), { origin });
     const done = (ok) => {
@@ -82,8 +87,9 @@ function probe(url, origin) {
       ws.terminate();
       resolve(ok);
     };
-    const timer = setTimeout(() => done(false), 5000);
-    ws.on("open", () => done(true));
+    const timer = setTimeout(() => done(false), limit);
+    ws.on("open", () => ws.ping());
+    ws.on("pong", () => done(true));
     ws.on("error", () => done(false));
   });
 }
@@ -162,7 +168,33 @@ async function cloudflared() {
   return file;
 }
 
+const tunnelLog = fs.createWriteStream(path.join(__dirname, "tunnel.log"));
+
 const providers = {
+  pinggy: async () => ({
+    cmd: "ssh",
+    args: [
+      "-T",
+      "-p",
+      "443",
+      "-o",
+      "StrictHostKeyChecking=accept-new",
+      "-o",
+      "PubkeyAuthentication=no",
+      "-o",
+      "ServerAliveInterval=15",
+      "-o",
+      "ExitOnForwardFailure=yes",
+      "-R",
+      `0:127.0.0.1:${PORT}`,
+      "guest@free.pinggy.io",
+    ],
+    stdin: "pipe",
+    keepsAddress: true,
+    lifetime: 55 * 60 * 1000,
+    pattern:
+      /https:\/\/[a-z0-9.-]+\.(?:free\.pinggy\.net|run\.pinggy-free\.link)/,
+  }),
   "localhost.run": async () => ({
     cmd: "ssh",
     args: [
@@ -193,30 +225,116 @@ const providers = {
   }),
 };
 
-function runTunnel(provider, onUrl) {
-  const out = fs.createWriteStream(path.join(__dirname, "tunnel.log"));
-  const start = () => {
-    const child = spawn(provider.cmd, provider.args, {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    children.push(child);
-    const scan = (chunk) => {
-      out.write(chunk);
-      const match = chunk.toString().match(provider.pattern);
-      if (match) onUrl(match[0].replace(/^https/, "wss") + "/");
-    };
-    child.stdout.on("data", scan);
-    child.stderr.on("data", scan);
-    child.on("error", (err) =>
-      fail(`Could not start ${provider.cmd}: ${err.message}`),
-    );
-    child.on("exit", (code) => {
-      if (stopping) return;
-      log(`The tunnel closed (exit code ${code}). Reconnecting in 5 seconds…`);
-      setTimeout(start, 5000);
-    });
+function openTunnel(provider) {
+  const tunnel = { address: "", closed: false, onChange: () => {} };
+  const child = spawn(provider.cmd, provider.args, {
+    stdio: [provider.stdin || "ignore", "pipe", "pipe"],
+  });
+  children.push(child);
+  let rest = "";
+  const scan = (chunk) => {
+    tunnelLog.write(chunk);
+    rest += chunk.toString();
+    const match = rest.match(provider.pattern);
+    rest = match ? "" : rest.slice(-500);
+    if (!match || (provider.keepsAddress && tunnel.address)) return;
+    tunnel.address = match[0].replace(/^https/, "wss") + "/";
+    tunnel.onChange();
   };
-  start();
+  const ended = () => {
+    tunnel.closed = true;
+    tunnel.onChange();
+  };
+  child.stdout.on("data", scan);
+  child.stderr.on("data", scan);
+  child.on("error", (err) => {
+    log(`Could not start ${provider.cmd}: ${err.message}`);
+    ended();
+  });
+  child.on("exit", ended);
+  tunnel.close = () => {
+    children.splice(children.indexOf(child), 1);
+    child.kill();
+  };
+  return tunnel;
+}
+
+function nextChange(tunnel, ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    tunnel.onChange = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+}
+
+async function watchTunnel(tunnel, provider, origin, publish) {
+  const expires = provider.lifetime
+    ? performance.now() + provider.lifetime
+    : Infinity;
+  let relay = tunnel.address;
+  let slow = 0;
+  while (!stopping) {
+    await nextChange(tunnel, CHECK_EVERY);
+    if (tunnel.closed) return "closed";
+    if (tunnel.address !== relay) {
+      relay = tunnel.address;
+      if (await waitFor(relay, origin, 60)) await publish(relay, false);
+      continue;
+    }
+    if (performance.now() > expires) return "expiring";
+    slow = (await probe(relay, origin, SLOW)) ? 0 : slow + 1;
+    if (slow >= 3) return "slow";
+  }
+  return "closed";
+}
+
+async function keepTunnel(names, origin, publish) {
+  let turn = 0;
+  let previous = null;
+  let first = true;
+  while (!stopping) {
+    const name = names[turn % names.length];
+    const provider = await providers[name]();
+    log(`Opening a public tunnel through ${name}…`);
+    const tunnel = openTunnel(provider);
+    if (!tunnel.address && !tunnel.closed) await nextChange(tunnel, 30000);
+    if (
+      tunnel.closed ||
+      !tunnel.address ||
+      !(await waitFor(tunnel.address, origin, 30))
+    ) {
+      tunnel.close();
+      turn++;
+      log(`${name} did not answer.`);
+      if (first && turn >= names.length) {
+        fail(
+          "No tunnel answered. Check your connection or VPN, or try --tunnel cloudflare. See server/tunnel.log.",
+        );
+      }
+      await sleep(3000);
+      continue;
+    }
+    await publish(tunnel.address, first);
+    first = false;
+    if (previous) previous.close();
+    previous = null;
+    const reason = await watchTunnel(tunnel, provider, origin, publish);
+    if (reason === "expiring") {
+      previous = tunnel;
+      continue;
+    }
+    tunnel.close();
+    if (stopping) return;
+    log(
+      reason === "slow"
+        ? `The ${name} tunnel is too slow. Opening another one…`
+        : `The ${name} tunnel closed. Opening it again…`,
+    );
+    if (reason === "slow") turn++;
+    else await sleep(1000);
+  }
 }
 
 function openBrowser(url) {
@@ -399,11 +517,14 @@ function announce(relay, first) {
     );
   }
 
-  const stable = TUNNEL || PUBLIC_URL ? await setupStableLink() : null;
+  const stable = TUNNELS.length || PUBLIC_URL ? await setupStableLink() : null;
   const publish = async (relay, first) => {
     if (!stable) return announce(relay, first);
     try {
-      await stable.publish({ online: true, relay });
+      await stable
+        .publish({ online: true, relay })
+        .catch(() => sleep(3000))
+        .then((done) => done || stable.publish({ online: true, relay }));
       goOffline = () => stable.publish({ online: false });
       announceStable(relay, first);
     } catch (err) {
@@ -418,45 +539,18 @@ function announce(relay, first) {
       true,
     );
   }
-  if (!TUNNEL) {
+  if (!TUNNELS.length) {
     log("No tunnel: only browsers on this PC can join.");
     return announce(`ws://localhost:${PORT}/`, true);
   }
 
-  if (!providers[TUNNEL]) {
+  const unknown = TUNNELS.find((name) => !providers[name]);
+  if (unknown) {
     fail(
-      `Unknown tunnel "${TUNNEL}". Use one of: ${Object.keys(providers).join(
+      `Unknown tunnel "${unknown}". Use one of: ${Object.keys(providers).join(
         ", ",
       )}`,
     );
   }
-  log(`Opening a public tunnel through ${TUNNEL}…`);
-  const provider = await providers[TUNNEL]();
-  let current = "";
-  const timer = setTimeout(
-    () =>
-      fail(
-        "The tunnel did not start within 60 seconds. See server/tunnel.log.",
-      ),
-    60000,
-  );
-  runTunnel(provider, async (relay) => {
-    if (relay === current) return;
-    const first = !current;
-    current = relay;
-    log(`Tunnel address ${relay}, checking that it answers…`);
-    if (!(await waitFor(relay, origin, 60))) {
-      if (first) {
-        fail(
-          "The tunnel never answered. Check your connection or VPN, or try --tunnel cloudflare.",
-        );
-      }
-      log(
-        "The new tunnel address is not answering yet. Watch for another change.",
-      );
-    }
-    if (relay !== current) return;
-    clearTimeout(timer);
-    await publish(relay, first);
-  });
+  await keepTunnel(TUNNELS, origin, publish);
 })().catch((err) => fail(err.stack || String(err)));
