@@ -10,7 +10,7 @@
         <span class="button" @click="toggleMenu">
           <font-awesome-icon icon="bars" /> Menu
         </span>
-        and choose <b>Live, Be the Storyteller</b>.
+        and choose <b>Be the Storyteller</b>.
       </template>
       <template v-else>
         Add players through the

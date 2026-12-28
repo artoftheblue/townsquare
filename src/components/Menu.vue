@@ -18,7 +18,7 @@
         class="chip session"
         :class="sessionState"
         :title="sessionTitle"
-        @click="openTab('session')"
+        @click="openTab('game')"
       >
         <span class="dot"></span>
         <span class="label">{{ sessionLabel }}</span>
@@ -48,7 +48,7 @@
             <button
               v-for="item in tabs"
               :key="item.id"
-              :class="{ active: tab === item.id }"
+              :class="{ active: activeTab === item.id }"
               @click="tab = item.id"
             >
               <font-awesome-icon :icon="item.icon" />
@@ -57,53 +57,264 @@
           </nav>
 
           <div class="drawer-body">
-            <section v-if="tab === 'grimoire'">
+            <section v-if="activeTab === 'game'">
+              <template v-if="!session.sessionId">
+                <button class="item" @click="joinSession">
+                  <font-awesome-icon class="lead" icon="right-to-bracket" />
+                  <span class="text">Join the game</span>
+                  <kbd>J</kbd>
+                </button>
+                <button class="item" @click="hostSession">
+                  <font-awesome-icon class="lead" icon="hat-wizard" />
+                  <span class="text">Be the Storyteller</span>
+                  <kbd>H</kbd>
+                </button>
+              </template>
+              <div v-else class="status-card" :class="sessionState">
+                <span class="dot"></span>
+                <div>
+                  <strong>{{ sessionLabel }}</strong>
+                  <small>
+                    {{ session.playerCount }} connected
+                    <template v-if="session.ping">
+                      · {{ session.ping }} ms
+                    </template>
+                  </small>
+                </div>
+              </div>
+              <template v-if="session.isSpectator">
+                <button
+                  v-if="session.inbox.length"
+                  class="item"
+                  @click="openInbox"
+                >
+                  <font-awesome-icon class="lead" icon="envelope" />
+                  <span class="text"
+                    >Messages from the Storyteller<small
+                      >{{ session.inbox.length }} received</small
+                    ></span
+                  >
+                </button>
+                <button
+                  v-if="players.length || session.sessionId"
+                  class="item"
+                  @click="openNotes"
+                >
+                  <font-awesome-icon class="lead" icon="pen-to-square" />
+                  <span class="text">My notes</span>
+                </button>
+                <button class="item" @click="openModal('reference')">
+                  <font-awesome-icon class="lead" icon="scroll" />
+                  <span class="text">Character reference</span>
+                  <kbd>R</kbd>
+                </button>
+                <button class="item" @click="openModal('nightOrder')">
+                  <font-awesome-icon class="lead" icon="moon" />
+                  <span class="text">Night order sheet</span>
+                  <kbd>N</kbd>
+                </button>
+                <button
+                  v-if="session.voteHistory.length"
+                  class="item"
+                  @click="openModal('voteHistory')"
+                >
+                  <font-awesome-icon class="lead" icon="book-skull" />
+                  <span class="text">Vote history</span>
+                  <kbd>V</kbd>
+                </button>
+                <hr v-if="players.length" />
+                <button
+                  v-if="players.length"
+                  class="item"
+                  @click="toggleGrimoire"
+                >
+                  <font-awesome-icon
+                    class="lead"
+                    :icon="grimoire.isPublic ? 'eye' : 'eye-slash'"
+                  />
+                  <span class="text">{{
+                    grimoire.isPublic ? "Show grimoire" : "Hide grimoire"
+                  }}</span>
+                  <kbd>G</kbd>
+                </button>
+                <button
+                  v-if="players.length"
+                  class="item danger"
+                  @click="clearRoles"
+                >
+                  <font-awesome-icon class="lead" icon="trash-can" />
+                  <span class="text">Remove all characters</span>
+                </button>
+              </template>
+              <template v-else>
+                <hr v-if="!session.sessionId" />
+                <button class="item" @click="toggleNight">
+                  <font-awesome-icon
+                    class="lead"
+                    :icon="grimoire.isNight ? 'sun' : 'moon'"
+                  />
+                  <span class="text">{{
+                    grimoire.isNight ? "Switch to day" : "Switch to night"
+                  }}</span>
+                  <kbd>S</kbd>
+                </button>
+                <button v-if="players.length" class="item" @click="openTimer">
+                  <font-awesome-icon class="lead" icon="stopwatch" />
+                  <span class="text">Timer</span>
+                  <kbd>T</kbd>
+                </button>
+                <button
+                  v-if="session.sessionId"
+                  class="item"
+                  @click="openModal('voteHistory')"
+                >
+                  <font-awesome-icon class="lead" icon="book-skull" />
+                  <span class="text">Vote history</span>
+                  <kbd>V</kbd>
+                </button>
+                <button
+                  v-if="players.length || session.sessionId"
+                  class="item"
+                  @click="openNotes"
+                >
+                  <font-awesome-icon class="lead" icon="pen-to-square" />
+                  <span class="text">My notes</span>
+                </button>
+                <button
+                  v-if="players.length"
+                  class="item"
+                  @click="toggleGrimoire"
+                >
+                  <font-awesome-icon
+                    class="lead"
+                    :icon="grimoire.isPublic ? 'eye' : 'eye-slash'"
+                  />
+                  <span class="text">{{
+                    grimoire.isPublic ? "Show grimoire" : "Hide grimoire"
+                  }}</span>
+                  <kbd>G</kbd>
+                </button>
+                <hr v-if="players.length" />
+                <button
+                  v-if="players.length"
+                  class="item"
+                  @click="chooseWinner"
+                >
+                  <font-awesome-icon class="lead" icon="trophy" />
+                  <span class="text">Announce the winner</span>
+                </button>
+                <button
+                  v-if="players.length"
+                  class="item"
+                  @click="startNewGame"
+                >
+                  <font-awesome-icon class="lead" icon="arrows-rotate" />
+                  <span class="text">New game</span>
+                </button>
+              </template>
+              <hr v-if="session.sessionId" />
+              <button
+                v-if="session.sessionId"
+                class="item"
+                @click="copySessionUrl"
+              >
+                <font-awesome-icon class="lead" icon="link" />
+                <span class="text"
+                  >Copy player link<small class="link">{{
+                    playerLink
+                  }}</small></span
+                >
+              </button>
+              <button
+                v-if="session.sessionId && session.isSpectator"
+                class="item"
+                @click="hostSession"
+              >
+                <font-awesome-icon class="lead" icon="hat-wizard" />
+                <span class="text">Be the Storyteller</span>
+                <kbd>H</kbd>
+              </button>
+              <button
+                v-if="session.sessionId"
+                class="item danger"
+                @click="leaveSession"
+              >
+                <font-awesome-icon class="lead" icon="right-from-bracket" />
+                <span class="text">Leave the game</span>
+              </button>
+            </section>
+            <section v-if="activeTab === 'players'">
+              <button
+                class="item"
+                :disabled="players.length >= 20"
+                @click="addPlayer"
+              >
+                <font-awesome-icon class="lead" icon="user-plus" />
+                <span class="text">Add a player</span>
+                <kbd>A</kbd>
+              </button>
+              <button
+                class="item"
+                :disabled="players.length < 3"
+                @click="randomizeSeatings"
+              >
+                <font-awesome-icon class="lead" icon="shuffle" />
+                <span class="text">Shuffle the seats</span>
+              </button>
+              <hr />
+              <button
+                class="item danger"
+                :disabled="!players.length"
+                @click="clearPlayers"
+              >
+                <font-awesome-icon class="lead" icon="trash-can" />
+                <span class="text">Remove all players</span>
+              </button>
+            </section>
+            <section v-if="activeTab === 'characters'">
+              <button class="item" @click="openModal('edition')">
+                <font-awesome-icon class="lead" icon="book" />
+                <span class="text"
+                  >Choose the script<small>{{
+                    edition.name || "Custom script"
+                  }}</small></span
+                >
+                <kbd>E</kbd>
+              </button>
+              <button
+                class="item"
+                :disabled="players.length < 5"
+                @click="openModal('roles')"
+              >
+                <font-awesome-icon class="lead" icon="dice" />
+                <span class="text">Choose and assign characters</span>
+                <kbd>C</kbd>
+              </button>
+              <button
+                v-if="session.sessionId"
+                class="item"
+                @click="distributeRoles"
+              >
+                <font-awesome-icon class="lead" icon="paper-plane" />
+                <span class="text">Send characters to everyone</span>
+              </button>
+              <button class="item" @click="openModal('fabled')">
+                <font-awesome-icon class="lead" icon="dragon" />
+                <span class="text">Add Fabled</span>
+              </button>
+              <hr />
+              <button class="item" @click="openModal('reference')">
+                <font-awesome-icon class="lead" icon="scroll" />
+                <span class="text">Character reference</span>
+                <kbd>R</kbd>
+              </button>
+              <button class="item" @click="openModal('nightOrder')">
+                <font-awesome-icon class="lead" icon="moon" />
+                <span class="text">Night order sheet</span>
+                <kbd>N</kbd>
+              </button>
               <button
                 v-if="players.length"
-                class="item"
-                @click="toggleGrimoire"
-              >
-                <font-awesome-icon
-                  class="lead"
-                  :icon="grimoire.isPublic ? 'eye' : 'eye-slash'"
-                />
-                <span class="text">
-                  {{ grimoire.isPublic ? "Show grimoire" : "Hide grimoire" }}
-                </span>
-                <kbd>G</kbd>
-              </button>
-              <button
-                v-if="!session.isSpectator"
-                class="item"
-                @click="toggleNight"
-              >
-                <font-awesome-icon
-                  class="lead"
-                  :icon="grimoire.isNight ? 'sun' : 'moon'"
-                />
-                <span class="text">
-                  {{ grimoire.isNight ? "Switch to day" : "Switch to night" }}
-                </span>
-                <kbd>S</kbd>
-              </button>
-              <button
-                v-if="!session.isSpectator && players.length"
-                class="item"
-                @click="chooseWinner"
-              >
-                <font-awesome-icon class="lead" icon="trophy" />
-                <span class="text">Announce the winner</span>
-              </button>
-              <button
-                v-if="!session.isSpectator && players.length"
-                class="item"
-                @click="startNewGame"
-              >
-                <font-awesome-icon class="lead" icon="arrows-rotate" />
-                <span class="text">New game</span>
-              </button>
-              <button
-                v-if="!session.isSpectator && players.length"
                 class="item"
                 role="switch"
                 :aria-checked="grimoire.isNightOrder"
@@ -113,23 +324,17 @@
                 <span class="text">Night order on tokens</span>
                 <span class="switch" :class="{ on: grimoire.isNightOrder }" />
               </button>
+              <hr />
               <button
-                v-if="!session.isSpectator && players.length"
-                class="item"
-                @click="openTimer"
+                class="item danger"
+                :disabled="!players.length"
+                @click="clearRoles"
               >
-                <font-awesome-icon class="lead" icon="stopwatch" />
-                <span class="text">Timer</span>
-                <kbd>T</kbd>
+                <font-awesome-icon class="lead" icon="trash-can" />
+                <span class="text">Remove all characters</span>
               </button>
-              <button
-                v-if="players.length || session.sessionId"
-                class="item"
-                @click="openNotes"
-              >
-                <font-awesome-icon class="lead" icon="pen-to-square" />
-                <span class="text">My notes</span>
-              </button>
+            </section>
+            <section v-if="activeTab === 'settings'">
               <div v-if="players.length" class="item static">
                 <font-awesome-icon class="lead" icon="magnifying-glass" />
                 <span class="text">Token size</span>
@@ -149,6 +354,29 @@
                   </button>
                 </span>
               </div>
+              <button
+                class="item"
+                role="switch"
+                :aria-checked="!grimoire.isMuted"
+                @click="toggleMuted"
+              >
+                <font-awesome-icon
+                  class="lead"
+                  :icon="grimoire.isMuted ? 'volume-xmark' : 'volume-high'"
+                />
+                <span class="text">Sounds</span>
+                <span class="switch" :class="{ on: !grimoire.isMuted }" />
+              </button>
+              <button
+                class="item"
+                role="switch"
+                :aria-checked="!grimoire.isStatic"
+                @click="toggleStatic"
+              >
+                <font-awesome-icon class="lead" icon="wand-magic-sparkles" />
+                <span class="text">Animations</span>
+                <span class="switch" :class="{ on: !grimoire.isStatic }" />
+              </button>
               <button class="item" @click="setBackground">
                 <font-awesome-icon class="lead" icon="image" />
                 <span class="text">Background image</span>
@@ -164,182 +392,7 @@
                 <span class="text">Custom images</span>
                 <span class="switch" :class="{ on: grimoire.isImageOptIn }" />
               </button>
-              <button
-                class="item"
-                role="switch"
-                :aria-checked="!grimoire.isStatic"
-                @click="toggleStatic"
-              >
-                <font-awesome-icon class="lead" icon="wand-magic-sparkles" />
-                <span class="text">Animations</span>
-                <span class="switch" :class="{ on: !grimoire.isStatic }" />
-              </button>
-              <button
-                class="item"
-                role="switch"
-                :aria-checked="!grimoire.isMuted"
-                @click="toggleMuted"
-              >
-                <font-awesome-icon
-                  class="lead"
-                  :icon="grimoire.isMuted ? 'volume-xmark' : 'volume-high'"
-                />
-                <span class="text">Sounds</span>
-                <span class="switch" :class="{ on: !grimoire.isMuted }" />
-              </button>
-            </section>
-
-            <section v-if="tab === 'session'">
-              <template v-if="!session.sessionId">
-                <button class="item" @click="joinSession">
-                  <font-awesome-icon class="lead" icon="right-to-bracket" />
-                  <span class="text">Join the game</span>
-                  <kbd>J</kbd>
-                </button>
-                <button class="item" @click="hostSession">
-                  <font-awesome-icon class="lead" icon="hat-wizard" />
-                  <span class="text">Be the Storyteller</span>
-                  <kbd>H</kbd>
-                </button>
-              </template>
-              <template v-else>
-                <div class="status-card" :class="sessionState">
-                  <span class="dot"></span>
-                  <div>
-                    <strong>{{ sessionLabel }}</strong>
-                    <small>
-                      {{ session.playerCount }} connected
-                      <template v-if="session.ping">
-                        · {{ session.ping }} ms
-                      </template>
-                    </small>
-                  </div>
-                </div>
-                <slot name="session"></slot>
-                <button
-                  v-if="session.isSpectator && session.inbox.length"
-                  class="item"
-                  @click="openInbox"
-                >
-                  <font-awesome-icon class="lead" icon="envelope" />
-                  <span class="text">
-                    Messages from the Storyteller
-                    <small>{{ session.inbox.length }} received</small>
-                  </span>
-                </button>
-                <button class="item" @click="copySessionUrl">
-                  <font-awesome-icon class="lead" icon="link" />
-                  <span class="text">
-                    Copy player link
-                    <small class="link">{{ playerLink }}</small>
-                  </span>
-                </button>
-                <button
-                  v-if="!session.isSpectator"
-                  class="item"
-                  @click="distributeRoles"
-                >
-                  <font-awesome-icon class="lead" icon="paper-plane" />
-                  <span class="text">Send characters to everyone</span>
-                </button>
-                <button
-                  v-if="session.isSpectator"
-                  class="item"
-                  @click="hostSession"
-                >
-                  <font-awesome-icon class="lead" icon="hat-wizard" />
-                  <span class="text">Be the Storyteller</span>
-                  <kbd>H</kbd>
-                </button>
-                <button
-                  v-if="session.voteHistory.length || !session.isSpectator"
-                  class="item"
-                  @click="openModal('voteHistory')"
-                >
-                  <font-awesome-icon class="lead" icon="book-skull" />
-                  <span class="text">Vote history</span>
-                  <kbd>V</kbd>
-                </button>
-                <button class="item danger" @click="leaveSession">
-                  <font-awesome-icon class="lead" icon="right-from-bracket" />
-                  <span class="text">Leave the game</span>
-                </button>
-              </template>
-            </section>
-
-            <section v-if="tab === 'players' && !session.isSpectator">
-              <button
-                class="item"
-                :disabled="players.length >= 20"
-                @click="addPlayer"
-              >
-                <font-awesome-icon class="lead" icon="user-plus" />
-                <span class="text">Add a player</span>
-                <kbd>A</kbd>
-              </button>
-              <button
-                class="item"
-                :disabled="players.length < 3"
-                @click="randomizeSeatings"
-              >
-                <font-awesome-icon class="lead" icon="shuffle" />
-                <span class="text">Shuffle the seats</span>
-              </button>
-              <button
-                class="item danger"
-                :disabled="!players.length"
-                @click="clearPlayers"
-              >
-                <font-awesome-icon class="lead" icon="trash-can" />
-                <span class="text">Remove all players</span>
-              </button>
-            </section>
-
-            <section v-if="tab === 'characters'">
-              <template v-if="!session.isSpectator">
-                <button class="item" @click="openModal('edition')">
-                  <font-awesome-icon class="lead" icon="book" />
-                  <span class="text">
-                    Choose the script
-                    <small>{{ edition.name || "Custom script" }}</small>
-                  </span>
-                  <kbd>E</kbd>
-                </button>
-                <button
-                  class="item"
-                  :disabled="players.length < 5"
-                  @click="openModal('roles')"
-                >
-                  <font-awesome-icon class="lead" icon="dice" />
-                  <span class="text">Choose and assign characters</span>
-                  <kbd>C</kbd>
-                </button>
-                <button class="item" @click="openModal('fabled')">
-                  <font-awesome-icon class="lead" icon="dragon" />
-                  <span class="text">Add Fabled</span>
-                </button>
-              </template>
-              <button
-                class="item danger"
-                :disabled="!players.length"
-                @click="clearRoles"
-              >
-                <font-awesome-icon class="lead" icon="trash-can" />
-                <span class="text">Remove all characters</span>
-              </button>
-            </section>
-
-            <section v-if="tab === 'help'">
-              <button class="item" @click="openModal('reference')">
-                <font-awesome-icon class="lead" icon="scroll" />
-                <span class="text">Character reference</span>
-                <kbd>R</kbd>
-              </button>
-              <button class="item" @click="openModal('nightOrder')">
-                <font-awesome-icon class="lead" icon="moon" />
-                <span class="text">Night order sheet</span>
-                <kbd>N</kbd>
-              </button>
+              <hr />
               <button class="item" @click="openModal('gameState')">
                 <font-awesome-icon class="lead" icon="file-code" />
                 <span class="text">Game state JSON</span>
@@ -379,7 +432,7 @@ import { announceWinner } from "../finale.js";
 export default {
   data() {
     return {
-      tab: "grimoire",
+      tab: "game",
     };
   },
   computed: {
@@ -387,14 +440,18 @@ export default {
     ...mapState("players", ["players"]),
     tabs() {
       return [
-        { id: "grimoire", label: "Grimoire", icon: "book-open" },
-        { id: "session", label: "Live", icon: "tower-broadcast" },
+        { id: "game", label: "Game", icon: "book-open" },
         ...(this.session.isSpectator
           ? []
-          : [{ id: "players", label: "Players", icon: "users" }]),
-        { id: "characters", label: "Characters", icon: "masks-theater" },
-        { id: "help", label: "Help", icon: "circle-question" },
+          : [
+              { id: "players", label: "Players", icon: "users" },
+              { id: "characters", label: "Characters", icon: "masks-theater" },
+            ]),
+        { id: "settings", label: "Settings", icon: "gear" },
       ];
+    },
+    activeTab() {
+      return this.tabs.some(({ id }) => id === this.tab) ? this.tab : "game";
     },
     sessionState() {
       if (this.session.isWaitingForHost) return "waiting";
@@ -715,6 +772,12 @@ export default {
 .drawer-body {
   overflow-y: auto;
   padding: 6px;
+  hr {
+    height: 1px;
+    margin: 6px 10px;
+    border: 0;
+    background: var(--panel-border);
+  }
 }
 
 .item {

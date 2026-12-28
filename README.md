@@ -7,11 +7,11 @@ A fork of [bra1n/townsquare](https://github.com/bra1n/townsquare), the unofficia
 ## What this fork adds
 
 - **Works on phones.** The town square, menus and character sheets fit portrait and landscape screens.
-- **A new menu.** Everything sits in one drawer with tabs (Grimoire, Live, Players, Characters, Help). Browser pop-ups are replaced by in-app dialogs and short notices.
-- **One game, one link.** The site is a single game for one group. Opening the link joins it as a player. Anyone can take the Storyteller seat from **Menu → Live → Be the Storyteller**, as long as nobody else holds it.
+- **A new menu.** Everything sits in one drawer. Players get two tabs, Game and Settings; the Storyteller also gets Players and Characters. Browser pop-ups are replaced by in-app dialogs and short notices.
+- **One game, one link.** The site is a single game for one group. Opening the link joins it as a player. Anyone can take the Storyteller seat from **Menu → Be the Storyteller**, as long as nobody else holds it.
 - **Timer.** The Storyteller starts a countdown (Discussion, Nominations, or any label). Type any length, or pick 5, 10 or 15 minutes; the last four timers are one tap away. Every player sees it in the top bar, and it chimes when time is up. Open it from the stopwatch button or press **T**.
-- **Day and night counter.** The top bar shows the current phase, such as Night 2. The Storyteller moves it on from the chip, with **S**, or with **Switch to night**; nightfall clears the execution mark. **Menu → Grimoire → New game** resets characters, deaths, votes, the count and everyone's notes, and players keep their seats.
-- **Announce the winner.** Menu → Grimoire → **Announce the winner**, then Good or Evil. Every screen counts down, shows the winning team, then reveals each player's character one seat at a time from the Storyteller's grimoire. Everyone keeps the revealed grimoire until **New game**.
+- **Day and night counter.** The top bar shows the current phase, such as Night 2. The Storyteller moves it on from the chip, with **S**, or with **Switch to night**; nightfall clears the execution mark. **Menu → New game** resets characters, deaths, votes, the count and everyone's notes, and players keep their seats.
+- **Announce the winner.** Menu → **Announce the winner**, then Good or Evil. Every screen counts down, shows the winning team, then reveals each player's character one seat at a time from the Storyteller's grimoire. Everyone keeps the revealed grimoire until **New game**.
 - **Player menu.** Click a name to open it. Players can rename themselves. The Storyteller can mark or unmark a player for execution at any time; the mark also clears when the marked player dies. **Send their character** sends one player their current character with a "You are" card, for example after a character change.
 - **Private messages.** In a player's menu, the Storyteller can **Send a message** or **Show characters** with a heading such as "You are" or "These characters are not in play". Only that player sees the card, and the Storyteller gets a notice once they've read it. A single character can also be made the player's new character. If nobody is connected in the seat, the card opens full screen on the Storyteller's own screen so they can show it in person. Players can re-read everything from the envelope button.
 - **My notes.** Every player and the Storyteller has a private notepad, the pencil button in the top bar. It saves on their own device and is never sent anywhere, and a new game clears it. Tap a name to start a line about that player.
@@ -23,7 +23,7 @@ The page works on its own through the public clocktower.online relay. To run the
 
 1. Install [Node.js](https://nodejs.org) (once).
 2. Double-click `host.bat` (or run `npm run host`).
-3. The game page opens. Open the menu, then **Live → Be the Storyteller**. The player link is copied for you.
+3. The game page opens. Open the menu, then **Be the Storyteller**. The player link is copied for you.
 4. Keep the window open during the game. Close it, or press Ctrl+C, to stop hosting.
 
 The relay runs on your PC and reaches players through a free tunnel. The default tunnel is [localhost.run](https://localhost.run) over `ssh`, which is built into Windows 10 and 11. Free tunnel addresses change between runs and can change mid-game.
@@ -103,7 +103,7 @@ character:
 
 This will provide your local Grimoire (and those of your live session players) with more information to show about
 your custom script - instead of "Custom Script" it would show "Deadly Penance Day" on the character reference sheet,
-for example. The logo will be shown to your players after they have enabled custom images in the Grimoire menu.
+for example. The logo will be shown to your players after they have enabled custom images in the menu's Settings tab.
 
 ### Custom Character Support
 
@@ -145,7 +145,7 @@ For base game characters, it is sufficient to only provide the ID, similar to wh
 - **id**: the internal ID for this character, without spaces or special characters<br>
   _Note_: this ID needs to be unique and can't be the same as any ID already used by an existing character, otherwise the custom character will be overwritten with the existing role!
 - **image**: a URL to a PNG of the character token icon (should have a transparent background!)<br>
-  _Note_: custom images will only be visible after enabling them in the Grimoire menu!
+  _Note_: custom images will only be visible after enabling them in the menu's Settings tab!
 - **edition**: the ID of the edition for this character. can be left blank or "custom"
 - **firstNight** / **otherNight**: the position that this character acts on the first / other nights, compared to all
   other characters<br>

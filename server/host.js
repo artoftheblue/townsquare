@@ -343,7 +343,7 @@ function announceStable(relay, first) {
     `Game link:  ${SITE}`,
     "",
     "Everyone uses this link, every time.",
-    "On your own page: Menu, Live, Be the Storyteller.",
+    "On your own page: Menu, Be the Storyteller.",
     "",
     "Keep this window open while you play. Ctrl+C stops hosting.",
   ]);
@@ -362,7 +362,7 @@ function announce(relay, first) {
         `Game link:  ${link}`,
         "",
         "Send this link to everyone.",
-        "On your own page: Menu, Live, Be the Storyteller.",
+        "On your own page: Menu, Be the Storyteller.",
         "",
         "Keep this window open while you play. Ctrl+C stops hosting.",
       ]
