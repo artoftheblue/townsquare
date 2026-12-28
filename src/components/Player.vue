@@ -544,8 +544,10 @@ export default {
   .shroud {
     top: 0;
     left: 0;
+    right: 0;
+    margin: 0 auto;
     position: absolute;
-    width: 100%;
+    width: 36%;
     height: 45%;
     cursor: pointer;
     transform: rotateX(0deg);
@@ -565,7 +567,7 @@ export default {
       left: 50%;
       top: -30%;
       opacity: 0;
-      transform: perspective(400px) scale(1.5);
+      transform: perspective(400px) scale(1);
       transform-origin: top center;
       transition: all 200ms;
       pointer-events: none;
