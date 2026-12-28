@@ -2,6 +2,13 @@ import { ui } from "./ui.js";
 import { findRole } from "./messages.js";
 import { changedSide, sideOf } from "./alignment.js";
 
+export const PACE = { min: 1, max: 15, step: 0.5, usual: 3 };
+
+export function paceOf(finale) {
+  const pace = Number(finale && finale.pace) || PACE.usual;
+  return Math.min(PACE.max, Math.max(PACE.min, pace));
+}
+
 function shuffle(list) {
   const items = [...list];
   for (let i = items.length - 1; i > 0; i--) {
@@ -34,13 +41,14 @@ function revealOrder(players) {
   );
 }
 
-export function announceWinner(store, winner) {
+export function announceWinner(store, winner, pace) {
   const { players } = store.state.players;
   store.commit("session/setFinale", {
     winner,
     roles: players.map((player) => player.role.id || ""),
     sides: players.map(changedSide),
     order: revealOrder(players),
+    pace,
     at: Date.now(),
   });
   store.commit("session/announceFinale");
@@ -81,6 +89,7 @@ export function startFinale(store) {
   ui.finale = {
     at: finale.at,
     winner: finale.winner,
+    pace: paceOf(finale),
     order,
     revealed: [],
     current: -1,

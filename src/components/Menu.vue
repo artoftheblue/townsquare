@@ -427,7 +427,7 @@ import { askChoice, askConfirm, askText, toast, ui } from "../ui.js";
 import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
 import { newGame, nextPhase } from "../phase.js";
-import { announceWinner } from "../finale.js";
+import { announceWinner, PACE, paceOf } from "../finale.js";
 
 export default {
   data() {
@@ -625,15 +625,23 @@ export default {
       nextPhase(this.$store);
     },
     async chooseWinner() {
+      const speed = {
+        ...PACE,
+        label: "Time per character",
+        unit: "s",
+        value: paceOf({ pace: localStorage.getItem("revealPace") }),
+      };
       const winner = await askChoice("Who won?", {
+        stepper: speed,
         choices: [
           { value: "good", label: "Good", kind: "primary" },
           { value: "evil", label: "Evil", kind: "danger" },
         ],
       });
       if (!winner) return;
+      localStorage.setItem("revealPace", speed.value);
       this.closeMenu();
-      announceWinner(this.$store, winner);
+      announceWinner(this.$store, winner, speed.value);
     },
     async startNewGame() {
       const start = await askConfirm("Start a new game?", {

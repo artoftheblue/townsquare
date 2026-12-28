@@ -31,6 +31,20 @@
           type="text"
           :placeholder="ui.dialog.placeholder"
         />
+        <div v-if="ui.dialog.stepper" class="setting">
+          <span>{{ ui.dialog.stepper.label }}</span>
+          <span class="stepper">
+            <button type="button" aria-label="Less" @click="nudge(-1)">
+              <font-awesome-icon icon="minus" />
+            </button>
+            <output>
+              {{ ui.dialog.stepper.value }} {{ ui.dialog.stepper.unit }}
+            </output>
+            <button type="button" aria-label="More" @click="nudge(1)">
+              <font-awesome-icon icon="plus" />
+            </button>
+          </span>
+        </div>
         <div class="actions">
           <button
             v-if="ui.dialog.cancel"
@@ -97,6 +111,11 @@ export default {
       if (this.ui.dialog.choices) return;
       closeDialog(this.ui.dialog.input ? this.value : true);
     },
+    nudge(direction) {
+      const { stepper } = this.ui.dialog;
+      const value = stepper.value + direction * stepper.step;
+      stepper.value = Math.min(stepper.max, Math.max(stepper.min, value));
+    },
     choose(value) {
       closeDialog(value);
     },
@@ -157,6 +176,18 @@ export default {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(31, 101, 255, 0.3);
     }
+  }
+
+  .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .stepper button {
+    width: 36px;
+    height: 36px;
   }
 
   .actions {

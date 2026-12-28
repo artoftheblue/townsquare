@@ -73,16 +73,16 @@ import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { seatName } from "../seats.js";
 import { changedSide, sideOf } from "../alignment.js";
+import { paceOf } from "../finale.js";
 import { finaleCountdown, fanfare, bell, demonRoar } from "../sound.js";
 
 const INTRO = 800;
 const BEAT = 1000;
 const WINNER = 2800;
-const NAME = 1200;
-const LAST_NAME = 2000;
-const ROLE = 1700;
-const DEMON = 3800;
-const SHORTEST = 900;
+const NAME = 0.4;
+const ROLE = 0.6;
+const LAST_NAME = 0.65;
+const DEMON = 2000;
 
 export default {
   components: { Token },
@@ -179,10 +179,11 @@ export default {
         if (set({ step: "winner" })) this.sound(() => fanfare(winner));
       });
       this.later(revealAt, () => set({ step: "reveal" }));
+      const pace = paceOf(ui.finale) * 1000;
       let due = performance.now() + revealAt + 500;
       const next = (ms, fn) => {
         due += ms;
-        this.later(Math.max(due - performance.now(), SHORTEST), fn);
+        this.later(Math.max(due - performance.now(), pace * 0.3), fn);
       };
       const reveal = (step) => {
         if (!live()) return;
@@ -192,7 +193,8 @@ export default {
         }
         const index = order[step];
         set({ current: index, shown: false });
-        next(step === order.length - 1 ? LAST_NAME : NAME, () => {
+        const isLast = step === order.length - 1;
+        next(pace * (isLast ? LAST_NAME : NAME), () => {
           const player = this.players[index];
           set({ shown: true, revealed: order.slice(0, step + 1) });
           const isDemon = player && player.role.team === "demon";
@@ -200,7 +202,7 @@ export default {
           this.sound(() =>
             isDemon ? demonRoar() : bell(isEvil ? "minion" : "townsfolk"),
           );
-          next(isDemon ? DEMON : ROLE, () => reveal(step + 1));
+          next(pace * ROLE + (isDemon ? DEMON : 0), () => reveal(step + 1));
         });
       };
       this.later(revealAt + 500, () => reveal(0));
