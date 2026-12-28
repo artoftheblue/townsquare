@@ -288,10 +288,7 @@ class LiveSession {
         break;
       case "newGame":
         if (!this._isSpectator) return;
-        this._store.commit("session/setInbox", []);
-        this._store.commit("session/setFinale", null);
-        stopFinale();
-        this._store.dispatch("players/clearRoles");
+        this._startNewGame(params);
         break;
       case "finale":
         if (!this._isSpectator || !params) return;
@@ -396,6 +393,7 @@ class LiveSession {
         timer: toWire(session.timer),
         phase: session.phase,
         finale: session.finale,
+        game: session.game,
         ...(session.nomination ? { votes: session.votes } : {}),
       });
     }
@@ -423,7 +421,9 @@ class LiveSession {
       timer,
       phase,
       finale,
+      game,
     } = data;
+    if (game > this._store.state.session.game) this._startNewGame(game);
     const players = this._store.state.players.players;
     // adjust number of players
     if (players.length < gamestate.length) {
@@ -899,9 +899,19 @@ class LiveSession {
     this._send("finale", this._store.state.session.finale);
   }
 
+  _startNewGame(game) {
+    const current = this._store.state.session.game;
+    this._store.commit("session/newGame", Math.max(current, Number(game) || 0));
+    this._store.commit("session/setNotes", "");
+    this._store.commit("session/setInbox", []);
+    this._store.commit("session/setFinale", null);
+    stopFinale();
+    this._store.dispatch("players/clearRoles");
+  }
+
   sendNewGame() {
     if (this._isSpectator) return;
-    this._send("newGame", true);
+    this._send("newGame", this._store.state.session.game);
   }
 
   /**

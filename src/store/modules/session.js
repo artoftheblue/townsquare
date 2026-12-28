@@ -34,6 +34,8 @@ const state = () => ({
   timer: null,
   phase: 0,
   finale: null,
+  game: 0,
+  notes: "",
   inbox: [],
   outbox: [],
 });
@@ -65,7 +67,8 @@ const mutations = {
   setPhase: set("phase"),
   setFinale: set("finale"),
   announceFinale() {},
-  newGame() {},
+  newGame: set("game"),
+  setNotes: set("notes"),
   setInbox: set("inbox"),
   receiveMessage(state, message) {
     if (state.inbox.some(({ id }) => id === message.id)) return;

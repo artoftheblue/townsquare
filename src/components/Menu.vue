@@ -581,7 +581,7 @@ export default {
     async startNewGame() {
       const start = await askConfirm("Start a new game?", {
         message:
-          "Characters, deaths, votes and the day count reset. Players keep their seats.",
+          "Characters, deaths, votes, the day count and everyone's notes reset. Players keep their seats.",
         confirm: "New game",
         danger: true,
       });

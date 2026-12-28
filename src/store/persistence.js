@@ -69,6 +69,12 @@ export default (store) => {
     store.commit("session/setPhase", phase);
     if (phase > 0) store.commit("toggleNight", isNightPhase(phase));
   }
+  if (localStorage.getItem("game")) {
+    store.commit("session/newGame", Number(localStorage.getItem("game")) || 0);
+  }
+  if (localStorage.getItem("notes")) {
+    store.commit("session/setNotes", localStorage.getItem("notes"));
+  }
   if (localStorage.getItem("finale")) {
     try {
       store.commit(
@@ -222,6 +228,16 @@ export default (store) => {
           localStorage.setItem("phase", payload);
         } else {
           localStorage.removeItem("phase");
+        }
+        break;
+      case "session/newGame":
+        localStorage.setItem("game", payload);
+        break;
+      case "session/setNotes":
+        if (payload) {
+          localStorage.setItem("notes", payload);
+        } else {
+          localStorage.removeItem("notes");
         }
         break;
       case "session/setFinale":

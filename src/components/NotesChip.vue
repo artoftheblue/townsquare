@@ -39,7 +39,6 @@
           v-model="text"
           spellcheck="false"
           placeholder="Claims, votes, suspicions…"
-          @input="save"
         ></textarea>
         <footer>
           <span class="count">{{ lines }}</span>
@@ -65,14 +64,19 @@ import { seatName } from "../seats.js";
 
 export default {
   data() {
-    return {
-      ui,
-      text: localStorage.getItem("notes") || "",
-    };
+    return { ui };
   },
   computed: {
     ...mapState(["session"]),
     ...mapState("players", ["players"]),
+    text: {
+      get() {
+        return this.session.notes;
+      },
+      set(value) {
+        this.$store.commit("session/setNotes", value);
+      },
+    },
     visible() {
       return this.players.length > 0 || !!this.session.sessionId;
     },
@@ -117,13 +121,6 @@ export default {
         this.close();
       }
     },
-    save() {
-      if (this.text) {
-        localStorage.setItem("notes", this.text);
-      } else {
-        localStorage.removeItem("notes");
-      }
-    },
     insert(snippet) {
       const field = this.$refs.text;
       const start = field ? field.selectionStart : this.text.length;
@@ -132,7 +129,6 @@ export default {
       const prefix = before && !before.endsWith("\n") ? "\n" : "";
       const value = prefix + snippet;
       this.text = before + value + this.text.slice(end);
-      this.save();
       this.$nextTick(() => {
         if (!field) return;
         const caret = start + value.length;
@@ -148,7 +144,6 @@ export default {
       });
       if (!sure) return;
       this.text = "";
-      this.save();
     },
   },
 };
