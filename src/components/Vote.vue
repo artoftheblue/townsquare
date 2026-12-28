@@ -1,10 +1,10 @@
 <template>
-  <div id="vote">
+  <div id="vote" :style="centreStyle">
     <div class="arrows">
       <span class="nominee" :style="nomineeStyle"></span>
       <span class="nominator" :style="nominatorStyle"></span>
     </div>
-    <div class="overlay">
+    <div ref="overlay" class="overlay">
       <audio :src="countdownSound" preload="auto"></audio>
       <p class="headline">
         <em class="blue">{{ nominatorName }}</em> nominated
@@ -123,6 +123,7 @@
 <script>
 import { mapGetters, mapState } from "vuex";
 import { seatName } from "../seats.js";
+import { offCentre, town } from "../layout.js";
 import countdownSound from "../assets/sounds/countdown.mp3";
 
 export default {
@@ -152,11 +153,10 @@ export default {
     isMarked() {
       return this.session.markedPlayer === this.session.nomination[1];
     },
+    centreStyle: () => offCentre(),
     nominatorStyle: function () {
-      const players = this.players.length;
-      const nomination = this.session.nomination[0];
       return {
-        transform: `rotate(${Math.round((nomination / players) * 360)}deg)`,
+        transform: `rotate(${this.angleOf(this.session.nomination[0])}deg)`,
         transitionDuration: this.session.votingSpeed - 100 + "ms",
       };
     },
@@ -167,9 +167,9 @@ export default {
       const players = this.players.length;
       const nomination = this.session.nomination[1];
       const lock = this.session.lockedVote;
-      const rotation = (360 * (nomination + Math.min(lock, players))) / players;
+      const rotation = this.angleOf(nomination + Math.min(lock, players));
       return {
-        transform: `rotate(${Math.round(rotation)}deg)`,
+        transform: `rotate(${rotation}deg)`,
         transitionDuration: this.session.votingSpeed - 100 + "ms",
       };
     },
@@ -219,10 +219,40 @@ export default {
       holdRepeat: null,
     };
   },
+  mounted() {
+    this.observer = new ResizeObserver(this.measure);
+    this.observer.observe(this.$refs.overlay);
+    window.addEventListener("resize", this.measure);
+  },
   beforeUnmount() {
     this.releaseSpeed();
+    this.observer.disconnect();
+    window.removeEventListener("resize", this.measure);
+    town.votePanel = 0;
+    town.voteBox = null;
   },
   methods: {
+    measure() {
+      const { overlay } = this.$refs;
+      if (!overlay) return;
+      const isDocked = getComputedStyle(overlay).position === "fixed";
+      const box = overlay.getBoundingClientRect();
+      town.votePanel = isDocked ? overlay.offsetHeight + 16 : 0;
+      town.voteBox = isDocked
+        ? null
+        : {
+            left: box.left,
+            top: box.top,
+            right: box.right,
+            bottom: box.bottom,
+          };
+    },
+    angleOf(position) {
+      const count = this.players.length;
+      const seat = town.layout && town.layout.seats[position % count];
+      if (!seat) return 0;
+      return Math.round(seat.angle) + 360 * Math.floor(position / count);
+    },
     countdown() {
       this.$store.commit("session/lockVote", 0);
       this.$store.commit("session/setVoteInProgress", true);
@@ -434,6 +464,7 @@ export default {
 
 @media (max-width: 600px) {
   #vote {
+    width: 32%;
     z-index: 60;
   }
   .overlay {
@@ -462,6 +493,14 @@ export default {
         flex: 1 1 0;
       }
     }
+  }
+}
+
+@media (max-height: 499.98px) {
+  .overlay {
+    gap: 4px;
+    font-size: 0.9em;
+    max-width: 300px;
   }
 }
 

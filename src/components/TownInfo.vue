@@ -1,5 +1,5 @@
 <template>
-  <ul class="info">
+  <ul class="info" :style="centreStyle">
     <li
       class="edition"
       :class="['edition-' + edition.id]"
@@ -52,12 +52,14 @@
 <script>
 import gameJSON from "./../game";
 import { mapState } from "vuex";
+import { offCentre } from "../layout.js";
 
 export default {
   data() {
     return { hint: null };
   },
   computed: {
+    centreStyle: () => offCentre(),
     general() {
       const { teams } = this;
       return [

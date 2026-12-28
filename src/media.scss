@@ -1,60 +1,8 @@
-/*** Media queries ***/
-// Large devices (desktops, less than 1200px)
-@media screen and (max-width: 1199.98px) {
-  html,
-  body {
-    font-size: 1.1em;
-  }
-  .night-order em {
-    width: 30px;
-    height: 30px;
-  }
-  .fabled .night-order.first span {
-    left: 30px;
-  }
-}
-
-// Medium devices (tablets, less than 992px)
-@media screen and (max-width: 991.98px) {
-  html,
-  body {
-    font-size: 1em;
-  }
-  .night-order em {
-    width: 20px;
-    height: 20px;
-  }
-  .fabled .night-order.first span {
-    left: 20px;
-  }
-  #townsquare {
-    padding: 10px;
-  }
-}
-
-// Small devices (landscape phones, less than 768px)
-@media screen and (max-width: 767.98px) {
-  html,
-  body {
-    font-size: 0.9em;
-  }
-  .player > .name {
-    top: 0;
-  }
-  .player > .menu {
-    bottom: 0;
-    &:before {
-      bottom: 0;
-    }
-  }
-}
-
-// Old phones
-@media screen and (max-width: 575.98px) {
-  html,
-  body {
-    font-size: 0.8em;
-  }
+.night-order em {
+  width: clamp(20px, calc(var(--token, 115px) * 0.32), 40px) !important;
+  height: clamp(20px, calc(var(--token, 115px) * 0.32), 40px) !important;
+  border-width: clamp(1px, calc(var(--token, 115px) * 0.025), 3px) !important;
+  font-size: clamp(12px, calc(var(--token, 115px) * 0.2), 23px);
 }
 
 // odd aspect ratio
@@ -70,35 +18,75 @@
   }
 }
 
-// portrait phones and tablets
+// upright phones and tablets
 @media (max-aspect-ratio: 1/1) {
   .info {
     font-size: 0.8em;
     width: 150px !important;
   }
-  .button-group {
-    flex-wrap: wrap;
+}
+
+// phones
+@media (max-width: 600px), (max-height: 499.98px) {
+  html:root {
+    font-size: 16px;
+  }
+  html > body {
+    font-size: 17px;
   }
 }
 
-// short screens (landscape phones)
+// sideways phones
 @media (max-height: 499.98px) {
-  html,
-  body {
-    font-size: 0.75em;
-  }
   .info {
     width: 130px !important;
     font-size: 0.8em;
   }
 }
 
-// touch devices
+// touch screens
 @media (hover: none) {
-  .circle li .reminder.add {
-    opacity: 1;
-    top: 0;
-    width: 35%;
-    padding-bottom: 35%;
+  #app {
+    .btn,
+    .button {
+      min-height: 42px;
+    }
+    .btn.icon,
+    .stepper button {
+      width: 42px;
+      height: 42px;
+    }
+    .player > .name:before {
+      content: "";
+      position: absolute;
+      inset: -7px -3px;
+    }
+    .intro .footer a {
+      padding: 12px 6px;
+    }
+    .fold-button:before {
+      content: "";
+      position: absolute;
+      inset: -9px;
+    }
+    .token .ability {
+      display: none;
+    }
+    .night-order span {
+      position: fixed;
+      inset: auto 12px 12px;
+      width: auto;
+      z-index: 60;
+      font-size: 0.9rem;
+      &:after {
+        display: none;
+      }
+    }
+    .night-order em:before {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+    }
   }
 }

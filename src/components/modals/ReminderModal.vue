@@ -30,6 +30,7 @@
 
 <script>
 import { askText } from "../../ui.js";
+import { reminderId } from "../../layout.js";
 import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
 
@@ -94,21 +95,20 @@ export default {
   methods: {
     async addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
-      let value;
+      let added = reminder;
       if (reminder.role === "custom") {
         const name = await askText("Custom reminder", {
           placeholder: "Reminder text",
           confirm: "Add",
         });
         if (!name) return;
-        value = [...player.reminders, { role: "custom", name }];
-      } else {
-        value = [...player.reminders, reminder];
+        added = { role: "custom", name };
       }
+      const id = reminderId();
       this.$store.commit("players/update", {
         player,
         property: "reminders",
-        value,
+        value: [...player.reminders, { ...added, id, order: id }],
       });
       this.$store.commit("toggleModal", "reminder");
     },
@@ -159,6 +159,17 @@ ul.reminders .reminder {
 
   &:hover {
     transform: scale(1.2);
+  }
+}
+
+@media screen and (max-width: 767.98px), (max-height: 499.98px) {
+  ul.reminders .reminder {
+    width: 80px;
+    height: 80px;
+    margin: 6px;
+    .text {
+      font-size: 13px;
+    }
   }
 }
 </style>

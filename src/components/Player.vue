@@ -1,5 +1,5 @@
 <template>
-  <li :style="zoom">
+  <li>
     <div
       ref="player"
       class="player"
@@ -9,6 +9,7 @@
           marked: session.markedPlayer === index,
           'no-vote': player.isVoteless,
           you: session.sessionId && player.id && player.id === session.playerId,
+          'drop-target': town.target === index,
           'vote-yes': session.votes[index],
           'vote-lock': voteLocked,
         },
@@ -42,6 +43,15 @@
         :role="player.role"
         @set-role="$emit('trigger', ['openRoleModal'])"
       />
+
+      <button
+        class="add-reminder"
+        aria-label="Add a reminder"
+        title="Add a reminder"
+        @click="addReminder"
+      >
+        <font-awesome-icon icon="plus" />
+      </button>
 
       <!-- Overlay icons -->
       <div class="overlay">
@@ -136,9 +146,12 @@
               <li @click="changePronouns">
                 <font-awesome-icon icon="venus-mars" />Pronouns
               </li>
-            </template>
-            <template v-if="!session.isSpectator">
               <li class="separator"></li>
+            </template>
+            <li v-if="!grimoire.isPublic" @click="addReminder">
+              <font-awesome-icon icon="circle-plus" />Add a reminder
+            </li>
+            <template v-if="!session.isSpectator">
               <li :class="{ disabled: !player.role.id }" @click="sendCharacter">
                 <font-awesome-icon icon="paper-plane" />
                 {{ isSeated ? "Send their character" : "Show their character" }}
@@ -203,32 +216,6 @@
         </transition>
       </Teleport>
     </div>
-
-    <template v-if="player.reminders">
-      <div
-        v-for="reminder in player.reminders"
-        :key="reminder.role + ' ' + reminder.name"
-        class="reminder"
-        :class="[reminder.role]"
-        @click="removeReminder(reminder)"
-      >
-        <span
-          class="icon"
-          :style="{
-            backgroundImage: `url(${
-              reminder.image && grimoire.isImageOptIn
-                ? reminder.image
-                : $iconUrl(reminder.imageAlt || reminder.role)
-            })`,
-          }"
-        ></span>
-        <span class="text">{{ reminder.name }}</span>
-      </div>
-    </template>
-    <div class="reminder add" @click="$emit('trigger', ['openReminderModal'])">
-      <span class="icon"></span>
-    </div>
-    <div class="reminderHoverTarget"></div>
   </li>
 </template>
 
@@ -236,6 +223,7 @@
 import { askText, ui } from "../ui.js";
 import { deliver } from "../messages.js";
 import { seatName } from "../seats.js";
+import { town } from "../layout.js";
 
 const MENU_PAD = 8;
 const MENU_GAP = 12;
@@ -291,16 +279,10 @@ export default {
         (this.index - 1 + players - session.nomination[1]) % players;
       return indexAdjusted < session.lockedVote - 1;
     },
-    zoom: function () {
-      const count = this.players.length;
-      const size = count < 7 ? 18 : count <= 10 ? 16 : count <= 15 ? 14 : 12;
-      return {
-        width: `calc(${size + this.grimoire.zoom} * var(--token-scale, 1) * 1cqmin)`,
-      };
-    },
   },
   data() {
     return {
+      town,
       isMenuOpen: false,
       isSwap: false,
       menuSide: "right",
@@ -437,18 +419,12 @@ export default {
         assign: true,
       });
     },
-    removeReminder(reminder) {
-      const reminders = [...this.player.reminders];
-      reminders.splice(this.player.reminders.indexOf(reminder), 1);
-      this.updatePlayer("reminders", reminders, true);
+    addReminder() {
+      this.isMenuOpen = false;
+      this.$emit("trigger", ["openReminderModal"]);
     },
     updatePlayer(property, value, closeMenu = false) {
-      if (
-        this.session.isSpectator &&
-        property !== "reminders" &&
-        property !== "pronouns"
-      )
-        return;
+      if (this.session.isSpectator && property !== "pronouns") return;
       this.$store.commit("players/update", {
         player: this.player,
         property,
@@ -534,8 +510,6 @@ export default {
 
 /***** Player token *****/
 .circle .player {
-  margin-bottom: 10px;
-
   &:before {
     content: " ";
     display: block;
@@ -880,7 +854,7 @@ li.move:not(.from) .player .overlay svg.move {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  font-size: 120%;
+  font-size: var(--name-size);
   line-height: 120%;
   cursor: pointer;
   white-space: nowrap;
@@ -906,7 +880,8 @@ li.move:not(.from) .player .overlay svg.move {
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: center;
-    flex-grow: 1;
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 1.2em;
   }
 
@@ -1059,6 +1034,28 @@ li.move:not(.from) .player .overlay svg.move {
       }
     }
   }
+
+  @media (hover: none) {
+    li:not(.separator, .heading) {
+      min-height: 42px;
+    }
+  }
+
+  @media (max-height: 499.98px) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4px;
+    .heading,
+    .separator {
+      grid-column: 1 / -1;
+    }
+    .heading {
+      display: none !important;
+    }
+    .separator {
+      margin: 3px 6px;
+    }
+  }
 }
 
 /***** Ability text *****/
@@ -1080,120 +1077,53 @@ li.move:not(.from) .player .overlay svg.move {
   background: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, gray 100%);
 }
 
-/***** Reminder token *****/
-.circle .reminder {
-  background: url("../assets/reminder.png") center center;
-  background-size: 100%;
-  width: 50%;
-  height: 0;
-  padding-bottom: 50%;
-  box-sizing: content-box;
-  display: flex;
+/***** Reminder tokens *****/
+.player .add-reminder {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  width: 26%;
+  aspect-ratio: 1;
+  padding: 0;
+  display: none;
   align-items: center;
   justify-content: center;
-  margin: 5px 0 0 -25%;
+  font-size: calc(var(--token) * 0.14);
+  color: white;
+  border: 2px solid black;
   border-radius: 50%;
-  border: 3px solid black;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-  transition: all 200ms;
+  background: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
   cursor: pointer;
-
-  .text {
-    line-height: 90%;
-    color: black;
-    font-size: 50%;
-    font-weight: bold;
-    text-align: center;
-    margin-top: 50%;
-    height: 100%;
-    width: 100%;
-    position: absolute;
-    top: 15%;
-    text-shadow:
-      0 1px 1px #f6dfbd,
-      0 -1px 1px #f6dfbd,
-      1px 0 1px #f6dfbd,
-      -1px 0 1px #f6dfbd;
-  }
-
-  .icon,
-  &:after {
-    content: " ";
-    position: absolute;
-    top: 0;
-    width: 90%;
-    height: 90%;
-    background-size: 100%;
-    background-position: center 0;
-    background-repeat: no-repeat;
-    background-image: url("../assets/icons/plus.png");
-    transition: opacity 200ms;
-  }
-
-  &:after {
-    background-image: url("../assets/icons/x.png");
-    opacity: 0;
-    top: 5%;
-  }
-
-  &.add {
-    opacity: 0;
-    top: 30px;
-    &:after {
-      display: none;
-    }
-    .icon {
-      top: 5%;
-    }
-  }
-
-  &.custom {
-    .icon {
-      display: none;
-    }
-    .text {
-      font-size: 70%;
-      word-break: break-word;
-      margin-top: 0;
-      display: flex;
-      align-items: center;
-      align-content: center;
-      justify-content: center;
-      border-radius: 50%;
-      top: 0;
-    }
-  }
-
-  &:hover:before {
-    opacity: 0;
-  }
-  &:hover:after {
-    opacity: 1;
-  }
-}
-
-.circle .reminderHoverTarget {
   opacity: 0;
-  width: calc(50% + 8px);
-  padding-top: calc(50% + 38px);
-  margin-top: calc(-25% - 33px);
-  margin-left: calc(-25% - 1px);
-  border-radius: 0 0 999px 999px;
-  pointer-events: auto;
-  transform: none !important;
-  z-index: -1;
+  z-index: 4;
+  transition:
+    opacity 150ms,
+    transform 150ms;
+  @media (hover: hover) {
+    display: flex;
+  }
+  &:hover {
+    transform: scale(1.15);
+  }
+  #townsquare.public & {
+    display: none;
+  }
 }
-
-.circle li:hover .reminder.add {
-  opacity: 1;
-  top: 0;
-}
-.circle li:hover .reminder.add:before {
+.circle li:hover .add-reminder {
   opacity: 1;
 }
 
-#townsquare.public .reminder {
-  opacity: 0;
-  pointer-events: none;
+.player.drop-target {
+  > .life,
+  > .token {
+    border-color: #ffd34d;
+    box-shadow:
+      0 0 0 4px #ffd34d,
+      0 0 26px 8px rgba(255, 211, 77, 0.75);
+  }
+  > .name {
+    border-color: #ffd34d;
+  }
 }
 </style>

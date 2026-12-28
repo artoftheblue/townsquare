@@ -1,6 +1,7 @@
 <template>
   <div
     id="townsquare"
+    ref="square"
     class="square"
     :class="{
       public: grimoire.isPublic,
@@ -8,20 +9,33 @@
       vote: session.nomination,
     }"
   >
-    <ul class="circle" :class="['size-' + players.length]">
-      <Player
-        v-for="(player, index) in players"
-        :key="index"
-        :player="player"
-        :class="{
-          from: Math.max(swap, move, nominate) === index,
-          swap: swap > -1,
-          move: move > -1,
-          nominate: nominate > -1,
-        }"
-        @trigger="handleTrigger(index, $event)"
-      ></Player>
-    </ul>
+    <div class="board">
+      <ul
+        class="circle"
+        :class="{ tight: layout.compact && layout.token < 66 }"
+      >
+        <Player
+          v-for="(player, index) in players"
+          :key="index"
+          :player="player"
+          :style="seatStyle(index)"
+          :class="{
+            'tip-left': index <= players.length / 2,
+            from: Math.max(swap, move, nominate) === index,
+            swap: swap > -1,
+            move: move > -1,
+            nominate: nominate > -1,
+          }"
+          @trigger="handleTrigger(index, $event)"
+        ></Player>
+      </ul>
+
+      <ReminderLayer
+        v-if="players.length"
+        :layout="layout"
+        :blocked="blocked"
+      ></ReminderLayer>
+    </div>
 
     <div
       v-if="players.length"
@@ -52,7 +66,12 @@
       </ul>
     </div>
 
-    <div v-if="fabled.length" class="fabled" :class="{ closed: !isFabledOpen }">
+    <div
+      v-if="fabled.length"
+      ref="fabled"
+      class="fabled"
+      :class="{ closed: !isFabledOpen }"
+    >
       <h3>
         <span>Fabled</span>
         <button
@@ -101,7 +120,9 @@
 <script>
 import { askConfirm } from "../ui.js";
 import { mapGetters, mapState } from "vuex";
+import { arrange, town } from "../layout.js";
 import Player from "./Player.vue";
+import ReminderLayer from "./ReminderLayer.vue";
 import Token from "./Token.vue";
 import ReminderModal from "./modals/ReminderModal.vue";
 import RoleModal from "./modals/RoleModal.vue";
@@ -109,6 +130,7 @@ import RoleModal from "./modals/RoleModal.vue";
 export default {
   components: {
     Player,
+    ReminderLayer,
     Token,
     RoleModal,
     ReminderModal,
@@ -118,9 +140,29 @@ export default {
     ...mapGetters(["showNightOrder"]),
     ...mapState(["grimoire", "roles", "session"]),
     ...mapState("players", ["players", "bluffs", "fabled"]),
+    layout() {
+      const { width, height, votePanel } = town;
+      const { bluffs } = this.boxes;
+      const narrow = width < 700;
+      return arrange({
+        width,
+        height,
+        count: this.players.length,
+        zoom: this.grimoire.zoom,
+        bottom: Math.max(
+          votePanel,
+          narrow && bluffs ? height - bluffs.top + 8 : 0,
+        ),
+        left: bluffs ? bluffs.right : 0,
+      });
+    },
+    blocked() {
+      return [...Object.values(this.boxes), town.voteBox].filter(Boolean);
+    },
   },
   data() {
     return {
+      boxes: {},
       selectedPlayer: 0,
       bluffSize: 3,
       swap: -1,
@@ -130,7 +172,71 @@ export default {
       isFabledOpen: true,
     };
   },
+  watch: {
+    layout: {
+      immediate: true,
+      handler(layout) {
+        town.layout = layout;
+      },
+    },
+    "players.length": { flush: "post", handler: "observe" },
+    "fabled.length": { flush: "post", handler: "observe" },
+  },
+  mounted() {
+    this.observer = new ResizeObserver(this.measure);
+    this.observe();
+  },
+  beforeUnmount() {
+    this.observer.disconnect();
+  },
   methods: {
+    observe() {
+      const { square, bluffs, fabled } = this.$refs;
+      this.observer.disconnect();
+      [square, bluffs, fabled, document.querySelector(".status-bar")]
+        .filter(Boolean)
+        .forEach((element) => this.observer.observe(element));
+      this.measure();
+    },
+    measure() {
+      const { square, bluffs, fabled } = this.$refs;
+      if (!square) return;
+      const boxOf = (element) =>
+        element && {
+          left: element.offsetLeft,
+          top: element.offsetTop,
+          right: element.offsetLeft + element.offsetWidth,
+          bottom: element.offsetTop + element.offsetHeight,
+        };
+      const origin = square.getBoundingClientRect();
+      const bar = document.querySelector(".status-bar");
+      const box = bar && bar.getBoundingClientRect();
+      town.width = square.offsetWidth;
+      town.height = square.offsetHeight;
+      this.boxes = {
+        bluffs: boxOf(bluffs),
+        fabled: boxOf(fabled),
+        bar: box && {
+          left: box.left - origin.left,
+          top: box.top - origin.top,
+          right: box.right - origin.left,
+          bottom: box.bottom - origin.top,
+        },
+      };
+    },
+    seatStyle(index) {
+      const { seats, token, nameSize } = this.layout;
+      const seat = seats[index];
+      return {
+        left: `${seat.left}px`,
+        top: `${seat.top}px`,
+        width: `${token}px`,
+        "--seat": index,
+        "--layer": index <= seats.length / 2 ? seats.length - index : index,
+        "--token": `${token}px`,
+        "--name-size": `${nameSize}px`,
+      };
+    },
     toggleBluffs() {
       this.isBluffsOpen = !this.isBluffsOpen;
     },
@@ -272,121 +378,68 @@ export default {
 </script>
 
 <style lang="scss">
-@use "sass:math";
 @use "../vars.scss" as *;
 
 #townsquare {
   pointer-events: none;
   width: 100%;
   height: 100%;
-  padding: 20px;
-  display: flex;
-  align-items: center;
-  align-content: center;
-  justify-content: center;
   container-type: size;
 }
 
+.board {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
 .circle {
-  position: relative;
-  flex: none;
+  position: absolute;
+  inset: 0;
   padding: 0;
-  width: min(100cqw, 100cqh);
-  height: min(100cqw, 100cqh);
   list-style: none;
   margin: 0;
 
   > li {
     position: absolute;
-    left: 50%;
-    height: 50%;
-    transform-origin: 0 100%;
     pointer-events: none;
+    z-index: var(--layer);
+    transition:
+      left 250ms ease-out,
+      top 250ms ease-out,
+      width 250ms ease-out;
 
     &:hover {
-      z-index: 25 !important;
+      z-index: 25;
     }
 
     > .player {
-      margin-left: -50%;
-      width: 100%;
       pointer-events: all;
     }
-    > .reminder {
-      margin-left: -25%;
-      width: 50%;
-      pointer-events: all;
+
+    .life,
+    .token,
+    .shroud,
+    .night-order,
+    .seat {
+      animation-delay: calc(var(--seat) * 50ms);
+      transition-delay: calc(var(--seat) * 50ms);
     }
-  }
-}
 
-@mixin on-circle($item-count) {
-  $angle: math.div(360, $item-count);
-  $rot: 0;
+    .tight > & .caret {
+      display: none;
+    }
 
-  // rotation and tooltip placement
-  @for $i from 1 through $item-count {
-    &:nth-child(#{$i}) {
-      transform: rotate($rot * 1deg);
-      @if $i - 1 <= math.div($item-count, 2) {
-        // first half of players
-        z-index: $item-count - $i + 1;
-        // show ability tooltip on the left
-        .ability {
-          right: 120%;
-          left: auto;
-          &:before {
-            border-right-color: transparent;
-            border-left-color: black;
-            right: auto;
-            left: 100%;
-          }
-        }
-      } @else {
-        // second half of players
-        z-index: $i - 1;
-      }
-
-      > * {
-        transform: rotate($rot * -1deg);
-      }
-
-      // animation cascade
-      .life,
-      .token,
-      .shroud,
-      .night-order,
-      .seat {
-        animation-delay: ($i - 1) * 50ms;
-        transition-delay: ($i - 1) * 50ms;
-      }
-
-      // move reminders closer to the sides of the circle
-      $q: math.div($item-count, 4);
-      $x: $i - 1;
-      @if $x < $q or ($x >= math.div($item-count, 2) and $x < $q * 3) {
-        .player {
-          margin-bottom: -10% + 20% * (1 - math.div($x % $q, $q));
-        }
-      } @else {
-        .player {
-          margin-bottom: -10% + 20% * math.div($x % $q, $q);
-        }
+    &.tip-left .ability {
+      right: 120%;
+      left: auto;
+      &:before {
+        border-right-color: transparent;
+        border-left-color: black;
+        right: auto;
+        left: 100%;
       }
     }
-    $rot: $rot + $angle;
-  }
-}
-
-@for $i from 1 through 20 {
-  .circle.size-#{$i} > li {
-    @include on-circle($item-count: $i);
-  }
-}
-
-@container (orientation: portrait) {
-  .circle {
-    --token-scale: 1.25;
   }
 }
 
