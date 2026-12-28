@@ -1,5 +1,9 @@
 <template>
-  <div class="token" :class="[role.id]" @click="setRole">
+  <div
+    class="token"
+    :class="[role.id, alignment && `turned-${alignment}`]"
+    @click="setRole"
+  >
     <span
       v-if="role.id"
       class="icon"
@@ -56,6 +60,7 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    alignment: { type: String, default: "" },
   },
   computed: {
     reminderLeaves: function () {
@@ -182,6 +187,21 @@ export default {
             drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
         }
       }
+    }
+  }
+
+  &.turned-evil {
+    border-color: #a30d0d;
+    .icon {
+      filter: grayscale(1) brightness(0.75) sepia(1) hue-rotate(-50deg)
+        saturate(7);
+    }
+  }
+  &.turned-good {
+    border-color: #1b52d6;
+    .icon {
+      filter: grayscale(1) brightness(1.1) sepia(1) hue-rotate(185deg)
+        saturate(7);
     }
   }
 

@@ -4,6 +4,7 @@ import { toWire, fromWire } from "../timer.js";
 import { newMessage } from "../messages.js";
 import { seatName } from "../seats.js";
 import { receiveFinale, stopFinale } from "../finale.js";
+import { changedSide } from "../alignment.js";
 
 class LiveSession {
   constructor(store) {
@@ -563,7 +564,8 @@ class LiveSession {
    * @param value
    */
   sendPlayer({ player, property, value }) {
-    if (this._isSpectator || property === "reminders") return;
+    if (this._isSpectator) return;
+    if (property === "reminders" || property === "alignment") return;
     const index = this._store.state.players.players.indexOf(player);
     if (property === "role") {
       if (value.team && value.team === "traveler") {
@@ -591,7 +593,7 @@ class LiveSession {
    * @param value
    * @private
    */
-  _updatePlayer({ index, property, value }) {
+  _updatePlayer({ index, property, value, alignment }) {
     if (!this._isSpectator) return;
     const player = this._store.state.players.players[index];
     if (!player) return;
@@ -614,6 +616,13 @@ class LiveSession {
           player,
           property: "role",
           value: role,
+        });
+      }
+      if (alignment !== undefined) {
+        this._store.commit("players/update", {
+          player,
+          property: "alignment",
+          value: alignment,
         });
       }
     } else {
@@ -807,7 +816,12 @@ class LiveSession {
       if (player.id && player.role) {
         message[player.id] = [
           "player",
-          { index, property: "role", value: player.role.id },
+          {
+            index,
+            property: "role",
+            value: player.role.id,
+            alignment: changedSide(player),
+          },
         ];
       }
       if (player.id && player.role && player.role.id) {
@@ -818,6 +832,7 @@ class LiveSession {
             roles: [player.role],
             note: "",
             assigned: true,
+            alignment: changedSide(player),
           }),
         ];
       }
@@ -932,6 +947,7 @@ class LiveSession {
         index,
         property: "role",
         value: assign,
+        alignment: message.alignment,
       });
     }
     this._sendDirect(to, "message", message);

@@ -1,5 +1,6 @@
 import { ui, toast } from "./ui.js";
 import { seatName } from "./seats.js";
+import { changedSide } from "./alignment.js";
 
 export const headingPresets = [
   "You are",
@@ -34,34 +35,43 @@ export function isConnected(store, player) {
   return !!(player && player.id && session.sessionId && !session.isSpectator);
 }
 
-export const newMessage = ({ heading, roles, note, assigned = false }) => ({
+export const newMessage = ({
+  heading,
+  roles,
+  note,
+  assigned = false,
+  alignment = "",
+}) => ({
   id: Math.random().toString(36).slice(2, 10),
   heading: heading.trim(),
   roles: roles.map((role) => role.id),
   note: note.trim(),
   assigned,
+  alignment,
   at: Date.now(),
 });
 
 export function deliver(store, { player, heading, roles, note, assign }) {
-  const message = newMessage({
-    heading,
-    roles,
-    note,
-    assigned: !!assign && roles.length === 1,
-  });
-  if (assign && roles.length === 1 && player) {
+  const assigned = !!assign && roles.length === 1;
+  if (assigned && player) {
     store.commit("players/update", {
       player,
       property: "role",
       value: roles[0],
     });
   }
+  const message = newMessage({
+    heading,
+    roles,
+    note,
+    assigned,
+    alignment: assigned && player ? changedSide(player) : "",
+  });
   if (isConnected(store, player)) {
     store.commit("session/sendMessage", {
       to: player.id,
       message,
-      assign: assign && roles.length === 1 ? roles[0].id : null,
+      assign: assigned ? roles[0].id : null,
     });
     const index = store.state.players.players.indexOf(player);
     toast(`Sent to ${seatName(player, index)}`, { kind: "success" });

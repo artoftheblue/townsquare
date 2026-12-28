@@ -41,6 +41,7 @@
 
       <Token
         :role="player.role"
+        :alignment="finaleClass === 'finale-pending' ? '' : changedSide"
         @set-role="$emit('trigger', ['openRoleModal'])"
       />
 
@@ -151,6 +152,14 @@
             <li v-if="!grimoire.isPublic" @click="addReminder">
               <font-awesome-icon icon="circle-plus" />Add a reminder
             </li>
+            <template v-if="player.role.id && !grimoire.isPublic">
+              <li v-if="side !== 'evil'" @click="setSide('evil')">
+                <font-awesome-icon icon="circle-half-stroke" />Make evil
+              </li>
+              <li v-if="side !== 'good'" @click="setSide('good')">
+                <font-awesome-icon icon="circle-half-stroke" />Make good
+              </li>
+            </template>
             <template v-if="!session.isSpectator">
               <li :class="{ disabled: !player.role.id }" @click="sendCharacter">
                 <font-awesome-icon icon="paper-plane" />
@@ -224,6 +233,7 @@ import { askText, ui } from "../ui.js";
 import { deliver } from "../messages.js";
 import { seatName } from "../seats.js";
 import { town } from "../layout.js";
+import { changedSide, overrideFor, sideOf } from "../alignment.js";
 
 const MENU_PAD = 8;
 const MENU_GAP = 12;
@@ -258,6 +268,12 @@ export default {
     },
     displayName() {
       return seatName(this.player, this.index);
+    },
+    side() {
+      return sideOf(this.player);
+    },
+    changedSide() {
+      return changedSide(this.player);
     },
     isMarked() {
       return this.session.markedPlayer === this.index;
@@ -417,6 +433,14 @@ export default {
         roles: [this.player.role],
         note: "",
         assign: true,
+      });
+    },
+    setSide(side) {
+      this.isMenuOpen = false;
+      this.$store.commit("players/update", {
+        player: this.player,
+        property: "alignment",
+        value: overrideFor(this.player, side),
       });
     },
     addReminder() {

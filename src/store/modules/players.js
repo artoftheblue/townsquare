@@ -2,6 +2,7 @@ const NEWPLAYER = {
   name: "",
   id: "",
   role: {},
+  alignment: "",
   reminders: [],
   isVoteless: false,
   isDead: false,
@@ -76,6 +77,7 @@ const actions = {
         if (player.role.team !== "traveler") {
           player.role = {};
         }
+        player.alignment = "";
         player.reminders = [];
         return player;
       });
@@ -114,6 +116,9 @@ const mutations = {
     const index = state.players.indexOf(player);
     if (index >= 0) {
       state.players[index][property] = value;
+      if (property === "role" && !(value && value.id)) {
+        state.players[index].alignment = "";
+      }
     }
   },
   add(state, name) {

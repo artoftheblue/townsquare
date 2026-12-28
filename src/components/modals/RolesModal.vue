@@ -143,6 +143,11 @@ export default {
               property: "role",
               value,
             });
+            this.$store.commit("players/update", {
+              player,
+              property: "alignment",
+              value: "",
+            });
           }
         });
         this.$store.commit("toggleModal", "roles");

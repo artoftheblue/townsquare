@@ -27,8 +27,15 @@
             :class="role.team"
             :style="{ animationDelay: `${150 + index * 140}ms` }"
           >
-            <Token :role="role" />
+            <Token :role="role" :alignment="current.alignment" />
             <strong>{{ role.name }}</strong>
+            <span
+              v-if="current.alignment"
+              class="side"
+              :class="current.alignment"
+            >
+              {{ current.alignment }}
+            </span>
             <p v-if="role.ability">{{ role.ability }}</p>
           </li>
         </ul>
@@ -243,6 +250,17 @@ export default {
   from {
     opacity: 0;
     transform: perspective(900px) rotateY(80deg) scale(0.85);
+  }
+}
+
+.side {
+  padding: 1px 14px 2px;
+  font-weight: bold;
+  text-transform: capitalize;
+  border-radius: 999px;
+  background: $townsfolk;
+  &.evil {
+    background: $demon;
   }
 }
 
