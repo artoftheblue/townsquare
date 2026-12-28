@@ -113,19 +113,3 @@
     font-size: 0.9em;
   }
 }
-
-.tokens .token-name {
-  display: none;
-  @media screen and (max-width: 767.98px), (max-height: 499.98px) {
-    display: block;
-    position: absolute;
-    top: calc(100% + 2px);
-    left: -9px;
-    right: -9px;
-    font-size: 11px;
-    line-height: 1;
-    text-align: center;
-    color: rgba(255, 255, 255, 0.85);
-    pointer-events: none;
-  }
-}

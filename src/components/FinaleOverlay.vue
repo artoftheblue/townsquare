@@ -45,8 +45,6 @@
           />
           <Token v-else class="face-down" :role="{}" />
         </div>
-        <strong v-if="finale.shown">{{ stage.role.name }}</strong>
-        <strong v-else>&nbsp;</strong>
         <span v-if="finale.shown && stage.side" class="side">
           {{ stage.side }}
         </span>
@@ -550,19 +548,6 @@ export default {
   }
 }
 
-.stage strong {
-  font-family: PiratesBay, sans-serif;
-  font-weight: normal;
-  font-size: clamp(24px, 4.4vmin, 38px);
-  line-height: 1.1;
-  text-align: center;
-  color: color-mix(in srgb, var(--glow) 65%, white);
-  text-shadow:
-    0 0 14px rgba(0, 0, 0, 0.9),
-    0 2px 4px black;
-  animation: name-in 600ms 300ms ease-out both;
-}
-
 .controls {
   position: absolute;
   right: max(16px, 2vw);
@@ -765,13 +750,6 @@ export default {
     box-shadow:
       0 0 52px rgba(255, 255, 255, 0.75),
       0 10px 40px rgba(0, 0, 0, 0.8);
-  }
-}
-
-@keyframes name-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
   }
 }
 </style>

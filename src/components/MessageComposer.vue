@@ -62,7 +62,6 @@
                     @click="toggleRole(role)"
                   >
                     <Token :role="role" />
-                    <span class="token-name">{{ role.name }}</span>
                     <span v-if="isPicked(role)" class="order">
                       {{ selected.indexOf(role) + 1 }}
                     </span>
@@ -435,16 +434,13 @@ export default {
 
 @media (max-width: 600px) {
   .roles {
-    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   }
 }
 
 @media (max-width: 767.98px), (max-height: 499.98px) {
   .roles {
-    gap: 4px 12px;
-    li {
-      margin-bottom: 26px;
-    }
+    gap: 8px;
   }
 }
 

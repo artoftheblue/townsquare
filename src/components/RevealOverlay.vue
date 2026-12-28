@@ -28,7 +28,6 @@
             :style="{ animationDelay: `${150 + index * 140}ms` }"
           >
             <Token :role="role" :alignment="current.alignment" />
-            <strong>{{ role.name }}</strong>
             <span
               v-if="current.alignment"
               class="side"
@@ -226,19 +225,6 @@ export default {
       font-size: 0.8em;
       line-height: 1.35;
       color: rgba(255, 255, 255, 0.8);
-    }
-    &.townsfolk strong {
-      color: $townsfolk;
-    }
-    &.outsider strong {
-      color: $outsider;
-    }
-    &.minion strong,
-    &.demon strong {
-      color: $demon;
-    }
-    &.traveler strong {
-      color: $traveler;
     }
   }
   &.many li {

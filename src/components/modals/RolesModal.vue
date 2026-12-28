@@ -26,7 +26,6 @@
           <span>{{ role.selected > 1 ? "x" + role.selected : "" }}</span>
           <font-awesome-icon icon="plus-circle" @click.stop="role.selected++" />
         </div>
-        <span class="token-name">{{ role.name }}</span>
       </li>
     </ul>
     <div v-if="hasSelectedSetupRoles" class="warning">
@@ -329,8 +328,8 @@ ul.tokens {
   ul.tokens {
     padding-left: 0;
     li {
-      width: 58px;
-      margin: 4px 9px 28px;
+      width: 72px;
+      margin: 4px 5px 8px;
     }
     li.count {
       position: static;
@@ -345,21 +344,21 @@ ul.tokens {
         transform: none;
       }
     }
+    li:has(.buttons) {
+      margin-bottom: 32px;
+    }
     li.selected .buttons {
       align-items: center;
       justify-content: space-between;
-      top: calc(100% + 14px);
-      left: -9px;
-      width: calc(100% + 18px);
+      top: calc(100% + 1px);
+      left: -4px;
+      width: calc(100% + 8px);
       svg {
         width: 24px;
         height: 24px;
         padding: 4px;
         opacity: 1;
       }
-    }
-    .buttons + .token-name {
-      margin-bottom: 0;
     }
   }
   .multiple {
@@ -368,7 +367,7 @@ ul.tokens {
   .button-group {
     position: sticky;
     bottom: -14px;
-    z-index: 20;
+    z-index: 40;
     margin: 0 -12px -14px;
     padding: 8px 12px 12px;
     background: rgb(12, 12, 17);

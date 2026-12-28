@@ -4,7 +4,6 @@
     <ul class="tokens">
       <li v-for="role in fabled" :key="role.id" @click="setFabled(role)">
         <Token :role="role" />
-        <span class="token-name">{{ role.name }}</span>
       </li>
     </ul>
   </Modal>
@@ -63,8 +62,8 @@ ul.tokens li {
 
 @media screen and (max-width: 767.98px), (max-height: 499.98px) {
   ul.tokens li {
-    width: 58px;
-    margin: 4px 9px 28px;
+    width: 72px;
+    margin: 4px 5px 8px;
   }
 }
 </style>
