@@ -61,8 +61,7 @@
 import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
-import { playClip, fanfare, bell } from "../sound.js";
-import countdownSound from "../assets/sounds/countdown.mp3";
+import { finaleCountdown, fanfare, bell } from "../sound.js";
 
 const INTRO = 800;
 const BEAT = 1000;
@@ -110,6 +109,9 @@ export default {
       if (at) this.run();
     },
   },
+  created() {
+    this.voices = [];
+  },
   mounted() {
     window.addEventListener("keydown", this.onKey);
   },
@@ -124,9 +126,13 @@ export default {
     clear() {
       this.timers.forEach(clearTimeout);
       this.timers = [];
+      this.voices.forEach((voice) => voice.stop());
+      this.voices = [];
     },
     sound(play) {
-      if (!this.grimoire.isMuted) play();
+      if (this.grimoire.isMuted) return;
+      const voice = play();
+      if (voice) this.voices.push(voice);
     },
     run() {
       const { at, order, winner } = ui.finale;
@@ -134,11 +140,14 @@ export default {
       const set = (changes) => live() && Object.assign(ui.finale, changes);
       const winnerAt = INTRO + 3 * BEAT;
       const revealAt = winnerAt + WINNER;
-      this.later(INTRO, () => {
-        if (set({ step: "countdown", count: 3 })) {
-          this.sound(() => playClip(countdownSound));
-        }
-      });
+      const beats = [INTRO, INTRO + BEAT, INTRO + 2 * BEAT];
+      this.sound(() =>
+        finaleCountdown(
+          beats.map((ms) => ms / 1000),
+          (winnerAt - 80) / 1000,
+        ),
+      );
+      this.later(INTRO, () => set({ step: "countdown", count: 3 }));
       this.later(INTRO + BEAT, () => set({ count: 2 }));
       this.later(INTRO + 2 * BEAT, () => set({ count: 1 }));
       this.later(winnerAt, () => {

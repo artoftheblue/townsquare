@@ -66,9 +66,7 @@ import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { findRole } from "../messages.js";
-import { playClip } from "../sound.js";
-import countdownSound from "../assets/sounds/countdown.mp3";
-import chirpSound from "../assets/sounds/chirp.mp3";
+import { cardChime, messageTweet } from "../sound.js";
 
 export default {
   components: { Token },
@@ -111,7 +109,7 @@ export default {
     "unseen.length"(count, before) {
       if (count <= before || this.grimoire.isMuted) return;
       const latest = this.unseen[count - 1];
-      playClip(latest && latest.assigned ? countdownSound : chirpSound);
+      (latest && latest.assigned ? cardChime : messageTweet)();
     },
     current(message) {
       if (message) this.$nextTick(() => this.$refs.ok && this.$refs.ok.focus());

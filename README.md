@@ -169,7 +169,6 @@ For base game characters, it is sufficient to only provide the ID, similar to wh
 * Night reminders and other auxiliary text written by [Ben Finney](http://bignose.whitetree.org/projects/botc/diy/)
 * Iconography by [Font Awesome](https://fontawesome.com/)
 * Background image copyright and permission granted by [Ryan Maloney](https://www.artstation.com/maloney94)
-* Message chirp cut from [Black-capped Chickadee 201947598.wav](https://commons.wikimedia.org/wiki/File:Black-capped_Chickadee_201947598.wav) by ngoomie on Wikimedia Commons (CC0)
 * Webfonts by [Google Fonts](https://fonts.google.com/) and [Online Web Fonts](https://www.onlinewebfonts.com/)
 * All other images and icons are copyright to their respective owners
 
