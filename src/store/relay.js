@@ -34,16 +34,35 @@ export const siteOwner = () => {
   return match ? match[1] : "";
 };
 
+const gistOf = (owner) =>
+  import.meta.env.VITE_RELAY_GIST || localStorage.getItem(`gist ${owner}`);
+
+async function readGist(owner, id) {
+  const file = await fetch(
+    `https://gist.githubusercontent.com/${owner}/${id}/raw/${GIST_FILE}?t=${Date.now()}`,
+    { cache: "no-store" },
+  );
+  if (!file.ok) throw new Error(`GitHub answered ${file.status}`);
+  return file.json();
+}
+
 async function lookupHost(owner) {
+  const known = gistOf(owner);
+  if (known) {
+    try {
+      return await readGist(owner, known);
+    } catch (e) {
+      console.warn("could not read the known gist", e);
+    }
+  }
   const list = await fetch(
     `https://api.github.com/users/${owner}/gists?per_page=100&t=${Date.now()}`,
   );
   if (!list.ok) throw new Error(`GitHub answered ${list.status}`);
   const gist = (await list.json()).find((g) => g.files && g.files[GIST_FILE]);
   if (!gist) return null;
-  const file = await fetch(gist.files[GIST_FILE].raw_url);
-  if (!file.ok) throw new Error(`GitHub answered ${file.status}`);
-  return file.json();
+  localStorage.setItem(`gist ${owner}`, gist.id);
+  return readGist(owner, gist.id);
 }
 
 export async function resolveRelay() {

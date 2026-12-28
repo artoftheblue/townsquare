@@ -40,6 +40,7 @@ class LiveSession {
     if (this._failures > 0) {
       this._store.commit("session/setReconnecting", true);
     }
+    let found = true;
     if (!this._wss || (!this._fixedRelay && this._failures > 0)) {
       try {
         const { url, fixed } = await resolveRelay();
@@ -47,6 +48,7 @@ class LiveSession {
         this._fixedRelay = fixed;
       } catch (e) {
         console.warn("could not look up the host relay", e);
+        found = false;
       }
     }
     if (
@@ -55,7 +57,7 @@ class LiveSession {
     ) {
       return;
     }
-    this._store.commit("session/setWaitingForHost", !this._wss);
+    this._store.commit("session/setWaitingForHost", !this._wss && found);
     if (!this._wss) {
       this._retry(channel);
       return;
@@ -118,7 +120,7 @@ class LiveSession {
   _retry(channel) {
     this._failures++;
     this._store.commit("session/setReconnecting", true);
-    const limit = this._fixedRelay ? 30000 : 60000;
+    const limit = this._fixedRelay || this._failures > 25 ? 30000 : 12000;
     const delay = Math.min(3000 * 2 ** Math.min(this._failures - 1, 5), limit);
     clearTimeout(this._reconnectTimer);
     this._reconnectTimer = setTimeout(() => this.connect(channel), delay);
