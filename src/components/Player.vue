@@ -112,7 +112,7 @@
         :aria-expanded="isMenuOpen"
         @click="toggleMenu"
       >
-        <span>{{ player.name }}</span>
+        <span>{{ displayName }}</span>
         <font-awesome-icon icon="chevron-down" class="caret" />
         <small v-if="player.pronouns" class="pronouns">{{
           player.pronouns
@@ -235,6 +235,7 @@
 <script>
 import { askText, ui } from "../ui.js";
 import { deliver } from "../messages.js";
+import { seatName } from "../seats.js";
 
 const MENU_PAD = 8;
 const MENU_GAP = 12;
@@ -268,7 +269,7 @@ export default {
       return finale.revealed.includes(this.index) ? "" : "finale-pending";
     },
     displayName() {
-      return this.player.name || `Seat ${this.index + 1}`;
+      return seatName(this.player, this.index);
     },
     isMarked() {
       return this.session.markedPlayer === this.index;
@@ -921,13 +922,8 @@ li.move:not(.from) .player .overlay svg.move {
       opacity 150ms;
   }
 
-  &.empty {
-    > span {
-      flex-grow: 0;
-    }
-    .caret {
-      margin: 0;
-    }
+  &.empty > span {
+    opacity: 0.6;
   }
 
   &:hover {

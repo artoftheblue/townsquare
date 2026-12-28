@@ -122,6 +122,7 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
+import { seatName } from "../seats.js";
 import countdownSound from "../assets/sounds/countdown.mp3";
 
 export default {
@@ -133,10 +134,10 @@ export default {
       return this.players[this.session.nomination[0]];
     },
     nominatorName() {
-      return this.nominator.name || `Seat ${this.session.nomination[0] + 1}`;
+      return seatName(this.nominator, this.session.nomination[0]);
     },
     nomineeName() {
-      return this.nominee.name || `Seat ${this.session.nomination[1] + 1}`;
+      return seatName(this.nominee, this.session.nomination[1]);
     },
     speedLabel() {
       return Math.round(this.session.votingSpeed / 100) / 10;

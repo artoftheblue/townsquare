@@ -2,6 +2,7 @@ import { partySession, resolveRelay } from "./relay.js";
 import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
 import { newMessage } from "../messages.js";
+import { seatName } from "../seats.js";
 import { receiveFinale, stopFinale } from "../finale.js";
 
 class LiveSession {
@@ -938,12 +939,10 @@ class LiveSession {
     );
     if (!message || message.seen) return;
     this._store.commit("session/messageRead", id);
-    const player = this._store.state.players.players.find(
-      (item) => item.id === playerId,
-    );
-    toast(`${player ? player.name : "A player"} has seen your message`, {
-      kind: "success",
-    });
+    const { players } = this._store.state.players;
+    const index = players.findIndex((item) => item.id === playerId);
+    const name = index < 0 ? "A player" : seatName(players[index], index);
+    toast(`${name} has seen your message`, { kind: "success" });
   }
 
   sendTimer() {

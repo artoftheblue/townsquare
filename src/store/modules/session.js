@@ -1,3 +1,5 @@
+import { seatName } from "../../seats.js";
+
 /**
  * Handle a vote request.
  * If the vote is from a seat that is already locked, ignore it.
@@ -110,15 +112,15 @@ const mutations = {
     const isExile = players[state.nomination[1]].role.team === "traveler";
     state.voteHistory.push({
       timestamp: new Date(),
-      nominator: players[state.nomination[0]].name,
-      nominee: players[state.nomination[1]].name,
+      nominator: seatName(players[state.nomination[0]], state.nomination[0]),
+      nominee: seatName(players[state.nomination[1]], state.nomination[1]),
       type: isExile ? "Exile" : "Execution",
       majority: Math.ceil(
         players.filter((player) => !player.isDead || isExile).length / 2,
       ),
       votes: players
-        .filter((player, index) => state.votes[index])
-        .map(({ name }) => name),
+        .map((player, index) => state.votes[index] && seatName(player, index))
+        .filter(Boolean),
     });
   },
   clearVoteHistory(state) {

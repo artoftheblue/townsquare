@@ -114,6 +114,7 @@
 import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
+import { seatName } from "../seats.js";
 import {
   headingPresets,
   teamOrder,
@@ -142,7 +143,7 @@ export default {
     },
     playerName() {
       if (!this.player) return "";
-      return this.player.name || `Seat ${ui.compose.playerIndex + 1}`;
+      return seatName(this.player, ui.compose.playerIndex);
     },
     connected() {
       return isConnected(this.$store, this.player);

@@ -32,7 +32,7 @@
                 :key="index"
                 :class="{ dead: player.isDead }"
                 >{{
-                  player.name + (role.players.length > index + 1 ? "," : "")
+                  nameOf(player) + (role.players.length > index + 1 ? "," : "")
                 }}</small
               >
             </span>
@@ -80,7 +80,7 @@
                 :key="index"
                 :class="{ dead: player.isDead }"
                 >{{
-                  player.name + (role.players.length > index + 1 ? "," : "")
+                  nameOf(player) + (role.players.length > index + 1 ? "," : "")
                 }}</small
               >
             </span>
@@ -97,6 +97,7 @@
 <script>
 import Modal from "./Modal.vue";
 import { mapMutations, mapState } from "vuex";
+import { seatName } from "../../seats.js";
 
 export default {
   components: {
@@ -165,6 +166,9 @@ export default {
     ...mapState("players", ["players", "fabled"]),
   },
   methods: {
+    nameOf(player) {
+      return seatName(player, this.players.indexOf(player));
+    },
     ...mapMutations(["toggleModal"]),
   },
 };

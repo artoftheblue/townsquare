@@ -1,4 +1,5 @@
 import { ui, toast } from "./ui.js";
+import { seatName } from "./seats.js";
 
 export const headingPresets = [
   "You are",
@@ -62,7 +63,8 @@ export function deliver(store, { player, heading, roles, note, assign }) {
       message,
       assign: assign && roles.length === 1 ? roles[0].id : null,
     });
-    toast(`Sent to ${player.name || "the player"}`, { kind: "success" });
+    const index = store.state.players.players.indexOf(player);
+    toast(`Sent to ${seatName(player, index)}`, { kind: "success" });
   } else {
     ui.reveal = { message, local: true };
   }

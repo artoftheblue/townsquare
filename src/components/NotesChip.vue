@@ -24,14 +24,14 @@
         </header>
         <div v-if="players.length" class="names">
           <button
-            v-for="player in players"
-            :key="player.name + player.id"
+            v-for="(player, index) in players"
+            :key="index"
             type="button"
             :class="{ me: player.id && player.id === session.playerId }"
             @mousedown.prevent
-            @click="insert(`${player.name}: `)"
+            @click="insert(`${seatName(player, index)}: `)"
           >
-            {{ player.name }}
+            {{ seatName(player, index) }}
           </button>
         </div>
         <textarea
@@ -61,6 +61,7 @@
 <script>
 import { mapState } from "vuex";
 import { ui, askConfirm } from "../ui.js";
+import { seatName } from "../seats.js";
 
 export default {
   data() {
@@ -103,6 +104,7 @@ export default {
     document.removeEventListener("pointerdown", this.closeOnOutside, true);
   },
   methods: {
+    seatName,
     toggle() {
       ui.notesPanel = !ui.notesPanel;
     },

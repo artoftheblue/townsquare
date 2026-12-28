@@ -61,6 +61,7 @@
 import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
+import { seatName } from "../seats.js";
 import { finaleCountdown, fanfare, bell } from "../sound.js";
 
 const INTRO = 800;
@@ -98,7 +99,7 @@ export default {
       const player = this.players[finale.current];
       if (!player || !player.role.id) return null;
       return {
-        name: player.name || `Seat ${finale.current + 1}`,
+        name: seatName(player, finale.current),
         role: player.role,
       };
     },
