@@ -1,11 +1,48 @@
 import { ui } from "./ui.js";
 import { findRole } from "./messages.js";
+import { changedSide, sideOf } from "./alignment.js";
+
+function shuffle(list) {
+  const items = [...list];
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+const isDemon = ({ role }) => role.team === "demon";
+
+function revealOrder(players) {
+  const inGroup = {
+    good: (player) => !isDemon(player) && sideOf(player) !== "evil",
+    evil: (player) => !isDemon(player) && sideOf(player) === "evil",
+    demon: isDemon,
+  };
+  const seats = players
+    .map((player, index) => ({ player, index }))
+    .filter(({ player }) => player.role.id);
+  return [true, false].flatMap((dead) =>
+    ["good", "evil", "demon"].flatMap((group) =>
+      shuffle(
+        seats
+          .filter(({ player }) => !!player.isDead === dead)
+          .filter(({ player }) => inGroup[group](player))
+          .map(({ index }) => index),
+      ),
+    ),
+  );
+}
 
 export function announceWinner(store, winner) {
-  const roles = store.state.players.players.map(
-    (player) => player.role.id || "",
-  );
-  store.commit("session/setFinale", { winner, roles, at: Date.now() });
+  const { players } = store.state.players;
+  store.commit("session/setFinale", {
+    winner,
+    roles: players.map((player) => player.role.id || ""),
+    sides: players.map(changedSide),
+    order: revealOrder(players),
+    at: Date.now(),
+  });
   store.commit("session/announceFinale");
   startFinale(store);
 }
@@ -15,7 +52,13 @@ export function applyFinaleRoles(store, finale) {
   const { players } = store.state.players;
   finale.roles.forEach((id, index) => {
     const player = players[index];
-    if (!player || !id || player.role.id === id) return;
+    if (!player || !id) return;
+    store.commit("players/update", {
+      player,
+      property: "alignment",
+      value: (finale.sides && finale.sides[index]) || "",
+    });
+    if (player.role.id === id) return;
     const role = findRole(store, id);
     if (role) {
       store.commit("players/update", { player, property: "role", value: role });
@@ -26,15 +69,22 @@ export function applyFinaleRoles(store, finale) {
 export function startFinale(store) {
   const { finale } = store.state.session;
   if (!finale) return;
-  const order = finale.roles
+  const seats = finale.roles
     .map((id, index) => (id ? index : -1))
     .filter((index) => index >= 0);
+  const order = [
+    ...new Set([
+      ...(finale.order || []).filter((index) => seats.includes(index)),
+      ...seats,
+    ]),
+  ];
   ui.finale = {
     at: finale.at,
     winner: finale.winner,
     order,
     revealed: [],
     current: -1,
+    shown: false,
     count: 0,
     step: "intro",
   };

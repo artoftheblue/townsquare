@@ -14,7 +14,7 @@
           'vote-lock': voteLocked,
         },
         finaleClass,
-        finaleClass === 'finale-pending' ? '' : player.role.team,
+        finaleClass.includes('finale-pending') ? '' : player.role.team,
       ]"
     >
       <div class="shroud" @click="toggleStatus()"></div>
@@ -41,7 +41,7 @@
 
       <Token
         :role="player.role"
-        :alignment="finaleClass === 'finale-pending' ? '' : changedSide"
+        :alignment="finaleClass.includes('finale-pending') ? '' : changedSide"
         @set-role="$emit('trigger', ['openRoleModal'])"
       />
 
@@ -263,7 +263,9 @@ export default {
       const finale = ui.finale;
       if (!finale || finale.step === "done") return "";
       if (!finale.order.includes(this.index)) return "";
-      if (finale.current === this.index) return "finale-flip";
+      if (finale.current === this.index) {
+        return finale.shown ? "finale-flip" : "finale-pending finale-next";
+      }
       return finale.revealed.includes(this.index) ? "" : "finale-pending";
     },
     displayName() {
@@ -968,6 +970,12 @@ li.move:not(.from) .player .overlay svg.move {
   > .night-order {
     visibility: hidden;
   }
+}
+
+.player.finale-next > .token {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 26px 6px rgba(255, 255, 255, 0.7);
 }
 
 .player.finale-flip > .token {

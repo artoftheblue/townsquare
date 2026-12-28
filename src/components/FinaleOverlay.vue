@@ -30,13 +30,26 @@
         v-if="stage"
         :key="finale.current"
         class="stage"
-        :class="stage.role.team"
+        :class="
+          finale.shown
+            ? [stage.role.team, stage.side && `turned-${stage.side}`]
+            : 'waiting'
+        "
       >
         <p class="who">{{ stage.name }}</p>
         <div class="flip">
-          <Token :role="stage.role" />
+          <Token
+            v-if="finale.shown"
+            :role="stage.role"
+            :alignment="stage.side"
+          />
+          <Token v-else class="face-down" :role="{}" />
         </div>
-        <strong>{{ stage.role.name }}</strong>
+        <strong v-if="finale.shown">{{ stage.role.name }}</strong>
+        <strong v-else>&nbsp;</strong>
+        <span v-if="finale.shown && stage.side" class="side">
+          {{ stage.side }}
+        </span>
       </div>
       <button
         v-if="finale.step === 'done'"
@@ -59,12 +72,15 @@ import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { seatName } from "../seats.js";
+import { changedSide, sideOf } from "../alignment.js";
 import { finaleCountdown, fanfare, bell } from "../sound.js";
 
 const INTRO = 800;
 const BEAT = 1000;
 const WINNER = 2800;
-const STEP = 1700;
+const NAME = 1200;
+const LAST_NAME = 2000;
+const ROLE = 1700;
 const SHORTEST = 900;
 
 export default {
@@ -99,6 +115,7 @@ export default {
       return {
         name: seatName(player, finale.current),
         role: player.role,
+        side: changedSide(player),
       };
     },
   },
@@ -161,7 +178,11 @@ export default {
         if (set({ step: "winner" })) this.sound(() => fanfare(winner));
       });
       this.later(revealAt, () => set({ step: "reveal" }));
-      const first = performance.now() + revealAt + 500;
+      let due = performance.now() + revealAt + 500;
+      const next = (ms, fn) => {
+        due += ms;
+        this.later(Math.max(due - performance.now(), SHORTEST), fn);
+      };
       const reveal = (step) => {
         if (!live()) return;
         if (step >= order.length) {
@@ -169,11 +190,14 @@ export default {
           return;
         }
         const index = order[step];
-        const player = this.players[index];
-        set({ current: index, revealed: order.slice(0, step + 1) });
-        this.sound(() => bell(player && player.role.team));
-        const planned = first + (step + 1) * STEP - performance.now();
-        this.later(Math.max(planned, SHORTEST), () => reveal(step + 1));
+        set({ current: index, shown: false });
+        next(step === order.length - 1 ? LAST_NAME : NAME, () => {
+          const player = this.players[index];
+          set({ shown: true, revealed: order.slice(0, step + 1) });
+          const isEvil = player && sideOf(player) === "evil";
+          this.sound(() => bell(isEvil ? "demon" : "townsfolk"));
+          next(ROLE, () => reveal(step + 1));
+        });
       };
       this.later(revealAt + 500, () => reveal(0));
     },
@@ -467,6 +491,22 @@ export default {
   &.fabled {
     --glow: #{$fabled};
   }
+  &.turned-good {
+    --glow: #{$townsfolk};
+  }
+  &.turned-evil {
+    --glow: #{$demon};
+  }
+}
+
+.side {
+  position: absolute;
+  top: 100%;
+  padding: 1px 16px 2px;
+  font-weight: bold;
+  text-transform: capitalize;
+  border-radius: 999px;
+  background: var(--glow);
 }
 
 .who {
@@ -491,6 +531,9 @@ export default {
       0 0 46px var(--glow),
       0 10px 40px rgba(0, 0, 0, 0.8);
     animation: token-flip 850ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  }
+  :deep(.face-down) {
+    animation: waiting 1.1s ease-in-out infinite alternate;
   }
   :deep(.ability) {
     display: none !important;
@@ -699,6 +742,19 @@ export default {
   }
   100% {
     transform: rotateY(0) scale(1);
+  }
+}
+
+@keyframes waiting {
+  from {
+    box-shadow:
+      0 0 18px rgba(255, 255, 255, 0.35),
+      0 10px 40px rgba(0, 0, 0, 0.8);
+  }
+  to {
+    box-shadow:
+      0 0 52px rgba(255, 255, 255, 0.75),
+      0 10px 40px rgba(0, 0, 0, 0.8);
   }
 }
 
