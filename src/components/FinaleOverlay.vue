@@ -26,32 +26,29 @@
       <div v-if="finale.step === 'winner'" class="sparks">
         <i v-for="n in 32" :key="n" :style="spark(n)"></i>
       </div>
-      <Transition name="stage" mode="out-in">
-        <div
-          v-if="stage"
-          :key="finale.current"
-          class="stage"
-          :class="stage.role.team"
-        >
-          <p class="who">{{ stage.name }}</p>
-          <div class="flip">
-            <Token :role="stage.role" />
-          </div>
-          <strong>{{ stage.role.name }}</strong>
+      <div
+        v-if="stage"
+        :key="finale.current"
+        class="stage"
+        :class="stage.role.team"
+      >
+        <p class="who">{{ stage.name }}</p>
+        <div class="flip">
+          <Token :role="stage.role" />
         </div>
-      </Transition>
-      <div class="controls">
-        <button
-          v-if="finale.step !== 'done'"
-          type="button"
-          class="btn ghost"
-          @click="skip"
-        >
-          Skip
-        </button>
-        <button v-else type="button" class="btn primary" @click="close">
-          Close
-        </button>
+        <strong>{{ stage.role.name }}</strong>
+      </div>
+      <button
+        v-if="finale.step === 'done'"
+        type="button"
+        class="continue"
+        @click="tap"
+      >
+        <span class="keys">Press any key to continue</span>
+        <span class="touch">Tap to continue</span>
+      </button>
+      <div v-else class="controls">
+        <button type="button" class="btn ghost" @click="skip">Skip</button>
       </div>
     </div>
   </Transition>
@@ -68,6 +65,7 @@ const INTRO = 800;
 const BEAT = 1000;
 const WINNER = 2800;
 const STEP = 1700;
+const SHORTEST = 900;
 
 export default {
   components: { Token },
@@ -109,16 +107,24 @@ export default {
       this.clear();
       if (at) this.run();
     },
+    "ui.finale.step"(step) {
+      this.pressed = false;
+      if (step === "done") this.doneAt = performance.now();
+    },
   },
   created() {
     this.voices = [];
+    this.pressed = false;
+    this.doneAt = 0;
   },
   mounted() {
-    window.addEventListener("keydown", this.onKey);
+    window.addEventListener("keydown", this.onKeydown, true);
+    window.addEventListener("keyup", this.onKeyup, true);
   },
   beforeUnmount() {
     this.clear();
-    window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("keydown", this.onKeydown, true);
+    window.removeEventListener("keyup", this.onKeyup, true);
   },
   methods: {
     later(ms, fn) {
@@ -155,18 +161,21 @@ export default {
         if (set({ step: "winner" })) this.sound(() => fanfare(winner));
       });
       this.later(revealAt, () => set({ step: "reveal" }));
-      order.forEach((index, step) => {
-        this.later(revealAt + 500 + step * STEP, () => {
-          if (!live()) return;
-          ui.finale.current = index;
-          ui.finale.revealed = [...ui.finale.revealed, index];
-          const player = this.players[index];
-          this.sound(() => bell(player && player.role.team));
-        });
-      });
-      this.later(revealAt + 500 + order.length * STEP, () =>
-        set({ step: "done", current: -1 }),
-      );
+      const first = performance.now() + revealAt + 500;
+      const reveal = (step) => {
+        if (!live()) return;
+        if (step >= order.length) {
+          set({ step: "done", current: -1 });
+          return;
+        }
+        const index = order[step];
+        const player = this.players[index];
+        set({ current: index, revealed: order.slice(0, step + 1) });
+        this.sound(() => bell(player && player.role.team));
+        const planned = first + (step + 1) * STEP - performance.now();
+        this.later(Math.max(planned, SHORTEST), () => reveal(step + 1));
+      };
+      this.later(revealAt + 500, () => reveal(0));
     },
     skip() {
       if (!ui.finale) return;
@@ -181,11 +190,29 @@ export default {
       this.clear();
       ui.finale = null;
     },
-    onKey(event) {
-      if (!ui.finale || event.key !== "Escape") return;
+    tap() {
+      if (performance.now() - this.doneAt > 350) this.close();
+    },
+    ignoresKey({ key, ctrlKey, metaKey, altKey, target }) {
+      return (
+        !ui.finale ||
+        ctrlKey ||
+        metaKey ||
+        altKey ||
+        ["Shift", "Control", "Alt", "Meta", "PrintScreen"].includes(key) ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+      );
+    },
+    onKeydown(event) {
+      if (this.ignoresKey(event)) return;
+      this.pressed = ui.finale.step === "done";
+    },
+    onKeyup(event) {
+      if (this.ignoresKey(event)) return;
+      event.stopPropagation();
       if (ui.finale.step === "done") {
-        this.close();
-      } else {
+        if (this.pressed) this.close();
+      } else if (event.key === "Escape") {
         this.skip();
       }
     },
@@ -404,6 +431,7 @@ export default {
 
 .stage {
   --glow: white;
+  animation: stage-in 220ms ease-out both;
   position: absolute;
   left: 50%;
   top: calc(50% + 3vmin);
@@ -489,6 +517,59 @@ export default {
   pointer-events: auto;
 }
 
+.continue {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: white;
+  cursor: pointer;
+  outline: none;
+  pointer-events: auto;
+  span {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + clamp(60px, 15vw, 180px) * 0.36 + 6px);
+    transform: translateX(-50%);
+    padding: 4px 18px;
+    border-radius: 20px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0.75),
+      rgba(0, 0, 0, 0.45) 60%,
+      transparent 75%
+    );
+    font-family: "Roboto Condensed", sans-serif;
+    font-size: clamp(14px, 1.5vw, 19px);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    text-shadow: 0 1px 4px black;
+    animation: continue 2.4s 500ms ease-in-out infinite both;
+  }
+  .touch {
+    display: none;
+  }
+  @media (hover: none) {
+    .keys {
+      display: none;
+    }
+    .touch {
+      display: block;
+    }
+  }
+}
+
+@keyframes continue {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .finale-enter-active,
 .finale-leave-active {
   transition: opacity 500ms ease;
@@ -498,16 +579,11 @@ export default {
   opacity: 0;
 }
 
-.stage-enter-active,
-.stage-leave-active {
-  transition:
-    opacity 220ms ease,
-    transform 220ms ease;
-}
-.stage-enter-from,
-.stage-leave-to {
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.92);
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
 }
 
 @keyframes lead-in {
