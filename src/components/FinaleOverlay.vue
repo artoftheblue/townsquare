@@ -320,6 +320,10 @@ export default {
 }
 
 .count {
+  --drop: 0.094em;
+  position: relative;
+  top: calc(var(--drop) * -1);
+  transform-origin: 50% calc(50% + var(--drop));
   font-family: PiratesBay, sans-serif;
   font-size: min(44vmin, 310px);
   line-height: 1;
