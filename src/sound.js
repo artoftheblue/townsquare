@@ -154,18 +154,57 @@ function lowpass(ctx, out, q, points) {
   return filter;
 }
 
-function saws(ctx, out, frequencies, at, end, spread) {
+function saws(ctx, out, frequencies, at, end, spread, bend) {
   frequencies.forEach((frequency) => {
     spread.forEach((detune) => {
       const osc = ctx.createOscillator();
       osc.type = "sawtooth";
       osc.frequency.value = frequency;
       osc.detune.value = detune;
+      if (bend) {
+        osc.frequency.setValueAtTime(frequency, at + (end - at) * 0.35);
+        osc.frequency.exponentialRampToValueAtTime(frequency * bend, end);
+      }
       osc.connect(out);
       osc.start(at);
       osc.stop(end + 0.05);
     });
   });
+}
+
+function hold(ctx, outs, at, options) {
+  const { peak, attack, until, end } = options;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(peak, at + attack);
+  gain.gain.setValueAtTime(peak, at + until);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + end);
+  [].concat(outs).forEach((out) => gain.connect(out));
+  return gain;
+}
+
+function formants(ctx, out, bands) {
+  const input = ctx.createGain();
+  bands.forEach(([frequency, q, level]) => {
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    filter.type = "bandpass";
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    gain.gain.value = level;
+    input.connect(filter).connect(gain).connect(out);
+  });
+  return input;
+}
+
+function wobble(ctx, param, at, end, rate, depth) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = rate;
+  gain.gain.value = depth;
+  osc.connect(gain).connect(param);
+  osc.start(at);
+  osc.stop(end);
 }
 
 const SYLLABLES = [
@@ -177,6 +216,12 @@ const SYLLABLES = [
 const BRAAM = {
   good: [41.2, 82.41, 123.47, 207.65],
   evil: [36.71, 73.42, 87.31, 103.83],
+};
+
+const ROAR = {
+  braam: [36.71, 55, 73.42, 77.78, 103.83, 155.56],
+  choir: [146.83, 293.66, 311.13, 415.3, 440, 622.25],
+  toll: [0.5, 1, 1.183, 1.506, 2, 2.514],
 };
 
 const BRASS = {
@@ -397,6 +442,108 @@ export const sounds = {
     });
     return mix;
   },
+
+  demon(ctx, out, at) {
+    const mix = bus(ctx, out, 0.5, 0.62);
+
+    [
+      [0, 1],
+      [1.15, 0.7],
+    ].forEach(([delay, force]) => {
+      const start = at + delay;
+      tone(ctx, mix.dry, {
+        at: start,
+        frequency: 98,
+        to: 27,
+        glide: 1.3,
+        peak: force,
+        decay: 2.2,
+      });
+      noise(ctx, mix.both, {
+        at: start,
+        peak: 0.5 * force,
+        decay: 0.35,
+        frequency: 2200,
+      });
+      noise(ctx, mix.both, {
+        at: start,
+        peak: 0.5 * force,
+        attack: 0.01,
+        decay: 1.5,
+        frequency: 220,
+      });
+    });
+    noise(ctx, mix.both, {
+      at,
+      peak: 0.12,
+      attack: 0.003,
+      decay: 3.4,
+      type: "highpass",
+      frequency: 4500,
+    });
+
+    const braam = lowpass(
+      ctx,
+      hold(ctx, mix.both, at, { peak: 0.15, attack: 0.04, until: 1.6, end: 4 }),
+      4,
+      [
+        [at, 160],
+        [at + 0.22, 2800],
+        [at + 1.15, 900],
+        [at + 1.4, 2200],
+        [at + 4, 220],
+      ],
+    );
+    saws(ctx, braam, ROAR.braam, at, at + 4, [-14, 0, 14], 0.84);
+
+    const throat = formants(
+      ctx,
+      hold(ctx, mix.both, at, { peak: 0.5, attack: 0.3, until: 1.3, end: 3 }),
+      [
+        [380, 3, 1],
+        [820, 4, 0.7],
+        [1900, 5, 0.3],
+      ],
+    );
+    const growl = ctx.createOscillator();
+    growl.type = "sawtooth";
+    growl.frequency.setValueAtTime(82, at);
+    growl.frequency.exponentialRampToValueAtTime(118, at + 0.5);
+    growl.frequency.exponentialRampToValueAtTime(48, at + 3);
+    wobble(ctx, growl.frequency, at, at + 3.1, 29, 26);
+    growl.connect(throat);
+    growl.start(at);
+    growl.stop(at + 3.1);
+
+    const choir = formants(
+      ctx,
+      hold(ctx, mix.both, at, { peak: 0.2, attack: 0.5, until: 2, end: 4.2 }),
+      [
+        [620, 5, 1],
+        [1080, 7, 0.6],
+        [2500, 8, 0.25],
+      ],
+    );
+    ROAR.choir.forEach((frequency, index) => {
+      const voice = ctx.createOscillator();
+      voice.type = "sawtooth";
+      voice.frequency.value = frequency;
+      wobble(ctx, voice.detune, at, at + 4.3, 4.6 + index * 0.35, 16);
+      voice.connect(choir);
+      voice.start(at);
+      voice.stop(at + 4.3);
+    });
+
+    ROAR.toll.forEach((ratio, index) => {
+      tone(ctx, mix.both, {
+        at,
+        frequency: 146.83 * ratio,
+        peak: 0.16 / (1 + index * 0.4),
+        decay: 4.4 / (1 + index * 0.35),
+      });
+    });
+    return mix;
+  },
 };
 
 function play(build, ...args) {
@@ -415,3 +562,4 @@ export const finaleCountdown = (beats, drop) =>
   play(sounds.countdown, beats, drop);
 export const fanfare = (winner) => play(sounds.fanfare, winner);
 export const bell = (team) => play(sounds.bell, team);
+export const demonRoar = () => play(sounds.demon);

@@ -73,7 +73,7 @@ import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { seatName } from "../seats.js";
 import { changedSide, sideOf } from "../alignment.js";
-import { finaleCountdown, fanfare, bell } from "../sound.js";
+import { finaleCountdown, fanfare, bell, demonRoar } from "../sound.js";
 
 const INTRO = 800;
 const BEAT = 1000;
@@ -81,6 +81,7 @@ const WINNER = 2800;
 const NAME = 1200;
 const LAST_NAME = 2000;
 const ROLE = 1700;
+const DEMON = 3800;
 const SHORTEST = 900;
 
 export default {
@@ -194,9 +195,12 @@ export default {
         next(step === order.length - 1 ? LAST_NAME : NAME, () => {
           const player = this.players[index];
           set({ shown: true, revealed: order.slice(0, step + 1) });
+          const isDemon = player && player.role.team === "demon";
           const isEvil = player && sideOf(player) === "evil";
-          this.sound(() => bell(isEvil ? "demon" : "townsfolk"));
-          next(ROLE, () => reveal(step + 1));
+          this.sound(() =>
+            isDemon ? demonRoar() : bell(isEvil ? "minion" : "townsfolk"),
+          );
+          next(isDemon ? DEMON : ROLE, () => reveal(step + 1));
         });
       };
       this.later(revealAt + 500, () => reveal(0));
