@@ -28,13 +28,13 @@ The page works on its own through the public clocktower.online relay. To run the
 3. The game page opens. Open the menu, then **Be the Storyteller**. The player link is copied for you.
 4. Keep the window open during the game. Close it, or press Ctrl+C, to stop hosting.
 
-The relay runs on your PC and reaches players through a free tunnel. The default tunnel is [Pinggy](https://pinggy.io), with [localhost.run](https://localhost.run) as the backup. Both use `ssh`, which is built into Windows 10 and 11. Free tunnel addresses change between runs and can change mid-game: a free Pinggy tunnel lasts an hour, so the window opens a new one shortly before that, and it also moves when a tunnel gets slow or closes.
+The relay runs on your PC and reaches players through a free tunnel. The default tunnel is [localhost.run](https://localhost.run) over `ssh`, which is built into Windows 10 and 11. Free tunnel addresses change between runs and can change mid-game, and the window opens a new tunnel when one closes. It checks each tunnel the way a browser would, because some free tunnels (such as Pinggy) show browsers a warning page that the game cannot get past.
 
 **Stable link.** If the host window finds a GitHub login for the account that owns the site, it keeps the current relay address in a public gist called `townsquare-relay.json`. The page reads that gist; its ID goes in `.env` as `VITE_RELAY_GIST`, so visitors skip GitHub's limit of 60 lookups an hour per address. Players then join at `https://<owner>.github.io/townsquare/`, which stays the same every time. If the tunnel moves, everyone reconnects by themselves. The login comes from `GH_TOKEN` / `GITHUB_TOKEN`, or from the [GitHub CLI](https://cli.github.com) (`gh auth login`; on Windows it also tries `gh` inside WSL). The token needs the `gist` scope. Without a login the player link carries the tunnel address instead, and when the tunnel moves the window prints a new link to send round.
 
 | Option | |
 | --- | --- |
-| `--tunnel localhost.run` | Use only this tunnel (`pinggy`, `localhost.run` or `cloudflare`) |
+| `--tunnel cloudflare` | Use a Cloudflare quick tunnel instead (downloaded on first use) |
 | `--public-url wss://…` | Skip the tunnel and use your own public address |
 | `--no-stable-link` | Don't publish the gist; put the tunnel address in the player link |
 | `--no-tunnel` | Relay for this PC only, for testing |

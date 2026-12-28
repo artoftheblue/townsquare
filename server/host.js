@@ -19,8 +19,7 @@ if (flag("help")) {
 
   --site <url>        Town Square page (default: homepage in package.json)
   --port <n>          Local relay port (default 8081)
-  --tunnel <name>     pinggy, localhost.run or cloudflare
-                      (default: pinggy, with localhost.run as the backup)
+  --tunnel <name>     localhost.run (default, uses ssh) or cloudflare
   --public-url <url>  Skip the tunnel and use your own public wss:// address
   --no-tunnel         Relay on this PC only (for testing alone)
   --no-stable-link    Put the tunnel address in the player link instead of a gist
@@ -36,9 +35,11 @@ const PUBLIC_URL = option("public-url", "");
 const TUNNELS =
   PUBLIC_URL || flag("no-tunnel")
     ? []
-    : option("tunnel", "pinggy,localhost.run").split(",");
+    : option("tunnel", "localhost.run").split(",");
 const CHECK_EVERY = 20000;
-const SLOW = 4000;
+const SLOW = TUNNELS.length > 1 ? 4000 : 15000;
+const BROWSER =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const BIN_DIR = path.join(__dirname, "bin");
 const children = [];
 let stopping = false;
@@ -81,7 +82,10 @@ function watch(child, name, logFile) {
 }
 function probe(url, origin, limit = 5000) {
   return new Promise((resolve) => {
-    const ws = new WebSocket(url + "host-check/" + Date.now(), { origin });
+    const ws = new WebSocket(url + "host-check/" + Date.now(), {
+      origin,
+      headers: { "User-Agent": BROWSER },
+    });
     const done = (ok) => {
       clearTimeout(timer);
       ws.terminate();
@@ -170,50 +174,7 @@ async function cloudflared() {
 
 const tunnelLog = fs.createWriteStream(path.join(__dirname, "tunnel.log"));
 
-function tunnelKey() {
-  const file = path.join(BIN_DIR, "tunnel-key");
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(BIN_DIR, { recursive: true });
-    spawnSync(
-      "ssh-keygen",
-      ["-q", "-t", "ed25519", "-N", "", "-C", "", "-f", file],
-      { windowsHide: true },
-    );
-  }
-  return file;
-}
-
 const providers = {
-  pinggy: async () => ({
-    cmd: "ssh",
-    args: [
-      "-T",
-      "-p",
-      "443",
-      "-o",
-      "StrictHostKeyChecking=accept-new",
-      "-o",
-      "BatchMode=yes",
-      "-o",
-      "IdentitiesOnly=yes",
-      "-i",
-      tunnelKey(),
-      "-o",
-      "ConnectTimeout=8",
-      "-o",
-      "ServerAliveInterval=15",
-      "-o",
-      "ExitOnForwardFailure=yes",
-      "-R",
-      `0:127.0.0.1:${PORT}`,
-      "guest@free.pinggy.io",
-    ],
-    stdin: "pipe",
-    keepsAddress: true,
-    lifetime: 55 * 60 * 1000,
-    pattern:
-      /https:\/\/[a-z0-9.-]+\.(?:free\.pinggy\.net|run\.pinggy-free\.link)/,
-  }),
   "localhost.run": async () => ({
     cmd: "ssh",
     args: [
