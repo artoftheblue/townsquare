@@ -170,6 +170,19 @@ async function cloudflared() {
 
 const tunnelLog = fs.createWriteStream(path.join(__dirname, "tunnel.log"));
 
+function tunnelKey() {
+  const file = path.join(BIN_DIR, "tunnel-key");
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(BIN_DIR, { recursive: true });
+    spawnSync(
+      "ssh-keygen",
+      ["-q", "-t", "ed25519", "-N", "", "-C", "", "-f", file],
+      { windowsHide: true },
+    );
+  }
+  return file;
+}
+
 const providers = {
   pinggy: async () => ({
     cmd: "ssh",
@@ -180,7 +193,11 @@ const providers = {
       "-o",
       "StrictHostKeyChecking=accept-new",
       "-o",
-      "PubkeyAuthentication=no",
+      "BatchMode=yes",
+      "-o",
+      "IdentitiesOnly=yes",
+      "-i",
+      tunnelKey(),
       "-o",
       "ConnectTimeout=8",
       "-o",
