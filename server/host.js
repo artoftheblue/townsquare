@@ -3,6 +3,7 @@ const fs = require("fs");
 const https = require("https");
 const os = require("os");
 const path = require("path");
+const { pipeline } = require("stream");
 const WebSocket = require("ws");
 
 const args = process.argv.slice(2);
@@ -19,7 +20,8 @@ if (flag("help")) {
 
   --site <url>        Town Square page (default: homepage in package.json)
   --port <n>          Local relay port (default 8081)
-  --tunnel <name>     localhost.run (default, uses ssh) or cloudflare
+  --tunnel <names>    dev-tunnels, localhost.run (uses ssh) or cloudflare,
+                      tried in order (default dev-tunnels,localhost.run)
   --public-url <url>  Skip the tunnel and use your own public wss:// address
   --no-tunnel         Relay on this PC only (for testing alone)
   --no-stable-link    Put the tunnel address in the player link instead of a gist
@@ -35,9 +37,10 @@ const PUBLIC_URL = option("public-url", "");
 const TUNNELS =
   PUBLIC_URL || flag("no-tunnel")
     ? []
-    : option("tunnel", "localhost.run").split(",");
+    : option("tunnel", "dev-tunnels,localhost.run").split(",");
 const CHECK_EVERY = 20000;
-const SLOW = TUNNELS.length > 1 ? 4000 : 15000;
+const SLOW = TUNNELS.length > 1 ? 8000 : 15000;
+const SETTLED = 300000;
 const BROWSER =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const BIN_DIR = path.join(__dirname, "bin");
@@ -107,36 +110,36 @@ async function waitFor(url, origin, seconds) {
 }
 
 function download(url, file) {
+  const tmp = file + ".part";
+  const start = fs.existsSync(tmp) ? fs.statSync(tmp).size : 0;
+  const headers = { "User-Agent": "townsquare-host" };
+  if (start) headers.Range = `bytes=${start}-`;
   return new Promise((resolve, reject) => {
-    https
-      .get(url, { headers: { "User-Agent": "townsquare-host" } }, (res) => {
-        if (
-          res.statusCode >= 300 &&
-          res.statusCode < 400 &&
-          res.headers.location
-        ) {
-          res.resume();
-          return download(res.headers.location, file).then(resolve, reject);
-        }
-        if (res.statusCode !== 200) {
-          res.resume();
-          return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
-        }
-        const tmp = file + ".part";
-        const out = fs.createWriteStream(tmp);
-        res.pipe(out);
-        out.on("finish", () =>
-          out.close(() => {
-            fs.renameSync(tmp, file);
-            resolve(file);
-          }),
-        );
-        out.on("error", reject);
-      })
-      .on("error", reject)
-      .setTimeout(30000, function () {
-        this.destroy(new Error(`Download timed out: ${url}`));
+    const req = https.get(url, { headers }, (res) => {
+      if (
+        res.statusCode >= 300 &&
+        res.statusCode < 400 &&
+        res.headers.location
+      ) {
+        res.resume();
+        return download(res.headers.location, file).then(resolve, reject);
+      }
+      if (![200, 206].includes(res.statusCode)) {
+        res.resume();
+        if (start) fs.rmSync(tmp, { force: true });
+        return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+      }
+      const flags = res.statusCode === 206 ? "a" : "w";
+      pipeline(res, fs.createWriteStream(tmp, { flags }), (err) => {
+        if (err) return reject(err);
+        fs.renameSync(tmp, file);
+        resolve(file);
       });
+    });
+    req.on("error", reject);
+    req.setTimeout(10000, () =>
+      req.destroy(new Error(`Download timed out: ${url}`)),
+    );
   });
 }
 
@@ -163,7 +166,8 @@ async function cloudflared() {
   fs.mkdirSync(BIN_DIR, { recursive: true });
   log("Downloading cloudflared (one time only)…");
   const url = `https://github.com/cloudflare/cloudflared/releases/latest/download/${asset}`;
-  await download(url, file).catch((err) =>
+  fs.rmSync(file + ".part", { force: true });
+  await attempt(12, () => download(url, file)).catch((err) =>
     fail(
       `Could not download cloudflared (${err.message}).\nDownload it yourself from ${url}\nand save it as ${file}`,
     ),
@@ -174,7 +178,119 @@ async function cloudflared() {
 
 const tunnelLog = fs.createWriteStream(path.join(__dirname, "tunnel.log"));
 
+function run(cmd, cmdArgs, limit = 30000) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, cmdArgs, {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    children.push(child);
+    let out = "";
+    const done = (code) => {
+      clearTimeout(timer);
+      if (children.includes(child)) children.splice(children.indexOf(child), 1);
+      tunnelLog.write(out);
+      resolve({ code, out });
+    };
+    const timer = setTimeout(() => child.kill(), limit);
+    child.stdout.on("data", (chunk) => (out += chunk));
+    child.stderr.on("data", (chunk) => (out += chunk));
+    child.on("error", () => done(-1));
+    child.on("close", done);
+  });
+}
+
+async function attempt(times, action) {
+  for (let i = 1; ; i++) {
+    try {
+      return await action();
+    } catch (err) {
+      if (i >= times || stopping) throw err;
+      await sleep(2000);
+    }
+  }
+}
+
+async function devTunnelTool() {
+  if ((await run("devtunnel", ["--version"])).code === 0) return "devtunnel";
+  const build = { "win32-x64": "win-x64", "linux-x64": "linux-x64" }[
+    `${process.platform}-${process.arch}`
+  ];
+  if (!build) throw new Error("install the devtunnel tool first");
+  const file = path.join(
+    BIN_DIR,
+    process.platform === "win32" ? "devtunnel.exe" : "devtunnel",
+  );
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(BIN_DIR, { recursive: true });
+  log("Downloading Microsoft Dev Tunnels (one time only)…");
+  fs.rmSync(file + ".part", { force: true });
+  await attempt(12, () =>
+    download(`https://aka.ms/TunnelsCliDownload/${build}`, file),
+  );
+  fs.chmodSync(file, 0o755);
+  return file;
+}
+
+let mayAskToSignIn = true;
+
+async function devTunnelSignIn(tool) {
+  const user = await attempt(3, async () => {
+    const { code, out } = await run(tool, ["user", "show"], 60000);
+    if (/not logged in|expired/i.test(out)) return "";
+    if (code !== 0) throw new Error("the sign-in could not be checked");
+    return out;
+  });
+  if (user) return;
+  if (!mayAskToSignIn) throw new Error("the sign-in ran out");
+  log("Sign in with GitHub on the page that opens in your browser…");
+  const { code } = await run(tool, ["user", "login", "-g"], 300000);
+  if (code !== 0) throw new Error("nobody signed in");
+}
+
+async function devTunnelId(tool) {
+  const file = path.join(BIN_DIR, `dev-tunnel-${PORT}.txt`);
+  const ask = (...toolArgs) =>
+    attempt(4, async () => {
+      const result = await run(tool, toolArgs);
+      if (![0, 2].includes(result.code)) {
+        throw new Error("Microsoft did not answer");
+      }
+      return result;
+    });
+  if (fs.existsSync(file)) {
+    const saved = fs.readFileSync(file, "utf8").trim();
+    if ((await ask("show", saved)).code === 0) return saved;
+  }
+  const { out } = await ask("create", "--allow-anonymous");
+  const id = (out.match(/tunnel ?id"?\s*:\s*"?([a-z0-9-]+\.[a-z0-9]+)/i) ||
+    [])[1];
+  if (!id) throw new Error("no tunnel was created");
+  const port = await ask(
+    ...["port", "create", id, "--port-number", String(PORT)],
+    ...["--protocol", "http", "--origin-header", "unchanged"],
+  );
+  if (port.code !== 0) throw new Error("the tunnel could not be set up");
+  fs.mkdirSync(BIN_DIR, { recursive: true });
+  fs.writeFileSync(file, id);
+  return id;
+}
+
 const providers = {
+  "dev-tunnels": async () => {
+    try {
+      const tool = await devTunnelTool();
+      await devTunnelSignIn(tool);
+      return {
+        cmd: tool,
+        args: ["host", await devTunnelId(tool)],
+        pattern: /https:\/\/[a-z0-9-]+-\d+\.[a-z0-9]+\.devtunnels\.ms/,
+        keepsAddress: true,
+      };
+    } finally {
+      mayAskToSignIn = false;
+    }
+  },
   "localhost.run": async () => ({
     cmd: "ssh",
     args: [
@@ -274,10 +390,23 @@ async function keepTunnel(names, origin, publish) {
   let turn = 0;
   let previous = null;
   let first = true;
+  let published = "";
+  let lastSlow = -Infinity;
   while (!stopping) {
     const name = names[turn % names.length];
-    const provider = await providers[name]();
     log(`Opening a public tunnel through ${name}…`);
+    let provider;
+    try {
+      provider = await providers[name]();
+    } catch (err) {
+      turn++;
+      log(`${name} is not available: ${err.message}.`);
+      if (first && turn >= names.length) {
+        fail("No tunnel is available. See server/tunnel.log.");
+      }
+      await sleep(3000);
+      continue;
+    }
     const tunnel = openTunnel(provider);
     if (!tunnel.address && !tunnel.closed) await nextChange(tunnel, 45000);
     if (
@@ -296,11 +425,21 @@ async function keepTunnel(names, origin, publish) {
       await sleep(3000);
       continue;
     }
-    await publish(tunnel.address, first);
+    if (tunnel.address === published) log("The game is back.");
+    else await publish(tunnel.address, first);
+    published = tunnel.address;
     first = false;
     if (previous) previous.close();
     previous = null;
-    const reason = await watchTunnel(tunnel, provider, origin, publish);
+    const reason = await watchTunnel(
+      tunnel,
+      provider,
+      origin,
+      async (relay, isFirst) => {
+        published = relay;
+        await publish(relay, isFirst);
+      },
+    );
     if (reason === "expiring") {
       previous = tunnel;
       continue;
@@ -312,8 +451,11 @@ async function keepTunnel(names, origin, publish) {
         ? `The ${name} tunnel is too slow. Opening another one…`
         : `The ${name} tunnel closed. Opening it again…`,
     );
-    if (reason === "slow") turn++;
-    else await sleep(1000);
+    if (reason === "slow") {
+      const now = performance.now();
+      if (turn % names.length || now - lastSlow < SETTLED) turn++;
+      lastSlow = now;
+    } else await sleep(1000);
   }
 }
 
