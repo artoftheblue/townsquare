@@ -182,6 +182,8 @@ const providers = {
       "-o",
       "PubkeyAuthentication=no",
       "-o",
+      "ConnectTimeout=8",
+      "-o",
       "ServerAliveInterval=15",
       "-o",
       "ExitOnForwardFailure=yes",
@@ -299,7 +301,7 @@ async function keepTunnel(names, origin, publish) {
     const provider = await providers[name]();
     log(`Opening a public tunnel through ${name}…`);
     const tunnel = openTunnel(provider);
-    if (!tunnel.address && !tunnel.closed) await nextChange(tunnel, 30000);
+    if (!tunnel.address && !tunnel.closed) await nextChange(tunnel, 45000);
     if (
       tunnel.closed ||
       !tunnel.address ||
