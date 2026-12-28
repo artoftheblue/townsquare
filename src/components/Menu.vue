@@ -930,4 +930,42 @@ kbd {
     transform: translateY(100%);
   }
 }
+
+@media (max-height: 499.98px) {
+  .status-bar {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+  .chip.session .label {
+    display: none;
+  }
+  .chip.session .dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+  .chip.session {
+    padding: 0 9px;
+  }
+  .drawer {
+    position: fixed;
+    top: 8px;
+    right: calc(56px + env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px);
+  }
+  .tabs button {
+    flex-direction: row;
+    justify-content: center;
+    padding: 11px 2px;
+    svg {
+      font-size: 1.1em;
+    }
+  }
+}
+
+@media (hover: none) {
+  .item {
+    min-height: 44px;
+  }
+}
 </style>

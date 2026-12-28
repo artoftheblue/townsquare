@@ -53,7 +53,7 @@
             <template v-else>
               <div v-for="group in groups" :key="group.team" class="group">
                 <span class="team" :class="group.team">{{ group.team }}</span>
-                <ul class="roles">
+                <ul class="roles tokens">
                   <li
                     v-for="role in group.roles"
                     :key="role.id"
@@ -62,6 +62,7 @@
                     @click="toggleRole(role)"
                   >
                     <Token :role="role" />
+                    <span class="token-name">{{ role.name }}</span>
                     <span v-if="isPicked(role)" class="order">
                       {{ selected.indexOf(role) + 1 }}
                     </span>
@@ -113,7 +114,7 @@
 <script>
 import { mapState } from "vuex";
 import Token from "./Token.vue";
-import { ui } from "../ui.js";
+import { isTouch, ui } from "../ui.js";
 import { seatName } from "../seats.js";
 import {
   headingPresets,
@@ -175,7 +176,7 @@ export default {
       this.showRoles = compose.mode === "characters";
       this.$nextTick(() => {
         const field = compose.mode === "characters" ? null : this.$refs.note;
-        if (field) field.focus();
+        if (field && !isTouch()) field.focus();
       });
     },
     selected(selected) {
@@ -248,7 +249,7 @@ export default {
   input,
   textarea {
     font: inherit;
-    font-size: 0.9em;
+    font-size: max(16px, 0.9em);
     color: white;
     padding: 8px 10px;
     border-radius: 8px;
@@ -434,7 +435,33 @@ export default {
 
 @media (max-width: 600px) {
   .roles {
-    grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  }
+}
+
+@media (max-width: 767.98px), (max-height: 499.98px) {
+  .roles {
+    gap: 4px 12px;
+    li {
+      margin-bottom: 26px;
+    }
+  }
+}
+
+@media (max-height: 499.98px) {
+  .composer header {
+    padding: 8px 18px 4px;
+  }
+  .actions {
+    padding: 8px 18px;
+  }
+}
+
+@media (hover: none) {
+  .choices button {
+    min-height: 40px;
+    padding: 6px 14px;
+    font-size: 0.85em;
   }
 }
 </style>

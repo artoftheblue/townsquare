@@ -11,6 +11,8 @@ export const ui = reactive({
   finale: null,
 });
 
+export const isTouch = () => window.matchMedia("(hover: none)").matches;
+
 let nextId = 0;
 
 function open(dialog) {

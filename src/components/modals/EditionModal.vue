@@ -244,4 +244,17 @@ ul.editions .edition {
     }
   }
 }
+
+@media screen and (max-width: 767.98px), (max-height: 499.98px) {
+  .custom .scripts {
+    width: 100%;
+    list-style: none;
+    font-size: 1em;
+    li {
+      padding: 12px 10px;
+      line-height: 1.2;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+  }
+}
 </style>

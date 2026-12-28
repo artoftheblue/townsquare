@@ -59,7 +59,7 @@
 
 <script>
 import { mapState } from "vuex";
-import { ui, askConfirm } from "../ui.js";
+import { isTouch, ui, askConfirm } from "../ui.js";
 import { seatName } from "../seats.js";
 
 export default {
@@ -94,7 +94,7 @@ export default {
         this.$nextTick(() => {
           const field = this.$refs.text;
           if (!field) return;
-          field.focus();
+          if (!isTouch()) field.focus();
           field.setSelectionRange(field.value.length, field.value.length);
           field.scrollTop = field.scrollHeight;
         });
@@ -222,7 +222,7 @@ export default {
 
 textarea {
   font: inherit;
-  font-size: 0.9em;
+  font-size: max(16px, 0.9em);
   line-height: 1.45;
   color: white;
   height: min(45vh, 360px);
@@ -272,6 +272,36 @@ footer {
   }
   textarea {
     height: 40dvh;
+  }
+}
+
+@media (max-height: 499.98px) {
+  .notes-panel {
+    position: fixed;
+    top: 8px;
+    right: calc(56px + env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    width: min(520px, calc(100vw - 72px));
+    padding: 10px 14px;
+  }
+  .notes-panel header {
+    display: none;
+  }
+  textarea {
+    height: 40dvh;
+    min-height: 90px;
+  }
+}
+
+@media (hover: none) {
+  .names {
+    gap: 7px;
+    button {
+      min-height: 38px;
+      padding: 4px 13px;
+      font-size: 0.85em;
+    }
   }
 }
 </style>

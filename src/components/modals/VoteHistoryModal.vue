@@ -169,4 +169,59 @@ tbody {
     text-align: center;
   }
 }
+
+@media screen and (max-width: 767.98px) {
+  .clear {
+    left: auto;
+    right: 56px;
+    top: 8px;
+    z-index: 2;
+    width: 42px;
+    height: 42px;
+    padding: 10px;
+  }
+  .options {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .option {
+    margin: 0;
+    padding: 10px 14px 10px 4px;
+  }
+  table,
+  tbody {
+    display: block;
+  }
+  thead {
+    display: none;
+  }
+  tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 10px 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+  }
+  tbody td {
+    &:nth-child(1),
+    &:nth-child(4) {
+      opacity: 0.6;
+    }
+    &:nth-child(2):after {
+      content: " \2192";
+      color: rgba(255, 255, 255, 0.6);
+    }
+    &:nth-child(4) {
+      margin-left: auto;
+    }
+    &:nth-child(5) {
+      flex-basis: auto;
+    }
+    &:nth-child(7) {
+      flex: 1 1 60%;
+      font-size: 0.85em;
+    }
+  }
+}
 </style>

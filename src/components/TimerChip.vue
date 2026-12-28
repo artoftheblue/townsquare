@@ -173,7 +173,7 @@
 
 <script>
 import { mapState } from "vuex";
-import { ui, toast } from "../ui.js";
+import { isTouch, ui, toast } from "../ui.js";
 import {
   timerLabels,
   timerPresets,
@@ -290,7 +290,7 @@ export default {
     "ui.timerPanel"(open) {
       const action = open ? "addEventListener" : "removeEventListener";
       document[action]("pointerdown", this.closeOnOutside, true);
-      if (open && !this.timer) {
+      if (open && !this.timer && !isTouch()) {
         this.$nextTick(() => this.$refs.label && this.$refs.label.focus());
       }
     },
@@ -530,7 +530,7 @@ export default {
   }
   input {
     font: inherit;
-    font-size: 0.9em;
+    font-size: max(16px, 0.9em);
     color: white;
     padding: 7px 10px;
     border-radius: 8px;
@@ -651,6 +651,38 @@ export default {
     position: fixed;
     top: calc(max(8px, env(safe-area-inset-top)) + 48px);
     right: 8px;
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-height: 499.98px) {
+  .timer-panel {
+    position: fixed;
+    top: 8px;
+    right: calc(56px + env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    padding: 10px 14px;
+    gap: 7px;
+  }
+  .timer-panel header {
+    display: none;
+  }
+  .timer-panel .wide {
+    position: sticky;
+    bottom: 0;
+    flex: none;
+  }
+  .timer-chip .label {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .choices button {
+    min-height: 40px;
+    font-size: 0.85em;
   }
 }
 </style>

@@ -10,7 +10,7 @@
     >
       <div class="top-right-buttons">
         <button
-          class="top-right-button"
+          class="top-right-button resize"
           :aria-label="isMaximized ? 'Smaller' : 'Full screen'"
           @click="isMaximized = !isMaximized"
         >
@@ -159,17 +159,45 @@ export default {
   }
 }
 
-@media screen and (max-width: 767.98px) {
-  .modal,
-  .roles .modal,
-  .characters .modal {
+@media screen and (max-width: 767.98px), (max-height: 499.98px) {
+  .modal-backdrop .modal {
+    width: auto;
     max-width: calc(100vw - 16px);
     max-height: calc(100dvh - 16px);
-    padding: 8px 10px;
-    overflow-y: auto;
+    padding: 0;
+    overflow: hidden;
+    background: rgba(10, 10, 14, 0.94);
+    > .slot {
+      min-height: 0;
+      padding: 12px 12px 14px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      > h3:first-child,
+      > div > h3:first-child {
+        min-height: 40px;
+        padding: 0 48px 6px 4px;
+        display: flex;
+        align-items: center;
+        text-align: left;
+        line-height: 1.15;
+      }
+    }
+    > .top-right-buttons {
+      top: 8px;
+      right: 8px;
+      .top-right-button {
+        width: 42px;
+        height: 42px;
+        font-size: 1em;
+        background: rgb(44, 44, 52);
+      }
+      .resize {
+        display: none;
+      }
+    }
   }
-  .modal h3 {
-    padding: 0 48px;
+  .maximized {
+    width: 100%;
   }
 }
 </style>

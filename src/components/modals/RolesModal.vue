@@ -26,6 +26,7 @@
           <span>{{ role.selected > 1 ? "x" + role.selected : "" }}</span>
           <font-awesome-icon icon="plus-circle" @click.stop="role.selected++" />
         </div>
+        <span class="token-name">{{ role.name }}</span>
       </li>
     </ul>
     <div v-if="hasSelectedSetupRoles" class="warning">
@@ -319,9 +320,53 @@ ul.tokens {
   }
 }
 
-@media screen and (max-width: 767.98px) {
-  .modal {
-    max-width: calc(100vw - 16px);
+@media screen and (max-width: 767.98px), (max-height: 499.98px) {
+  ul.tokens {
+    padding-left: 0;
+    li {
+      width: 58px;
+      margin: 4px 9px 28px;
+    }
+    li.count {
+      position: static;
+      width: 100%;
+      margin: 8px 0;
+      aspect-ratio: auto;
+      font-size: 1.05em;
+      line-height: 1.2;
+      border-radius: 0;
+      box-shadow: none;
+      &:hover {
+        transform: none;
+      }
+    }
+    li.selected .buttons {
+      align-items: center;
+      justify-content: space-between;
+      top: calc(100% + 14px);
+      left: -9px;
+      width: calc(100% + 18px);
+      svg {
+        width: 24px;
+        height: 24px;
+        padding: 4px;
+        opacity: 1;
+      }
+    }
+    .buttons + .token-name {
+      margin-bottom: 0;
+    }
+  }
+  .multiple {
+    padding: 10px;
+  }
+  .button-group {
+    position: sticky;
+    bottom: -14px;
+    z-index: 20;
+    margin: 0 -12px -14px;
+    padding: 8px 12px 12px;
+    background: rgb(12, 12, 17);
   }
 }
 </style>

@@ -170,6 +170,13 @@ export default {
   }
 }
 
+@media (max-width: 600px), (max-height: 499.98px) {
+  .dialog-backdrop:not(.composer-backdrop) {
+    align-items: flex-start;
+    padding-top: 14dvh;
+  }
+}
+
 .dialog-enter-active,
 .dialog-leave-active {
   transition: opacity 160ms ease;

@@ -13,7 +13,7 @@
     <h3>
       Night Order
       <font-awesome-icon icon="cloud-moon" />
-      {{ edition.name || "Custom Script" }}
+      <span class="script">{{ edition.name || "Custom Script" }}</span>
     </h3>
     <div class="night">
       <ul class="first">
@@ -378,6 +378,45 @@ ul {
     min-width: 0;
     font-size: 80%;
     hyphens: auto;
+  }
+}
+
+@media screen and (max-width: 767.98px), (max-height: 499.98px) {
+  .toggle {
+    left: auto;
+    right: 56px;
+    top: 8px;
+    z-index: 2;
+    width: 42px;
+    height: 42px;
+    padding: 9px;
+  }
+  h3 {
+    margin: 0;
+    padding: 0 96px 8px 4px;
+    text-align: left;
+    line-height: 1.15;
+    svg {
+      display: none;
+    }
+    .script {
+      display: block;
+      font-size: 0.78em;
+      opacity: 0.7;
+    }
+  }
+  ul li {
+    .icon {
+      width: 36px;
+    }
+    .name {
+      font-size: 0.92em;
+    }
+    .reminder {
+      bottom: 16px;
+      width: calc(100vw - 32px);
+      background: rgb(20, 20, 28);
+    }
   }
 }
 </style>

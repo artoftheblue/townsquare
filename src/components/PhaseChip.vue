@@ -197,4 +197,17 @@ export default {
     right: 8px;
   }
 }
+
+@media (max-height: 499.98px) {
+  .phase-panel {
+    position: fixed;
+    top: 8px;
+    right: calc(56px + env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .phase-chip .label {
+    display: none;
+  }
+}
 </style>

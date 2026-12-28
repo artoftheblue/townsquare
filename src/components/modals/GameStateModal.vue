@@ -130,4 +130,12 @@ textarea {
   max-width: 100%;
   margin: 5px 0;
 }
+
+@media screen and (max-width: 767.98px), (max-height: 499.98px) {
+  textarea {
+    width: calc(100vw - 42px);
+    height: 38dvh;
+    font-size: 12px;
+  }
+}
 </style>
