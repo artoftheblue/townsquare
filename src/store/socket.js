@@ -1,4 +1,4 @@
-import { partySession, resolveRelay } from "./relay.js";
+import { hostKey, partySession, resolveRelay } from "./relay.js";
 import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
 import { newMessage } from "../messages.js";
@@ -62,9 +62,9 @@ class LiveSession {
     }
     const socket = new WebSocket(
       this._wss +
-        channel +
-        "/" +
-        (this._isSpectator ? this._store.state.session.playerId : "host"),
+        (this._isSpectator
+          ? `${channel}/${this._store.state.session.playerId}`
+          : `${hostKey()}/${channel}/host`),
     );
     this._socket = socket;
     socket.addEventListener("message", (event) => {

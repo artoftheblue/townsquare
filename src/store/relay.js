@@ -17,6 +17,17 @@ export const partySession = () => {
   return "party" + hash.toString(36).slice(0, 5);
 };
 
+export const hostKey = () => {
+  let key = localStorage.getItem("hostKey");
+  if (!key) {
+    key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    localStorage.setItem("hostKey", key);
+  }
+  return key;
+};
+
 export const siteOwner = () => {
   if (import.meta.env.VITE_HOST_OWNER) return import.meta.env.VITE_HOST_OWNER;
   const match = window.location.hostname.match(/^([^.]+)\.github\.io$/i);

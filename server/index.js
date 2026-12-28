@@ -107,21 +107,25 @@ for (let metric in metrics) {
 
 // a new client connects
 wss.on("connection", function connection(ws, req) {
-  // url pattern: clocktower.online/<channel>/<playerId|host>
+  // url pattern: clocktower.online/[<host key>/]<channel>/<playerId|host>
   const url = req.url.toLocaleLowerCase().split("/");
   ws.playerId = url.pop();
   ws.channel = url.pop();
+  ws.hostKey = url.pop() || "";
   // check for another host on this channel
-  if (
+  const other =
     ws.playerId === "host" &&
-    channels[ws.channel] &&
-    channels[ws.channel].some(
+    (channels[ws.channel] || []).find(
       (client) =>
         client !== ws &&
         client.readyState === WebSocket.OPEN &&
         client.playerId === "host",
-    )
-  ) {
+    );
+  if (other && ws.hostKey && ws.hostKey === other.hostKey) {
+    console.log(ws.channel, "host is back");
+    other.close(1000, "The game is open in another tab.");
+    setTimeout(() => other.terminate(), 2000);
+  } else if (other) {
     console.log(ws.channel, "duplicate host");
     ws.close(1000, `The channel "${ws.channel}" already has a host`);
     metrics.connection_terminated_host.inc();
