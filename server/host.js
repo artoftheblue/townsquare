@@ -1,4 +1,5 @@
 const { spawn, spawnSync } = require("child_process");
+const { randomBytes } = require("crypto");
 const fs = require("fs");
 const https = require("https");
 const os = require("os");
@@ -248,21 +249,38 @@ async function devTunnelSignIn(tool) {
   if (code !== 0) throw new Error("nobody signed in");
 }
 
+async function nearestRegion(tool) {
+  const { out } = await run(tool, ["clusters", "--ping", "--json"]);
+  try {
+    const { clusters } = JSON.parse(out.slice(out.indexOf("{")));
+    const [nearest] = clusters
+      .filter((cluster) => cluster.ping > 0)
+      .sort((a, b) => a.ping - b.ping);
+    return nearest ? nearest.clusterId : "";
+  } catch {
+    return "";
+  }
+}
+
 async function devTunnelId(tool) {
   const file = path.join(BIN_DIR, `dev-tunnel-${PORT}.txt`);
-  const ask = (...toolArgs) =>
-    attempt(4, async () => {
-      const result = await run(tool, toolArgs);
-      if (![0, 2].includes(result.code)) {
-        throw new Error("Microsoft did not answer");
-      }
-      return result;
-    });
+  const askOnce = async (...toolArgs) => {
+    const result = await run(tool, toolArgs);
+    if (![0, 2].includes(result.code)) {
+      throw new Error("Microsoft did not answer");
+    }
+    return result;
+  };
+  const ask = (...toolArgs) => attempt(4, () => askOnce(...toolArgs));
   if (fs.existsSync(file)) {
     const saved = fs.readFileSync(file, "utf8").trim();
     if ((await ask("show", saved)).code === 0) return saved;
   }
-  const { out } = await ask("create", "--allow-anonymous");
+  const region = await nearestRegion(tool);
+  const { out } = await attempt(4, () => {
+    const name = `townsquare-${randomBytes(4).toString("hex")}.${region}`;
+    return askOnce("create", ...(region ? [name] : []), "--allow-anonymous");
+  });
   const id = (out.match(/tunnel ?id"?\s*:\s*"?([a-z0-9-]+\.[a-z0-9]+)/i) ||
     [])[1];
   if (!id) throw new Error("no tunnel was created");
