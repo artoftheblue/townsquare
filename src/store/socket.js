@@ -69,6 +69,15 @@ class LiveSession {
           : `${hostKey()}/${channel}/host`),
     );
     this._socket = socket;
+    setTimeout(
+      () => {
+        if (this._socket !== socket || socket.readyState !== 0) return;
+        this._socket = null;
+        socket.close();
+        this._retry(channel);
+      },
+      5000 + 2500 * Math.min(this._failures, 6),
+    );
     socket.addEventListener("message", (event) => {
       if (this._socket === socket) this._handleMessage(event);
     });
@@ -121,7 +130,7 @@ class LiveSession {
     this._failures++;
     this._store.commit("session/setReconnecting", true);
     const limit = this._fixedRelay || this._failures > 25 ? 30000 : 12000;
-    const delay = Math.min(3000 * 2 ** Math.min(this._failures - 1, 5), limit);
+    const delay = Math.min(1000 * 3 ** Math.min(this._failures - 1, 4), limit);
     clearTimeout(this._reconnectTimer);
     this._reconnectTimer = setTimeout(() => this.connect(channel), delay);
   }
