@@ -70,8 +70,17 @@ export default {
 
   .vote-history &,
   .night-reference &,
-  .characters & {
+  .characters &,
+  .editions &,
+  .shortcuts & {
     overflow-y: auto;
+  }
+
+  .editions &,
+  .shortcuts & {
+    max-height: calc(100% - 24px);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
   }
 
   .roles &,

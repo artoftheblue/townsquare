@@ -1,4 +1,4 @@
-const icons = import.meta.glob("./assets/icons/*.png", {
+const icons = import.meta.glob("./assets/icons/*.{png,webp}", {
   eager: true,
   import: "default",
 });
@@ -7,5 +7,6 @@ const editions = import.meta.glob("./assets/editions/*.png", {
   import: "default",
 });
 
-export const iconUrl = (id) => icons[`./assets/icons/${id}.png`] || "";
+export const iconUrl = (id) =>
+  icons[`./assets/icons/${id}.png`] || icons[`./assets/icons/${id}.webp`] || "";
 export const editionUrl = (id) => editions[`./assets/editions/${id}.png`] || "";

@@ -22,56 +22,73 @@
           }"
           @click="isCustom = true"
         >
-          Custom Script / Characters
+          Custom script
         </li>
       </ul>
     </div>
     <div v-else class="custom">
-      <h3>Load custom script / characters</h3>
-      To play with a custom script, you need to select the characters you want
-      to play with in the official
-      <a href="https://script.bloodontheclocktower.com/" target="_blank"
-        >Script Tool</a
+      <button
+        class="back"
+        aria-label="Back"
+        title="Back"
+        @click="isCustom = false"
       >
-      and then upload the generated "custom-list.json" either directly here or
-      provide a URL to such a hosted JSON file.<br />
-      <br />
-      To play with custom characters, please read
-      <a
-        href="https://github.com/bra1n/townsquare#custom-characters"
-        target="_blank"
-        >the documentation</a
-      >
-      on how to write a custom character definition file.
-      <b>Only load custom JSON files from sources that you trust!</b>
-      <h3>Some popular custom scripts:</h3>
-      <ul class="scripts">
-        <li
-          v-for="(script, index) in scripts"
-          :key="index"
-          @click="handleURL(script[1])"
-        >
-          {{ script[0] }}
-        </li>
-      </ul>
+        <font-awesome-icon icon="arrow-left" />
+      </button>
+      <h3>Load a custom script</h3>
       <input
         ref="upload"
         type="file"
         accept="application/json"
         @change="handleUpload"
       />
-      <div class="button-group">
-        <div class="button" @click="openUpload">
-          <font-awesome-icon icon="file-upload" /> Upload JSON
-        </div>
-        <div class="button" @click="promptURL">
-          <font-awesome-icon icon="link" /> Enter URL
-        </div>
-        <div class="button" @click="readFromClipboard">
-          <font-awesome-icon icon="clipboard" /> Use JSON from Clipboard
-        </div>
-        <div class="button" @click="isCustom = false">
-          <font-awesome-icon icon="undo" /> Back
+      <div class="columns">
+        <ul class="sources">
+          <li>
+            <button @click="openUpload">
+              <font-awesome-icon icon="file-arrow-up" />Upload JSON
+            </button>
+          </li>
+          <li>
+            <button @click="promptURL">
+              <font-awesome-icon icon="link" />Enter a link
+            </button>
+          </li>
+          <li>
+            <button @click="readFromClipboard">
+              <font-awesome-icon icon="clipboard" />Paste JSON from the
+              clipboard
+            </button>
+          </li>
+          <li>
+            <a href="https://script.bloodontheclocktower.com/" target="_blank">
+              <font-awesome-icon icon="arrow-up-right-from-square" />Script Tool
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://github.com/bra1n/townsquare#custom-characters"
+              target="_blank"
+            >
+              <font-awesome-icon icon="book" />Custom character guide
+            </a>
+          </li>
+        </ul>
+        <div class="library">
+          <section v-for="group in groups" :key="group.title">
+            <h4>{{ group.title }}</h4>
+            <div class="table">
+              <button
+                v-for="script in group.scripts"
+                :key="script.name"
+                :class="{ active: edition.name === script.name }"
+                @click="loadScript(script)"
+              >
+                <span>{{ script.name }}</span>
+                <small v-if="script.author">{{ script.author }}</small>
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -81,6 +98,7 @@
 <script>
 import { askText, tell } from "../../ui.js";
 import editionJSON from "../../editions";
+import scriptsJSON from "../../scripts";
 import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
 
@@ -92,35 +110,18 @@ export default {
     return {
       editions: editionJSON,
       isCustom: false,
-      scripts: [
-        [
-          "Deadly Penance Day",
-          "https://gist.githubusercontent.com/bra1n/0337cc44c6fd2c44f7589256ed5486d2/raw/16be38fa3c01aaf49827303ac80577bdb52c0b25/penanceday.json",
-        ],
-        [
-          "Catfishing 11.1",
-          "https://gist.githubusercontent.com/bra1n/8a5ec41a7bbf945f6b7dfc1cef72b569/raw/a312ab93c2f302e0ef83c8b65a4e8e82760fda3a/catfishing.json",
-        ],
-        [
-          "On Thin Ice (Teensyville)",
-          "https://gist.githubusercontent.com/bra1n/8dacd9f2abc6f428331ea1213ab153f5/raw/0cacbcaf8ed9bddae0cca25a9ada97e9958d868b/on-thin-ice.json",
-        ],
-        [
-          "Race To The Bottom (Teensyville)",
-          "https://gist.githubusercontent.com/bra1n/63e1354cb3dc9d4032bcd0623dc48888/raw/5acb0eedcc0a67a64a99c7e0e6271de0b7b2e1b2/race-to-the-bottom.json",
-        ],
-        [
-          "Frankenstein's Mayor by Ted (Teensyville)",
-          "https://gist.githubusercontent.com/bra1n/32c52b422cc01b934a4291eeb81dbcee/raw/5bf770693bbf7aff5e86601c82ca4af3222f4ba6/Frankensteins_Mayor_by_Ted.json",
-        ],
-        [
-          "Vigormortis High School (Teensyville)",
-          "https://gist.githubusercontent.com/bra1n/1f65bd4a999524719d5dabe98c3c2d27/raw/22bbec6bf56a51a7459e5ae41ed47e41971c5445/VigormortisHighSchool.json",
-        ],
-      ],
     };
   },
-  computed: mapState(["modals"]),
+  computed: {
+    ...mapState(["modals", "edition"]),
+    groups() {
+      const titles = [...new Set(scriptsJSON.map(({ group }) => group))];
+      return titles.map((title) => ({
+        title,
+        scripts: scriptsJSON.filter(({ group }) => group === title),
+      }));
+    },
+  },
   methods: {
     openUpload() {
       this.$refs.upload.click();
@@ -151,24 +152,23 @@ export default {
       }
     },
     async handleURL(url) {
-      const res = await fetch(url);
-      if (res && res.json) {
-        try {
-          const script = await res.json();
-          this.parseRoles(script);
-        } catch (e) {
-          tell("Could not load the custom script", { message: e.message });
-        }
+      try {
+        const res = await fetch(url);
+        this.parseRoles(await res.json());
+      } catch (e) {
+        tell("Could not load the custom script", { message: e.message });
       }
     },
     async readFromClipboard() {
-      const text = await navigator.clipboard.readText();
       try {
-        const roles = JSON.parse(text);
-        this.parseRoles(roles);
+        const text = await navigator.clipboard.readText();
+        this.parseRoles(JSON.parse(text));
       } catch (e) {
         tell("Could not read the custom script", { message: e.message });
       }
+    },
+    loadScript({ name, author, roles }) {
+      this.parseRoles([{ id: "_meta", name, author }, ...roles]);
     },
     parseRoles(roles) {
       if (!roles || !roles.length) return;
@@ -227,34 +227,153 @@ ul.editions .edition {
 }
 
 .custom {
-  text-align: center;
+  width: min(900px, 74vw);
+  margin: 0 auto;
   input[type="file"] {
     display: none;
   }
-  .scripts {
-    list-style-type: disc;
-    font-size: 120%;
-    cursor: pointer;
-    display: block;
-    width: 50%;
+}
+
+.back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font: inherit;
+  color: white;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 1;
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 14px;
+}
+
+.sources {
+  flex: none;
+  display: block;
+  li {
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    &:first-child {
+      border-top: 0;
+    }
+  }
+  button,
+  a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 10px;
+    font: inherit;
+    font-size: 0.9em;
+    line-height: 1.25;
     text-align: left;
-    margin: 10px auto;
-    li:hover {
-      color: red;
+    text-decoration: none;
+    color: white;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    svg {
+      flex: none;
+      width: 18px;
+      color: rgba(255, 255, 255, 0.7);
     }
   }
 }
 
-@media screen and (max-width: 767.98px), (max-height: 499.98px) {
-  .custom .scripts {
-    width: 100%;
-    list-style: none;
+.library {
+  flex: 1;
+  min-width: 0;
+  section + section {
+    margin-top: 14px;
+  }
+  h4 {
+    text-align: left;
     font-size: 1em;
-    li {
-      padding: 12px 10px;
-      line-height: 1.2;
-      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 6px 0 4px;
+  }
+}
+
+.table {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  button {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    margin: 0 -1px -1px 0;
+    font: inherit;
+    font-size: 0.85em;
+    text-align: left;
+    color: white;
+    background: none;
+    border: 0;
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
     }
+    &.active {
+      background: rgba(31, 101, 255, 0.45);
+    }
+    span {
+      min-width: 0;
+      line-height: 1.2;
+    }
+    small {
+      flex: none;
+      max-width: 40%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: rgba(255, 255, 255, 0.55);
+    }
+  }
+}
+
+@media screen and (max-width: 767.98px) {
+  .custom {
+    width: 100%;
+  }
+  .columns {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}
+
+@media (hover: none) {
+  .sources button,
+  .sources a,
+  .table button {
+    min-height: 44px;
+    align-items: center;
   }
 }
 </style>
