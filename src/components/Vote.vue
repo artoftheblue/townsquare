@@ -153,6 +153,18 @@ export default {
     isMarked() {
       return this.session.markedPlayer === this.session.nomination[1];
     },
+    isTallied() {
+      return (
+        !!this.session.nomination &&
+        this.session.lockedVote > this.players.length
+      );
+    },
+    deadVoters() {
+      return this.ghosts.filter(
+        (player) =>
+          player.isDead && this.session.votes[this.players.indexOf(player)],
+      );
+    },
     centreStyle: () => offCentre(),
     nominatorStyle: function () {
       return {
@@ -214,10 +226,33 @@ export default {
   data() {
     return {
       countdownSound,
+      ghosts: [],
+      spent: [],
       voteTimer: null,
       holdTimer: null,
       holdRepeat: null,
     };
+  },
+  watch: {
+    isTallied(isTallied) {
+      const { session, nominee, players } = this;
+      if (session.isSpectator || !session.nomination) return;
+      const isExile = nominee.role.team === "traveler";
+      this.ghosts =
+        isTallied && !isExile ? players.filter(({ isDead }) => isDead) : [];
+    },
+    deadVoters(voters) {
+      if (this.session.isSpectator || !this.session.nomination) return;
+      this.spent
+        .filter((player) => !voters.includes(player))
+        .forEach((player) => this.setVoteless(player, false));
+      const spending = voters.filter(({ isVoteless }) => !isVoteless);
+      spending.forEach((player) => this.setVoteless(player, true));
+      this.spent = [
+        ...this.spent.filter((player) => voters.includes(player)),
+        ...spending,
+      ];
+    },
   },
   mounted() {
     this.observer = new ResizeObserver(this.measure);
@@ -252,6 +287,13 @@ export default {
       const seat = town.layout && town.layout.seats[position % count];
       if (!seat) return 0;
       return Math.round(seat.angle) + 360 * Math.floor(position / count);
+    },
+    setVoteless(player, value) {
+      this.$store.commit("players/update", {
+        player,
+        property: "isVoteless",
+        value,
+      });
     },
     countdown() {
       this.$store.commit("session/lockVote", 0);

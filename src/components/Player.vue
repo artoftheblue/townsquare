@@ -201,6 +201,24 @@
                 <font-awesome-icon icon="skull" />Mark for execution
               </li>
               <li class="separator"></li>
+              <template v-if="player.isDead">
+                <li @click="setDead(false)">
+                  <font-awesome-icon icon="heart-pulse" />Revive
+                </li>
+                <li
+                  v-if="player.isVoteless"
+                  @click="updatePlayer('isVoteless', false, true)"
+                >
+                  <font-awesome-icon icon="check-to-slot" />Give the dead vote
+                </li>
+                <li v-else @click="updatePlayer('isVoteless', true, true)">
+                  <font-awesome-icon icon="ban" />Remove the dead vote
+                </li>
+              </template>
+              <li v-else @click="setDead(true)">
+                <font-awesome-icon icon="skull-crossbones" />Kill
+              </li>
+              <li class="separator"></li>
               <li
                 class="danger"
                 :class="{ disabled: session.lockedVote }"
@@ -377,6 +395,13 @@ export default {
       if (this.player.isDead && this.isMarked && !this.session.isSpectator) {
         this.$store.commit("session/setMarkedPlayer", -1);
       }
+    },
+    setDead(isDead) {
+      this.updatePlayer("isDead", isDead, true);
+      if (!isDead && this.player.isVoteless) {
+        this.updatePlayer("isVoteless", false);
+      }
+      this.clearMarkIfDead();
     },
     async changePronouns() {
       if (this.session.isSpectator && this.player.id !== this.session.playerId)
