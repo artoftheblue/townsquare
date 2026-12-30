@@ -556,9 +556,13 @@ export default {
     background: transparent;
     transition: background 150ms;
   }
-  &:hover:after,
   &:focus-visible:after {
     background: var(--accent);
+  }
+  @media (hover: hover) {
+    &:hover:after {
+      background: var(--accent);
+    }
   }
   &:focus-visible {
     outline: none;
