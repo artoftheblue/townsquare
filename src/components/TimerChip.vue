@@ -5,9 +5,9 @@
       :class="{
         idle: !timer,
         low,
-        done: timer && !remaining,
-        paused: timer && !timer.running && remaining,
-        flash,
+        done: isOver,
+        paused: timer && !timer.running,
+        flash: flash && timer,
       }"
       :title="chipTitle"
       :aria-label="chipTitle"
@@ -28,11 +28,7 @@
         </svg>
         <span v-if="timer.label" class="label">{{ timer.label }}</span>
         <span class="time">{{ formatTime(remaining) }}</span>
-        <font-awesome-icon
-          v-if="!timer.running && remaining"
-          class="state"
-          icon="pause"
-        />
+        <font-awesome-icon v-if="!timer.running" class="state" icon="pause" />
       </template>
     </button>
 
@@ -50,18 +46,15 @@
         </header>
 
         <template v-if="timer">
-          <div class="readout" :class="{ low, done: !remaining }">
+          <div class="readout" :class="{ low, done: isOver }">
             {{ formatTime(remaining) }}
           </div>
           <p class="status">
             {{ timer.label || "Timer" }} ·
-            {{
-              !remaining ? "time's up" : timer.running ? "running" : "paused"
-            }}
+            {{ !timer.running ? "paused" : isOver ? "time's up" : "running" }}
           </p>
           <div class="row">
             <button
-              v-if="remaining"
               class="btn primary"
               @click="timer.running ? pause() : resume()"
             >
@@ -119,31 +112,22 @@
             @input="label = ''"
             @keydown.enter="start"
           />
-          <div class="duration">
-            <button
-              class="btn icon"
-              aria-label="30 seconds less"
-              :disabled="seconds <= 30"
-              @click="seconds = Math.max(30, seconds - 30)"
-            >
-              <font-awesome-icon icon="minus" />
-            </button>
-            <button
-              class="btn primary start"
-              :aria-label="`Start ${clockOf({ seconds })}`"
-              @click="start"
-            >
-              <font-awesome-icon icon="play" />
-              {{ clockOf({ seconds }) }}
-            </button>
-            <button
-              class="btn icon"
-              aria-label="30 seconds more"
-              @click="seconds = Math.min(7200, seconds + 30)"
-            >
-              <font-awesome-icon icon="plus" />
-            </button>
-          </div>
+          <button
+            class="btn primary start"
+            :aria-label="`Start ${clockOf({ seconds })}`"
+            @click="start"
+          >
+            <font-awesome-icon icon="play" />
+            {{ clockOf({ seconds }) }}
+          </button>
+          <RangeSlider
+            :model-value="seconds / 60"
+            :min="1"
+            :max="60"
+            :text="clockOf({ seconds })"
+            label="Minutes"
+            @update:model-value="seconds = $event * 60"
+          />
           <div class="choices presets">
             <button
               v-for="preset in timerPresets"
@@ -166,6 +150,15 @@
             />
           </div>
         </template>
+        <button
+          class="centre"
+          role="switch"
+          :aria-checked="ui.timerCentre"
+          @click="toggleCentre"
+        >
+          Show in the middle
+          <span class="switch" :class="{ on: ui.timerCentre }"></span>
+        </button>
       </div>
     </Transition>
   </div>
@@ -184,9 +177,11 @@ import {
   pauseTimer,
   resumeTimer,
   addTime,
-  finishTimer,
+  secondsLeft,
+  toggleCentre,
   clearTimer,
 } from "../timer.js";
+import RangeSlider from "./RangeSlider.vue";
 import { timerChime, primeAudio } from "../sound.js";
 
 const loadRecent = () => {
@@ -219,6 +214,7 @@ const splitLabel = (label) =>
     : { label: "", customLabel: label };
 
 export default {
+  components: { RangeSlider },
   data() {
     return {
       ui,
@@ -244,20 +240,24 @@ export default {
       return !this.session.isSpectator;
     },
     visible() {
-      return !!this.timer || (this.isStoryteller && this.players.length > 0);
+      if (this.isStoryteller) return !!this.timer || this.players.length > 0;
+      return !!this.timer && !this.timer.centre;
     },
     remaining() {
       return remainingOf(this.timer, this.now);
     },
     progress() {
       if (!this.timer || !this.timer.duration) return 0;
-      return Math.min(1, this.remaining / this.timer.duration);
+      return Math.min(1, Math.max(0, this.remaining) / this.timer.duration);
+    },
+    isOver() {
+      return !!this.timer && secondsLeft(this.remaining) <= 0;
     },
     low() {
       return (
         !!this.timer &&
         this.timer.running &&
-        this.remaining > 0 &&
+        !this.isOver &&
         this.remaining <= 10000
       );
     },
@@ -281,8 +281,6 @@ export default {
         if (timer.running) {
           if (remainingOf(timer) > 0) this.armed = true;
           this.interval = setInterval(this.tick, 200);
-        } else if (!timer.remaining) {
-          this.expire();
         }
       },
     },
@@ -308,7 +306,6 @@ export default {
       this.now = clock();
       if (!this.timer || !this.timer.running || this.remaining > 0) return;
       this.expire();
-      if (this.isStoryteller) finishTimer(this.$store);
     },
     expire() {
       if (!this.armed) return;
@@ -385,6 +382,9 @@ export default {
     },
     clear() {
       clearTimer(this.$store);
+    },
+    toggleCentre() {
+      toggleCentre(this.$store);
     },
   },
 };
@@ -598,25 +598,35 @@ export default {
   }
 }
 
-.duration {
+.start {
+  gap: 12px;
+  padding: 6px 12px;
+  font-size: 1.6em;
+  font-weight: bold;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  svg {
+    font-size: 0.65em;
+  }
+}
+
+.slider {
+  flex: none;
+}
+
+.centre {
   display: flex;
   align-items: center;
-  gap: 8px;
-  .btn.icon {
-    flex: none;
-  }
-  .start {
-    flex: 1;
-    gap: 12px;
-    padding: 6px 12px;
-    font-size: 1.6em;
-    font-weight: bold;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    svg {
-      font-size: 0.65em;
-    }
-  }
+  justify-content: space-between;
+  margin-top: 2px;
+  padding: 10px 2px 0;
+  font: inherit;
+  font-size: 0.9em;
+  color: white;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--panel-border);
+  cursor: pointer;
 }
 
 .pop-enter-active,

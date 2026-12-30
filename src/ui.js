@@ -4,10 +4,12 @@ export const ui = reactive({
   dialog: null,
   toasts: [],
   timerPanel: false,
+  timerCentre: !!localStorage.getItem("timerCentre"),
   notesPanel: false,
   compose: null,
   reveal: null,
   finale: null,
+  sent: "",
 });
 
 export const isTouch = () => window.matchMedia("(hover: none)").matches;
