@@ -14,7 +14,7 @@
       </template>
       <template v-else>
         Add players through the
-        <span class="button" @click="toggleMenu">
+        <span class="button" @click="$emit('players')">
           <font-awesome-icon icon="bars" /> Menu
         </span>
         on the top right or by pressing <b>[A]</b>.
@@ -43,6 +43,7 @@
 import { mapMutations, mapState } from "vuex";
 
 export default {
+  emits: ["players"],
   data() {
     return {
       language: window.navigator.userLanguage || window.navigator.language,

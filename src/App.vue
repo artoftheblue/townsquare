@@ -11,7 +11,6 @@
         ? `url('${grimoire.background}')`
         : '',
     }"
-    @keyup="keyup"
   >
     <video
       v-if="grimoire.background && grimoire.background.match(/\.(mp4|webm)$/i)"
@@ -22,11 +21,15 @@
     ></video>
     <div class="backdrop"></div>
     <transition name="blur">
-      <Intro v-if="!players.length"></Intro>
-      <Vote v-else-if="session.nomination"></Vote>
-      <TownInfo v-else></TownInfo>
+      <Intro
+        v-if="!players.length"
+        @players="$refs.menu.openTab('players')"
+      ></Intro>
+      <Vote v-else-if="session.nomination" ref="vote"></Vote>
+      <TownInfo v-else @action="setUp"></TownInfo>
     </transition>
     <TownSquare></TownSquare>
+    <BigClock />
     <AppMenu ref="menu">
       <template #status>
         <button
@@ -50,6 +53,7 @@
     <NightOrderModal />
     <VoteHistoryModal />
     <GameStateModal />
+    <ShortcutsModal />
     <MessageComposer />
     <FinaleOverlay />
     <RevealOverlay />
@@ -65,6 +69,7 @@ import { mapState } from "vuex";
 import { version } from "../package.json";
 import TownSquare from "./components/TownSquare.vue";
 import TownInfo from "./components/TownInfo.vue";
+import BigClock from "./components/BigClock.vue";
 import AppMenu from "./components/Menu.vue";
 import RolesModal from "./components/modals/RolesModal.vue";
 import EditionModal from "./components/modals/EditionModal.vue";
@@ -76,6 +81,7 @@ import NightOrderModal from "./components/modals/NightOrderModal.vue";
 import FabledModal from "@/components/modals/FabledModal.vue";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
 import GameStateModal from "@/components/modals/GameStateModal.vue";
+import ShortcutsModal from "@/components/modals/ShortcutsModal.vue";
 import AppDialog from "./components/AppDialog.vue";
 import Toasts from "./components/Toasts.vue";
 import TimerChip from "./components/TimerChip.vue";
@@ -85,9 +91,17 @@ import MessageComposer from "./components/MessageComposer.vue";
 import RevealOverlay from "./components/RevealOverlay.vue";
 import FinaleOverlay from "./components/FinaleOverlay.vue";
 import { ui } from "./ui.js";
+import { toggleCentre } from "./timer.js";
+import { keyOf } from "./shortcuts.js";
+
+const isTyping = ({ tagName, type, isContentEditable }) =>
+  isContentEditable ||
+  ["TEXTAREA", "SELECT"].includes(tagName) ||
+  (tagName === "INPUT" && type !== "range");
 
 export default {
   components: {
+    BigClock,
     TimerChip,
     NotesChip,
     PhaseChip,
@@ -97,6 +111,7 @@ export default {
     AppDialog,
     Toasts,
     GameStateModal,
+    ShortcutsModal,
     VoteHistoryModal,
     FabledModal,
     NightOrderModal,
@@ -120,64 +135,107 @@ export default {
     };
   },
   methods: {
+    setUp(action) {
+      const { menu } = this.$refs;
+      const run = {
+        players: () => menu.openTab("players"),
+        script: () => this.toggleModal("edition"),
+        choose: () => menu.chooseCharacters(),
+        send: () => menu.sendCharacters(),
+        sleep: () => menu.toggleNight(),
+      };
+      run[action]();
+    },
     openInbox() {
       ui.reveal = { index: this.session.inbox.length - 1 };
     },
-    keyup({ key, ctrlKey, metaKey, altKey, target }) {
-      if (ctrlKey || metaKey || altKey) return;
-      if (
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-        target.isContentEditable
-      ) {
+    keydown(event) {
+      const { code, target, ctrlKey, metaKey, altKey } = event;
+      const isBusy = ui.dialog || ui.compose || ui.reveal || ui.finale;
+      const isPress =
+        keyOf(event) === "space" && ["BUTTON", "A"].includes(target.tagName);
+      this.held.delete(code);
+      if (isBusy || isPress || ctrlKey || metaKey || altKey) return;
+      if (!isTyping(target)) this.held.add(code);
+    },
+    keyup(event) {
+      if (!this.held.delete(event.code)) return;
+      const key = keyOf(event);
+      if (key === "escape") {
+        this.closeAll();
         return;
       }
-      switch (key.toLocaleLowerCase()) {
-        case "g":
-          this.$store.commit("toggleGrimoire");
-          break;
-        case "a":
-          this.$refs.menu.addPlayer();
-          break;
-        case "h":
-          this.$refs.menu.hostSession();
-          break;
-        case "j":
-          this.$refs.menu.joinSession();
-          break;
-        case "r":
-          this.$store.commit("toggleModal", "reference");
-          break;
-        case "n":
-          this.$store.commit("toggleModal", "nightOrder");
-          break;
-        case "e":
-          if (this.session.isSpectator) return;
-          this.$store.commit("toggleModal", "edition");
-          break;
-        case "c":
-          if (this.session.isSpectator) return;
-          this.$store.commit("toggleModal", "roles");
-          break;
-        case "v":
-          if (this.session.voteHistory.length || !this.session.isSpectator) {
-            this.$store.commit("toggleModal", "voteHistory");
-          }
-          break;
-        case "s":
-          if (this.session.isSpectator) return;
-          this.$refs.menu.toggleNight();
-          break;
-        case "t":
-          if (this.session.isSpectator || !this.players.length) return;
-          ui.timerPanel = !ui.timerPanel;
-          break;
-        case "escape":
-          ui.timerPanel = false;
-          ui.notesPanel = false;
-          if (this.grimoire.isMenuOpen) this.$store.commit("toggleMenu");
-          this.$store.commit("toggleModal");
-      }
+      const { isSpectator } = this.session;
+      const action =
+        this.keys[key] ||
+        (isSpectator ? this.playerKeys[key] : this.storytellerKeys[key]);
+      if (action) action(event);
     },
+    toggleModal(name) {
+      this.$store.commit("toggleModal", name);
+    },
+    closeAll() {
+      ui.timerPanel = false;
+      ui.notesPanel = false;
+      if (this.grimoire.isMenuOpen) this.$store.commit("toggleMenu");
+      this.$store.commit("toggleModal");
+    },
+  },
+  created() {
+    const { commit } = this.$store;
+    const menu = () => this.$refs.menu;
+    const modal = (name) => () => this.toggleModal(name);
+    const inVote = (action) => () => {
+      if (this.$refs.vote) action(this.$refs.vote);
+    };
+    this.held = new Set();
+    this.keys = {
+      m: () => commit("toggleMenu"),
+      g: () => commit("toggleGrimoire"),
+      h: () => menu().hostSession(),
+      j: () => menu().joinSession(),
+      r: modal("reference"),
+      n: modal("nightOrder"),
+      q: () => commit("toggleMuted"),
+      w: () => (ui.notesPanel = !ui.notesPanel),
+      v: () => {
+        if (this.session.voteHistory.length || !this.session.isSpectator) {
+          this.toggleModal("voteHistory");
+        }
+      },
+      "?": modal("shortcuts"),
+    };
+    this.playerKeys = {
+      i: () => this.session.inbox.length && this.openInbox(),
+      u: inVote((vote) => vote.vote(true)),
+      d: inVote((vote) => vote.vote(false)),
+    };
+    this.storytellerKeys = {
+      a: () => menu().addPlayer(),
+      e: modal("edition"),
+      c: () => menu().chooseCharacters(),
+      d: () => menu().distributeRoles(),
+      f: modal("fabled"),
+      o: () => commit("toggleNightOrder"),
+      p: () => menu().chooseWinner(),
+      s: ({ shiftKey }) =>
+        shiftKey ? menu().previousPhase() : menu().toggleNight(),
+      t: () => {
+        if (this.players.length) ui.timerPanel = !ui.timerPanel;
+      },
+      b: () => toggleCentre(this.$store),
+      k: inVote((vote) => vote.toggleMarked()),
+      x: inVote((vote) => vote.finish()),
+      space: inVote((vote) => vote.toggleRun()),
+    };
+  },
+  mounted() {
+    window.addEventListener("keydown", this.keydown, true);
+    window.addEventListener("keyup", this.keyup);
+  },
+  beforeUnmount() {
+    window.removeEventListener("keydown", this.keydown, true);
+    window.removeEventListener("keyup", this.keyup);
   },
 };
 </script>

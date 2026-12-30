@@ -43,8 +43,8 @@
         class="drawer-backdrop"
         @click.self="closeMenu"
       >
-        <aside class="drawer panel">
-          <nav class="tabs">
+        <aside class="drawer">
+          <nav class="folder-tabs">
             <button
               v-for="item in tabs"
               :key="item.id"
@@ -56,7 +56,7 @@
             </button>
           </nav>
 
-          <div class="drawer-body">
+          <div class="drawer-body panel">
             <section v-if="activeTab === 'game'">
               <template v-if="!session.sessionId">
                 <button class="item" @click="joinSession">
@@ -94,14 +94,7 @@
                       >{{ session.inbox.length }} received</small
                     ></span
                   >
-                </button>
-                <button
-                  v-if="players.length || session.sessionId"
-                  class="item"
-                  @click="openNotes"
-                >
-                  <font-awesome-icon class="lead" icon="pen-to-square" />
-                  <span class="text">Notes</span>
+                  <kbd>I</kbd>
                 </button>
                 <button class="item" @click="openModal('reference')">
                   <font-awesome-icon class="lead" icon="scroll" />
@@ -158,11 +151,6 @@
                   }}</span>
                   <kbd>S</kbd>
                 </button>
-                <button v-if="players.length" class="item" @click="openTimer">
-                  <font-awesome-icon class="lead" icon="stopwatch" />
-                  <span class="text">Timer</span>
-                  <kbd>T</kbd>
-                </button>
                 <button
                   v-if="session.sessionId"
                   class="item"
@@ -171,14 +159,6 @@
                   <font-awesome-icon class="lead" icon="book-skull" />
                   <span class="text">Vote history</span>
                   <kbd>V</kbd>
-                </button>
-                <button
-                  v-if="players.length || session.sessionId"
-                  class="item"
-                  @click="openNotes"
-                >
-                  <font-awesome-icon class="lead" icon="pen-to-square" />
-                  <span class="text">Notes</span>
                 </button>
                 <button
                   v-if="players.length"
@@ -202,6 +182,7 @@
                 >
                   <font-awesome-icon class="lead" icon="trophy" />
                   <span class="text">Announce the winner</span>
+                  <kbd>P</kbd>
                 </button>
                 <button
                   v-if="players.length"
@@ -244,6 +225,19 @@
               </button>
             </section>
             <section v-if="activeTab === 'players'">
+              <div class="item static">
+                <font-awesome-icon class="lead" icon="users" />
+                <span class="text">Seats</span>
+                <RangeSlider
+                  :model-value="seats === null ? players.length : seats"
+                  :max="20"
+                  :disabled="!!session.nomination"
+                  label="Seats"
+                  @update:model-value="seats = $event"
+                  @change="setSeats"
+                />
+                <output>{{ seats === null ? players.length : seats }}</output>
+              </div>
               <button
                 class="item"
                 :disabled="players.length >= 20"
@@ -284,7 +278,7 @@
               <button
                 class="item"
                 :disabled="players.length < 5"
-                @click="openModal('roles')"
+                @click="chooseCharacters"
               >
                 <font-awesome-icon class="lead" icon="dice" />
                 <span class="text">Choose and assign characters</span>
@@ -297,10 +291,12 @@
               >
                 <font-awesome-icon class="lead" icon="paper-plane" />
                 <span class="text">Send characters to everyone</span>
+                <kbd>D</kbd>
               </button>
               <button class="item" @click="openModal('fabled')">
                 <font-awesome-icon class="lead" icon="dragon" />
                 <span class="text">Add Fabled</span>
+                <kbd>F</kbd>
               </button>
               <hr />
               <button class="item" @click="openModal('reference')">
@@ -322,6 +318,7 @@
               >
                 <font-awesome-icon class="lead" icon="list-ol" />
                 <span class="text">Night order on tokens</span>
+                <kbd>O</kbd>
                 <span class="switch" :class="{ on: grimoire.isNightOrder }" />
               </button>
               <hr />
@@ -338,21 +335,16 @@
               <div v-if="players.length" class="item static">
                 <font-awesome-icon class="lead" icon="magnifying-glass" />
                 <span class="text">Token size</span>
-                <span class="stepper">
-                  <button
-                    aria-label="Smaller"
-                    @click="setZoom(grimoire.zoom - 1)"
-                  >
-                    <font-awesome-icon icon="minus" />
-                  </button>
-                  <output>{{ Math.round(100 + grimoire.zoom * 10) }}%</output>
-                  <button
-                    aria-label="Bigger"
-                    @click="setZoom(grimoire.zoom + 1)"
-                  >
-                    <font-awesome-icon icon="plus" />
-                  </button>
-                </span>
+                <RangeSlider
+                  :model-value="grimoire.zoom"
+                  :min="ZOOM.min"
+                  :max="ZOOM.max"
+                  :step="ZOOM.step"
+                  :text="tokenSize"
+                  label="Token size"
+                  @update:model-value="setZoom"
+                />
+                <output>{{ tokenSize }}</output>
               </div>
               <button
                 class="item"
@@ -365,6 +357,7 @@
                   :icon="grimoire.isMuted ? 'volume-xmark' : 'volume-high'"
                 />
                 <span class="text">Sounds</span>
+                <kbd>Q</kbd>
                 <span class="switch" :class="{ on: !grimoire.isMuted }" />
               </button>
               <button
@@ -403,6 +396,11 @@
                 <span class="text">Custom images</span>
                 <span class="switch" :class="{ on: grimoire.isImageOptIn }" />
               </button>
+              <button class="item keyboard" @click="openModal('shortcuts')">
+                <font-awesome-icon class="lead" icon="keyboard" />
+                <span class="text">Keyboard shortcuts</span>
+                <kbd>?</kbd>
+              </button>
               <hr />
               <button class="item" @click="openModal('gameState')">
                 <font-awesome-icon class="lead" icon="file-code" />
@@ -437,13 +435,20 @@ import { mapMutations, mapState } from "vuex";
 import { askChoice, askConfirm, askText, toast, ui } from "../ui.js";
 import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
-import { newGame, nextPhase } from "../phase.js";
+import { newGame, nextPhase, previousPhase } from "../phase.js";
+import { ZOOM } from "../layout.js";
+import { seatName } from "../seats.js";
+import { handOut, isUnaware } from "../characters.js";
+import RangeSlider from "./RangeSlider.vue";
 import { announceWinner, PACE, paceOf } from "../finale.js";
 
 export default {
+  components: { RangeSlider },
   data() {
     return {
+      ZOOM,
       tab: "game",
+      seats: null,
     };
   },
   computed: {
@@ -481,6 +486,9 @@ export default {
       return `${this.session.playerCount} other players in this session${
         this.session.ping ? ` (${this.session.ping} ms)` : ""
       }`;
+    },
+    tokenSize() {
+      return `${Math.round(100 + this.grimoire.zoom * 10)}%`;
     },
     playerLink() {
       return window.location.href.split("#")[0];
@@ -523,7 +531,6 @@ export default {
       this.$store.commit("session/clearVoteHistory");
       this.$store.commit("session/setSpectator", false);
       this.$store.commit("session/setSessionId", partySession());
-      this.copySessionUrl();
     },
     async copySessionUrl() {
       try {
@@ -538,18 +545,32 @@ export default {
         });
       }
     },
+    chooseCharacters() {
+      if (this.players.length < 5) return;
+      this.openModal("roles");
+    },
     async distributeRoles() {
-      if (this.session.isSpectator) return;
+      if (this.session.isSpectator || !this.session.sessionId) return;
       const send = await askConfirm("Send characters?", {
         message: "Every seated player sees the character you gave them.",
         confirm: "Send",
       });
-      if (!send) return;
+      if (send) this.sendCharacters();
+    },
+    sendCharacters() {
+      this.closeMenu();
       this.$store.commit("session/distributeRoles", true);
       setTimeout(() => {
         this.$store.commit("session/distributeRoles", false);
       }, 2000);
+      ui.sent = handOut(this.players);
       toast("Characters sent", { kind: "success" });
+      const unaware = this.players
+        .map((player, index) => (isUnaware(player.role) ? index : -1))
+        .filter((index) => index >= 0 && this.players[index].id);
+      if (!unaware.length) return;
+      const [playerIndex, ...queue] = unaware;
+      ui.compose = { playerIndex, isFalse: true, queue };
     },
     async imageOptIn() {
       if (
@@ -576,14 +597,6 @@ export default {
       this.closeMenu();
       ui.reveal = { index: this.session.inbox.length - 1 };
     },
-    openNotes() {
-      this.closeMenu();
-      ui.notesPanel = true;
-    },
-    openTimer() {
-      this.closeMenu();
-      ui.timerPanel = true;
-    },
     async leaveSession() {
       const leave = await askConfirm("Leave the game?", {
         confirm: "Leave",
@@ -605,6 +618,38 @@ export default {
       if (name !== null) {
         this.$store.commit("players/add", name.trim());
       }
+    },
+    async setSeats(count) {
+      const { players } = this;
+      for (let i = players.length; i < count; i++) {
+        this.$store.commit("players/add", "");
+      }
+      const isTaken = (index) => {
+        const { name, id, role } = players[index];
+        return !!(name || id || role.id);
+      };
+      const seats = [...players.keys()].reverse();
+      const leaving = [
+        ...seats.filter((index) => !isTaken(index)),
+        ...seats.filter(isTaken),
+      ].slice(0, Math.max(0, players.length - count));
+      const taken = leaving.filter(isTaken).sort((a, b) => a - b);
+      const isSure =
+        !taken.length ||
+        (await askConfirm(
+          taken.length === 1 ? "Remove this player?" : "Remove these players?",
+          {
+            message: taken.map((i) => seatName(players[i], i)).join(", "),
+            confirm: "Remove",
+            danger: true,
+          },
+        ));
+      this.seats = null;
+      if (!isSure || !leaving.length) return;
+      this.$store.commit("session/setMarkedPlayer", -1);
+      leaving
+        .sort((a, b) => b - a)
+        .forEach((index) => this.$store.commit("players/remove", index));
     },
     randomizeSeatings() {
       if (this.session.isSpectator) return;
@@ -635,7 +680,11 @@ export default {
     toggleNight() {
       nextPhase(this.$store);
     },
+    previousPhase() {
+      previousPhase(this.$store);
+    },
     async chooseWinner() {
+      if (!this.players.length) return;
       const speed = {
         ...PACE,
         label: "Time per character",
@@ -643,7 +692,7 @@ export default {
         value: paceOf({ pace: localStorage.getItem("revealPace") }),
       };
       const winner = await askChoice("Who won?", {
-        stepper: speed,
+        slider: speed,
         choices: [
           { value: "good", label: "Good", kind: "primary" },
           { value: "evil", label: "Evil", kind: "danger" },
@@ -742,56 +791,32 @@ export default {
 }
 
 .drawer {
+  --sheet: #111118;
   position: absolute;
   top: calc(max(8px, env(safe-area-inset-top)) + 48px);
   right: max(8px, env(safe-area-inset-right));
-  width: 340px;
   max-height: calc(100dvh - 72px);
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  align-items: flex-start;
+  pointer-events: none;
   transform-origin: top right;
-}
-
-.tabs {
-  display: flex;
-  gap: 2px;
-  padding: 6px;
-  border-bottom: 1px solid var(--panel-border);
-  button {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 7px 2px 6px;
-    font: inherit;
-    font-size: 0.68em;
-    letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.55);
-    background: none;
-    border: 0;
-    border-radius: 8px;
-    cursor: pointer;
-    transition:
-      color 150ms,
-      background 150ms;
-    svg {
-      font-size: 1.6em;
-    }
-    &:hover {
-      color: white;
-    }
-    &.active {
-      color: white;
-      background: rgba(255, 255, 255, 0.1);
-    }
+  > * {
+    pointer-events: auto;
   }
 }
 
+.folder-tabs {
+  padding-top: 14px;
+}
+
 .drawer-body {
+  width: 340px;
+  min-height: 176px;
+  max-height: inherit;
   overflow-y: auto;
   padding: 6px;
+  background: var(--sheet);
+  backdrop-filter: none;
   hr {
     height: 1px;
     margin: 6px 10px;
@@ -825,6 +850,15 @@ export default {
   }
   &.static {
     cursor: default;
+    .text {
+      flex: none;
+    }
+    output {
+      flex: none;
+      min-width: 2.7em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
   }
   .lead {
     width: 20px;
@@ -865,33 +899,6 @@ kbd {
   border-bottom-width: 2px;
   @media (hover: none) {
     display: none;
-  }
-}
-
-.switch {
-  position: relative;
-  flex: none;
-  width: 38px;
-  height: 22px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.22);
-  transition: background 200ms;
-  &::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: white;
-    transition: transform 200ms;
-  }
-  &.on {
-    background: var(--accent);
-    &::after {
-      transform: translateX(16px);
-    }
   }
 }
 
@@ -940,10 +947,18 @@ kbd {
     left: 0;
     right: 0;
     bottom: 0;
-    width: 100%;
     max-height: 85dvh;
-    border-radius: 18px 18px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    flex-direction: column;
+  }
+  .folder-tabs {
+    padding: 0 0 0 14px;
+  }
+  .drawer-body {
+    width: 100%;
+    min-height: 0;
+    flex: 0 1 auto;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
   }
   .drawer-enter-from .drawer,
   .drawer-leave-to .drawer {
@@ -973,19 +988,14 @@ kbd {
     right: calc(56px + env(safe-area-inset-right));
     max-height: calc(100dvh - 16px);
   }
-  .tabs button {
-    flex-direction: row;
-    justify-content: center;
-    padding: 11px 2px;
-    svg {
-      font-size: 1.1em;
-    }
-  }
 }
 
 @media (hover: none) {
   .item {
     min-height: 44px;
+  }
+  .keyboard {
+    display: none;
   }
 }
 </style>

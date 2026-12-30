@@ -1,6 +1,7 @@
 <template>
-  <ul class="info" :style="centreStyle">
+  <ul ref="info" class="info" :style="centreStyle">
     <li
+      ref="logo"
       class="edition"
       :class="['edition-' + edition.id]"
       :style="{
@@ -32,6 +33,23 @@
         <font-awesome-icon :icon="['fas', 'cloud-moon']" />
       </span>
     </li>
+    <li
+      v-if="actions.length"
+      ref="actions"
+      class="actions"
+      :style="{ maxWidth: `${room}px` }"
+    >
+      <button
+        v-for="action in actions"
+        :key="action.id"
+        class="btn"
+        :class="action.kind"
+        :data-action="action.id"
+        @click="$emit('action', action.id)"
+      >
+        <font-awesome-icon :icon="action.icon" />{{ action.label }}
+      </button>
+    </li>
     <Teleport to="#app" defer>
       <Transition name="hint">
         <div
@@ -52,14 +70,27 @@
 <script>
 import gameJSON from "./../game";
 import { mapState } from "vuex";
-import { offCentre } from "../layout.js";
+import { isShort, offCentre, roomBelow, roomBeside, town } from "../layout.js";
+import { ui } from "../ui.js";
+import { handOut } from "../characters.js";
 
 export default {
+  emits: ["action"],
   data() {
-    return { hint: null };
+    return { hint: null, bottom: 0, right: 0 };
   },
   computed: {
     centreStyle: () => offCentre(),
+    room() {
+      const { layout } = town;
+      if (!layout) return 300;
+      return Math.min(
+        420,
+        isShort(layout)
+          ? roomBeside(layout, this.right)
+          : roomBelow(layout, this.bottom),
+      );
+    },
     general() {
       const { teams } = this;
       return [
@@ -110,10 +141,105 @@ export default {
           ).length,
       };
     },
-    ...mapState(["edition", "grimoire"]),
+    actions() {
+      const { isSpectator, sessionId, phase } = this.session;
+      const { players } = this;
+      if (isSpectator || phase) return [];
+      const inTown = players.filter(({ role }) => role.team !== "traveler");
+      if (inTown.length < 5) {
+        return [
+          {
+            id: "players",
+            label: "Add players",
+            icon: "user-plus",
+            kind: "primary",
+          },
+        ];
+      }
+      if (!inTown.some(({ role }) => role.id)) {
+        return [
+          { id: "script", label: "Choose the script", icon: "book" },
+          {
+            id: "choose",
+            label: "Assign characters",
+            icon: "dice",
+            kind: "primary",
+          },
+        ];
+      }
+      const canSend = !!sessionId && players.some(({ id }) => id);
+      const isSent = ui.sent === handOut(players);
+      return [
+        ...(canSend
+          ? [
+              {
+                id: "send",
+                label: "Send characters",
+                icon: isSent ? "check" : "paper-plane",
+                kind: isSent ? "" : "primary",
+              },
+            ]
+          : []),
+        {
+          id: "sleep",
+          label: "Go to sleep",
+          icon: "moon",
+          kind: canSend && !isSent ? "" : "primary",
+        },
+      ];
+    },
+    ...mapState(["edition", "grimoire", "session"]),
     ...mapState("players", ["players"]),
   },
+  watch: {
+    centreStyle: { flush: "post", handler: "measure" },
+    actions: { flush: "post", handler: "observe" },
+  },
+  mounted() {
+    this.observer = new ResizeObserver(this.measure);
+    this.observe();
+    window.addEventListener("resize", this.measure);
+  },
+  beforeUnmount() {
+    this.observer.disconnect();
+    window.removeEventListener("resize", this.measure);
+    town.infoBox = null;
+  },
   methods: {
+    parts() {
+      const { info, logo, actions } = this.$refs;
+      return [info, logo, actions].filter(Boolean);
+    },
+    observe() {
+      this.observer.disconnect();
+      this.parts().forEach((part) => this.observer.observe(part));
+      this.measure();
+    },
+    measure() {
+      const { info } = this.$refs;
+      if (!info || !town.layout) return;
+      const { centre } = town.layout;
+      const from = info.getBoundingClientRect();
+      const x = centre.x - from.width / 2 - from.left;
+      const y = centre.y - from.height / 2 - from.top;
+      const boxes = this.parts().map((part) => {
+        const { left, top, right, bottom } = part.getBoundingClientRect();
+        return {
+          left: left + x,
+          top: top + y,
+          right: right + x,
+          bottom: bottom + y,
+        };
+      });
+      this.bottom = boxes[0].bottom - 10;
+      this.right = boxes[0].right + 6;
+      town.infoBox = {
+        left: Math.min(...boxes.map(({ left }) => left)),
+        top: Math.min(...boxes.map(({ top }) => top)),
+        right: Math.max(...boxes.map(({ right }) => right)),
+        bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+      };
+    },
     hover(count) {
       const show = (event) => this.showHint(count, event.currentTarget);
       return {
@@ -134,7 +260,7 @@ export default {
         id,
         title,
         x: Math.min(Math.max(x, half + 8), window.innerWidth - half - 8),
-        y: box.bottom + 8,
+        y: box.top - 8,
       };
     },
     hideHint() {
@@ -225,6 +351,39 @@ export default {
     }
   }
 
+  li.actions {
+    position: absolute;
+    top: calc(100% - 10px);
+    left: 50%;
+    width: max-content;
+    gap: 6px;
+    transform: translateX(-50%);
+    pointer-events: auto;
+    filter: none;
+    font-weight: normal;
+    text-shadow: none;
+    .btn {
+      font-size: 0.82em;
+      line-height: 1.2;
+      padding: 7px 14px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+      &:not(.primary) {
+        background: rgba(14, 14, 20, 0.88);
+      }
+      svg {
+        margin: 0;
+      }
+    }
+  }
+
+  @media (max-height: 499.98px) {
+    li.actions {
+      top: 50%;
+      left: calc(100% + 6px);
+      transform: translateY(-50%);
+    }
+  }
+
   li.edition {
     width: 220px;
     height: 200px;
@@ -242,7 +401,7 @@ export default {
   position: fixed;
   z-index: 80;
   padding: 5px 14px 6px;
-  transform: translateX(-50%);
+  transform: translate(-50%, -100%);
   white-space: nowrap;
   pointer-events: none;
   font-family: PiratesBay, sans-serif;
