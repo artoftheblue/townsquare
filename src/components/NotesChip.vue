@@ -147,12 +147,13 @@ export default {
       this.$nextTick(() => {
         const { text, tabs } = this.$refs;
         if (!text) return;
-        if (isFocused) text.focus();
+        if (isFocused) text.focus({ preventScroll: true });
         text.setSelectionRange(text.value.length, text.value.length);
         text.scrollTop = text.scrollHeight;
         const active = tabs && tabs.querySelector(".active");
         if (active)
-          active.scrollIntoView({ block: "nearest", inline: "center" });
+          tabs.scrollLeft =
+            active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
       });
     },
     select({ key }) {
@@ -160,7 +161,7 @@ export default {
       const isTyping = document.activeElement === text;
       text.blur();
       this.open = key;
-      if (isTyping || !isTouch()) text.focus();
+      if (isTyping || !isTouch()) text.focus({ preventScroll: true });
       this.showTab(false);
     },
     write(value) {
