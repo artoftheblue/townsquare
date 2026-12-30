@@ -17,40 +17,63 @@
         </header>
 
         <div class="body">
-          <section class="field">
-            <span class="caption">Heading</span>
-            <div class="choices">
-              <button
-                v-for="preset in headingPresets"
-                :key="preset"
-                type="button"
-                :class="{ active: heading === preset }"
-                @click="heading = heading === preset ? '' : preset"
-              >
-                {{ preset }}
-              </button>
-            </div>
-            <input
-              ref="heading"
-              v-model="heading"
-              type="text"
-              maxlength="80"
-              placeholder="Or write your own"
-            />
-          </section>
+          <div class="words">
+            <section class="field">
+              <span class="caption">Message</span>
+              <textarea
+                ref="note"
+                v-model="note"
+                rows="3"
+                maxlength="600"
+                aria-label="Message"
+                @keydown.enter.ctrl.prevent="send"
+                @keydown.enter.meta.prevent="send"
+              ></textarea>
+            </section>
 
-          <section class="field">
+            <section class="field">
+              <span class="caption">Heading</span>
+              <div class="presets">
+                <button
+                  v-for="preset in headingPresets"
+                  :key="preset"
+                  type="button"
+                  :class="{ active: heading === preset }"
+                  @click="heading = heading === preset ? '' : preset"
+                >
+                  {{ preset }}
+                </button>
+                <input
+                  :value="headingPresets.includes(heading) ? '' : heading"
+                  type="text"
+                  maxlength="80"
+                  placeholder="Custom"
+                  aria-label="Heading"
+                  @input="heading = $event.target.value"
+                />
+              </div>
+            </section>
+
+            <label v-if="canAssign" class="assign">
+              <span
+                class="switch"
+                :class="{ on: assign }"
+                role="switch"
+                :aria-checked="assign"
+              ></span>
+              <input v-model="assign" type="checkbox" />
+              <span>
+                Make {{ selected[0].name }} {{ playerName }}’s character
+              </span>
+            </label>
+          </div>
+
+          <section class="field characters">
             <span class="caption">
               Characters
               <em v-if="selected.length">{{ selected.length }} chosen</em>
             </span>
-            <div v-if="!showRoles" class="add-roles">
-              <button type="button" class="btn ghost" @click="showRoles = true">
-                <font-awesome-icon icon="masks-theater" />
-                Add characters
-              </button>
-            </div>
-            <template v-else>
+            <div class="picker">
               <div v-for="group in groups" :key="group.team" class="group">
                 <span class="team" :class="group.team">{{ group.team }}</span>
                 <ul class="roles tokens">
@@ -68,34 +91,8 @@
                   </li>
                 </ul>
               </div>
-            </template>
+            </div>
           </section>
-
-          <section class="field">
-            <span class="caption">Note</span>
-            <textarea
-              ref="note"
-              v-model="note"
-              rows="3"
-              maxlength="600"
-              placeholder="Anything else they should know"
-              @keydown.enter.ctrl.prevent="send"
-              @keydown.enter.meta.prevent="send"
-            ></textarea>
-          </section>
-
-          <label v-if="selected.length === 1" class="assign">
-            <span
-              class="switch"
-              :class="{ on: assign }"
-              role="switch"
-              :aria-checked="assign"
-            ></span>
-            <input v-model="assign" type="checkbox" />
-            <span>
-              Make {{ selected[0].name }} {{ playerName }}’s character
-            </span>
-          </label>
         </div>
 
         <div class="actions">
@@ -115,8 +112,10 @@ import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { isTouch, ui } from "../ui.js";
 import { seatName } from "../seats.js";
+import { beliefTeams, isUnaware } from "../characters.js";
 import {
   headingPresets,
+  isIdentity,
   teamOrder,
   isConnected,
   deliver,
@@ -132,7 +131,6 @@ export default {
       note: "",
       selected: [],
       assign: false,
-      showRoles: false,
     };
   },
   computed: {
@@ -148,9 +146,28 @@ export default {
     connected() {
       return isConnected(this.$store, this.player);
     },
+    isFalse() {
+      return (
+        !!ui.compose &&
+        !!this.player &&
+        isUnaware(this.player.role) &&
+        isIdentity(this.heading)
+      );
+    },
+    canAssign() {
+      return (
+        this.selected.length === 1 &&
+        !this.isFalse &&
+        !isUnaware(this.selected[0])
+      );
+    },
     groups() {
-      const byTeam = new Map(teamOrder.map((team) => [team, []]));
+      const teams =
+        (ui.compose && ui.compose.isFalse && beliefTeams(this.player.role)) ||
+        teamOrder;
+      const byTeam = new Map(teams.map((team) => [team, []]));
       this.roles.forEach((role) => {
+        if (isIdentity(this.heading) && isUnaware(role)) return;
         if (byTeam.has(role.team)) byTeam.get(role.team).push(role);
       });
       return [...byTeam]
@@ -168,18 +185,24 @@ export default {
   watch: {
     "ui.compose"(compose) {
       if (!compose) return;
-      this.heading = compose.mode === "characters" ? "You are" : "";
+      this.heading = compose.isFalse ? "You are" : "";
       this.note = "";
       this.selected = [];
       this.assign = false;
-      this.showRoles = compose.mode === "characters";
       this.$nextTick(() => {
-        const field = compose.mode === "characters" ? null : this.$refs.note;
+        const field = compose.isFalse ? null : this.$refs.note;
         if (field && !isTouch()) field.focus();
       });
     },
-    selected(selected) {
-      if (selected.length !== 1) this.assign = false;
+    heading(heading) {
+      if (!isIdentity(heading)) return;
+      this.selected = this.selected.filter((role) => !isUnaware(role));
+    },
+    assign(assign) {
+      if (assign && !this.heading.trim()) this.heading = "You are";
+    },
+    canAssign(canAssign) {
+      if (!canAssign) this.assign = false;
     },
   },
   methods: {
@@ -192,7 +215,11 @@ export default {
         : [...this.selected, role];
     },
     close() {
-      ui.compose = null;
+      const [playerIndex, ...queue] = ui.compose.queue || [];
+      ui.compose =
+        playerIndex === undefined
+          ? null
+          : { playerIndex, isFalse: true, queue };
     },
     send() {
       if (!this.canSend) return;
@@ -202,6 +229,7 @@ export default {
         roles: this.selected,
         note: this.note,
         assign: this.assign,
+        isFalse: this.isFalse,
       });
       this.close();
     },
@@ -217,7 +245,7 @@ export default {
 }
 
 .composer {
-  width: min(640px, calc(100vw - 16px));
+  width: min(900px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   display: flex;
   flex-direction: column;
@@ -235,10 +263,29 @@ export default {
 
 .body {
   overflow-y: auto;
-  padding: 0 18px 8px;
+  padding: 0 18px 12px;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 14px 22px;
+}
+
+.words {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(56vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  padding: 4px 6px 6px;
+  margin: 0 -6px;
 }
 
 .field {
@@ -276,31 +323,37 @@ export default {
   }
 }
 
-.choices {
+.presets {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  button {
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  button,
+  input {
     font: inherit;
-    font-size: 0.78em;
+    font-size: 0.85em;
+    line-height: 1.3;
+    text-align: left;
     color: white;
-    padding: 4px 11px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.06);
+    padding: 6px 10px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0;
+    background: none;
     cursor: pointer;
     &:hover {
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.1);
     }
     &.active {
       background: var(--accent);
-      border-color: transparent;
     }
   }
-}
-
-.add-roles .btn {
-  font-size: 0.85em;
+  input {
+    font-size: max(16px, 0.85em);
+    border-bottom: 0;
+    cursor: text;
+  }
 }
 
 .group {
@@ -388,33 +441,6 @@ export default {
   }
 }
 
-.switch {
-  flex: none;
-  width: 36px;
-  height: 20px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  position: relative;
-  transition: background 150ms;
-  &:after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: white;
-    transition: transform 150ms;
-  }
-  &.on {
-    background: var(--accent);
-    &:after {
-      transform: translateX(16px);
-    }
-  }
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -432,15 +458,18 @@ export default {
   transform: translateY(12px) scale(0.97);
 }
 
-@media (max-width: 600px) {
-  .roles {
-    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+@media (max-width: 700px) {
+  .body {
+    display: flex;
+    flex-direction: column;
   }
-}
-
-@media (max-width: 767.98px), (max-height: 499.98px) {
+  .picker {
+    max-height: none;
+    overflow: visible;
+  }
   .roles {
     gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   }
 }
 
@@ -448,16 +477,21 @@ export default {
   .composer header {
     padding: 8px 18px 4px;
   }
+  .body {
+    grid-template-columns: 260px 1fr;
+  }
+  .picker {
+    max-height: none;
+    overflow: visible;
+  }
   .actions {
     padding: 8px 18px;
   }
 }
 
 @media (hover: none) {
-  .choices button {
+  .presets button {
     min-height: 40px;
-    padding: 6px 14px;
-    font-size: 0.85em;
   }
 }
 </style>

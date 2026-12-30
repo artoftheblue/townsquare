@@ -1,6 +1,7 @@
 import { ui, toast } from "./ui.js";
 import { seatName } from "./seats.js";
 import { changedSide } from "./alignment.js";
+import { isUnaware } from "./characters.js";
 
 export const headingPresets = [
   "You are",
@@ -9,6 +10,8 @@ export const headingPresets = [
   "This character is in play",
   "You learn",
 ];
+
+export const isIdentity = (heading) => /^you are\b/i.test(heading.trim());
 
 export const teamOrder = [
   "townsfolk",
@@ -53,28 +56,29 @@ export const newMessage = ({
   at: Date.now(),
 });
 
-export function deliver(store, { player, heading, roles, note, assign }) {
-  const assigned = !!assign && roles.length === 1;
-  if (assigned && player) {
-    store.commit("players/update", {
-      player,
-      property: "role",
-      value: roles[0],
-    });
+export function deliver(store, options) {
+  const { player, heading, note, assign, isFalse } = options;
+  const roles = options.roles.filter(
+    (role) => !isUnaware(role) || !(assign || isFalse || isIdentity(heading)),
+  );
+  const [role] = roles;
+  const assigned = (!!assign || !!isFalse) && roles.length === 1;
+  if (assigned && player && !isFalse) {
+    store.commit("players/update", { player, property: "role", value: role });
   }
   const message = newMessage({
     heading,
     roles,
     note,
     assigned,
-    alignment: assigned && player ? changedSide(player) : "",
+    alignment: assigned && player && !isFalse ? changedSide(player) : "",
     silent: store.state.grimoire.isSilent,
   });
   if (isConnected(store, player)) {
     store.commit("session/sendMessage", {
       to: player.id,
       message,
-      assign: assigned ? roles[0].id : null,
+      assign: assigned ? role.id : null,
     });
     const index = store.state.players.players.indexOf(player);
     toast(`Sent to ${seatName(player, index)}`, { kind: "success" });

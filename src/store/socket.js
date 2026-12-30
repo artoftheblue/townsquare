@@ -6,6 +6,7 @@ import { newMessage } from "../messages.js";
 import { seatName } from "../seats.js";
 import { receiveFinale, stopFinale } from "../finale.js";
 import { changedSide } from "../alignment.js";
+import { isUnaware } from "../characters.js";
 
 class LiveSession {
   constructor(store) {
@@ -827,6 +828,7 @@ class LiveSession {
     const message = {};
     const cards = {};
     this._store.state.players.players.forEach((player, index) => {
+      if (isUnaware(player.role)) return;
       if (player.id && player.role) {
         message[player.id] = [
           "player",

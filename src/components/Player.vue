@@ -163,13 +163,16 @@
             <template v-if="!session.isSpectator">
               <li :class="{ disabled: !player.role.id }" @click="sendCharacter">
                 <font-awesome-icon icon="paper-plane" />
-                {{ isSeated ? "Send their character" : "Show their character" }}
+                <template v-if="isUnaware">
+                  {{ isSeated ? "Send" : "Show" }} a false character
+                </template>
+                <template v-else>
+                  {{ isSeated ? "Send" : "Show" }} their character
+                </template>
               </li>
-              <li @click="compose('message')">
-                <font-awesome-icon icon="envelope" />Send a message
-              </li>
-              <li @click="compose('characters')">
-                <font-awesome-icon icon="masks-theater" />Show characters
+              <li @click="compose()">
+                <font-awesome-icon icon="envelope" />
+                {{ isSeated ? "Send" : "Show" }} a message or character
               </li>
               <li class="separator"></li>
               <li
@@ -251,6 +254,7 @@ import { askText, ui } from "../ui.js";
 import { deliver } from "../messages.js";
 import { seatName } from "../seats.js";
 import { town } from "../layout.js";
+import { isUnaware } from "../characters.js";
 import { changedSide, overrideFor, sideOf } from "../alignment.js";
 
 const MENU_PAD = 8;
@@ -282,7 +286,8 @@ export default {
       if (!finale || finale.step === "done") return "";
       if (!finale.order.includes(this.index)) return "";
       if (finale.current === this.index) {
-        return finale.shown ? "finale-flip" : "finale-pending finale-next";
+        if (finale.shown) return "finale-flip";
+        return finale.moving ? "finale-pending finale-next" : "finale-pending";
       }
       return finale.revealed.includes(this.index) ? "" : "finale-pending";
     },
@@ -303,6 +308,9 @@ export default {
     },
     canEditSelf() {
       return !this.session.isSpectator || this.isOwnSeat;
+    },
+    isUnaware() {
+      return isUnaware(this.player.role);
     },
     isSeated() {
       return !!(this.player.id && this.session.sessionId);
@@ -453,6 +461,10 @@ export default {
     },
     sendCharacter() {
       if (!this.player.role.id) return;
+      if (this.isUnaware) {
+        this.compose({ isFalse: true });
+        return;
+      }
       this.isMenuOpen = false;
       deliver(this.$store, {
         player: this.player,
@@ -485,9 +497,9 @@ export default {
         this.isMenuOpen = false;
       }
     },
-    compose(mode) {
+    compose(options) {
       this.isMenuOpen = false;
-      ui.compose = { playerIndex: this.index, mode };
+      ui.compose = { playerIndex: this.index, ...options };
     },
     removePlayer() {
       this.isMenuOpen = false;
@@ -872,31 +884,38 @@ li.move:not(.from) .player .overlay svg.move {
 
 /****** Seat icon ********/
 .player .seat {
+  --seat-colour: #45d98a;
+  box-sizing: border-box !important;
   position: absolute;
-  left: 2px;
-  margin-top: -15%;
-  color: #fff;
-  filter: drop-shadow(0 0 3px black);
+  left: -3%;
+  margin-top: -22%;
+  width: clamp(23px, calc(var(--token) * 0.25), 34px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: clamp(3px, calc(var(--token) * 0.04), 5px);
+  color: var(--seat-colour);
+  background: #101016;
+  border: 2px solid var(--seat-colour);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px black,
+    0 2px 6px rgba(0, 0, 0, 0.7);
   cursor: default;
   z-index: 2;
   &.highlight {
-    animation-iteration-count: 1;
-    animation: redToWhite 1s normal forwards;
+    animation: seat-sent 1s;
   }
 }
 
-// highlight animation
-@keyframes redToWhite {
+@keyframes seat-sent {
   from {
     color: $demon;
-  }
-  to {
-    color: white;
+    border-color: $demon;
   }
 }
 
 .player.you .seat {
-  color: $townsfolk;
+  --seat-colour: #6ea8ff;
 }
 
 /***** Player name *****/
