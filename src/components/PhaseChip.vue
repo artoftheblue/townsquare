@@ -15,10 +15,11 @@
       <font-awesome-icon icon="chevron-left" />
     </button>
     <span class="now" :title="label" :aria-label="label">
-      <font-awesome-icon :icon="night ? 'moon' : 'sun'" />
-      <span v-if="label" class="label">
-        <span class="word">{{ night ? "Night" : "Day" }}&nbsp;</span
-        >{{ number }}
+      <MoonIcon v-if="night" :night="number" />
+      <font-awesome-icon v-else icon="sun" />
+      <span class="label" :class="{ bare: !number }">
+        <span class="word">{{ night ? "Night" : "Day" }}</span>
+        <template v-if="number">{{ number }}</template>
       </span>
     </span>
     <button
@@ -35,6 +36,7 @@
 
 <script>
 import { mapState } from "vuex";
+import MoonIcon from "./MoonIcon.vue";
 import {
   isNightPhase,
   nextPhase,
@@ -44,22 +46,18 @@ import {
 } from "../phase.js";
 
 export default {
+  components: { MoonIcon },
   computed: {
-    ...mapState(["grimoire", "session"]),
+    ...mapState(["session"]),
     ...mapState("players", ["players"]),
     isStoryteller() {
       return !this.session.isSpectator;
     },
     visible() {
-      return (
-        this.session.phase > 0 ||
-        (this.isStoryteller && this.players.length > 0)
-      );
+      return this.session.phase > 0 || this.players.length > 0;
     },
     night() {
-      return this.session.phase > 0
-        ? isNightPhase(this.session.phase)
-        : this.grimoire.isNight;
+      return isNightPhase(this.session.phase);
     },
     label() {
       return phaseLabel(this.session.phase);
@@ -67,14 +65,11 @@ export default {
     number() {
       return phaseNumber(this.session.phase);
     },
-    current() {
-      return this.session.phase || (this.grimoire.isNight ? 1 : 0);
-    },
     previousLabel() {
-      return phaseLabel(this.session.phase - 1) || "Not started";
+      return phaseLabel(this.session.phase - 1);
     },
     nextLabel() {
-      return phaseLabel(this.current + 1);
+      return phaseLabel(this.session.phase + 1);
     },
   },
   methods: {
@@ -109,17 +104,22 @@ export default {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  svg {
+  > svg {
     color: #ffc94d;
   }
-  .night & svg {
-    color: #9db4ff;
+  .night & > svg {
+    color: #b9c8ff;
   }
+}
+
+.label {
+  display: flex;
+  justify-content: center;
+  gap: 0.28em;
 }
 
 .controls .label {
   min-width: 3.1em;
-  text-align: center;
 }
 
 .step {
@@ -141,6 +141,12 @@ export default {
   &:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+}
+
+@media (max-width: 600px), (max-height: 499.98px) {
+  .label.bare {
+    display: none;
   }
 }
 
