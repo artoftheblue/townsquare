@@ -1,4 +1,5 @@
 import { createStore } from "vuex";
+import notes from "./notes";
 import persistence from "./persistence";
 import socket from "./socket";
 import players from "./modules/players";
@@ -271,5 +272,5 @@ export default createStore({
       state.modals.edition = false;
     },
   },
-  plugins: [persistence, socket],
+  plugins: [persistence, notes, socket],
 });

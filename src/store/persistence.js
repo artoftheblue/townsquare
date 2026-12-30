@@ -1,7 +1,26 @@
+import { loadNotes } from "./notes.js";
 import { partySession } from "./relay.js";
 import { isNightPhase } from "../phase.js";
 
 const MESSAGE_LIFETIME = 12 * 60 * 60 * 1000;
+
+function saveNotes({ notes, seatNotes }) {
+  if (notes) {
+    localStorage.setItem("notes", notes);
+  } else {
+    localStorage.removeItem("notes");
+  }
+  if (seatNotes.some(({ text }) => text)) {
+    localStorage.setItem(
+      "seatNotes",
+      JSON.stringify(
+        seatNotes.map(({ name, id, text }) => ({ name, id, text })),
+      ),
+    );
+  } else {
+    localStorage.removeItem("seatNotes");
+  }
+}
 
 export default (store) => {
   const updatePagetitle = (isPublic) =>
@@ -77,6 +96,16 @@ export default (store) => {
   }
   if (localStorage.getItem("notes")) {
     store.commit("session/setNotes", localStorage.getItem("notes"));
+  }
+  if (localStorage.getItem("seatNotes")) {
+    try {
+      store.commit(
+        "session/setSeatNotes",
+        loadNotes(JSON.parse(localStorage.getItem("seatNotes"))),
+      );
+    } catch {
+      localStorage.removeItem("seatNotes");
+    }
   }
   if (localStorage.getItem("finale")) {
     try {
@@ -244,11 +273,9 @@ export default (store) => {
         localStorage.setItem("game", payload);
         break;
       case "session/setNotes":
-        if (payload) {
-          localStorage.setItem("notes", payload);
-        } else {
-          localStorage.removeItem("notes");
-        }
+      case "session/setSeatNotes":
+      case "session/clearNotes":
+        saveNotes(state.session);
         break;
       case "session/setFinale":
         if (payload) {

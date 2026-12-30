@@ -39,7 +39,7 @@ export function newGame(store) {
   store.commit("session/setFinale", null);
   stopFinale();
   if (store.state.grimoire.isNight) store.commit("toggleNight", false);
-  store.commit("session/setNotes", "");
+  store.commit("session/clearNotes");
   store.commit(
     "session/newGame",
     Math.max(Date.now(), store.state.session.game + 1),

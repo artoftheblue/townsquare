@@ -36,6 +36,7 @@ const state = () => ({
   finale: null,
   game: 0,
   notes: "",
+  seatNotes: [],
   inbox: [],
   outbox: [],
 });
@@ -69,6 +70,11 @@ const mutations = {
   announceFinale() {},
   newGame: set("game"),
   setNotes: set("notes"),
+  setSeatNotes: set("seatNotes"),
+  clearNotes(state) {
+    state.notes = "";
+    state.seatNotes = state.seatNotes.map((note) => ({ ...note, text: "" }));
+  },
   setInbox: set("inbox"),
   receiveMessage(state, message) {
     if (state.inbox.some(({ id }) => id === message.id)) return;
