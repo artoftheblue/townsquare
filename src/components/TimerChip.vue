@@ -84,72 +84,65 @@
         </template>
 
         <template v-else>
-          <div v-if="recent.length" class="field">
+          <div v-if="recent.length" class="recent">
             <span>Recent</span>
-            <div class="choices recent">
+            <div class="choices">
               <button
                 v-for="item in recent"
                 :key="item.label + item.seconds"
+                :title="item.label"
+                :aria-label="`${item.label || 'Timer'} ${clockOf(item)}`"
                 @click="startRecent(item)"
               >
-                <font-awesome-icon icon="play" />
-                <span v-if="item.label" class="name">{{ item.label }}</span>
-                <span class="length">{{
-                  formatTime(item.seconds * 1000)
-                }}</span>
+                {{ clockOf(item) }}
               </button>
             </div>
           </div>
-          <label class="field">
-            <span>What for</span>
-            <input
-              ref="label"
-              v-model="label"
-              type="text"
-              maxlength="30"
-              placeholder="Optional label"
-              @keydown.enter="start"
-            />
-          </label>
           <div class="choices labels">
             <button
               v-for="item in timerLabels"
               :key="item"
               :class="{ active: label === item }"
-              @click="label = item"
+              @click="chooseLabel(item)"
             >
               {{ item }}
             </button>
           </div>
-          <div class="field">
-            <span>How long</span>
-            <div class="duration">
-              <button
-                class="btn icon"
-                aria-label="30 seconds less"
-                :disabled="seconds <= 30"
-                @click="seconds = Math.max(30, seconds - 30)"
-              >
-                <font-awesome-icon icon="minus" />
-              </button>
-              <input
-                v-model="durationText"
-                class="duration-input"
-                type="text"
-                inputmode="numeric"
-                aria-label="Length, minutes or m:ss"
-                @focus="$event.target.select()"
-                @blur="readDuration"
-                @keydown.enter.prevent="readDuration() && start()"
-              />
-              <button
-                class="btn icon"
-                aria-label="30 seconds more"
-                @click="seconds = Math.min(7200, seconds + 30)"
-              >
-                <font-awesome-icon icon="plus" />
-              </button>
-            </div>
+          <input
+            ref="label"
+            v-model="customLabel"
+            class="field"
+            type="text"
+            maxlength="30"
+            placeholder="Custom"
+            aria-label="Custom purpose"
+            @input="label = ''"
+            @keydown.enter="start"
+          />
+          <div class="duration">
+            <button
+              class="btn icon"
+              aria-label="30 seconds less"
+              :disabled="seconds <= 30"
+              @click="seconds = Math.max(30, seconds - 30)"
+            >
+              <font-awesome-icon icon="minus" />
+            </button>
+            <button
+              class="btn primary start"
+              :aria-label="`Start ${clockOf({ seconds })}`"
+              @click="start"
+            >
+              <font-awesome-icon icon="play" />
+              {{ clockOf({ seconds }) }}
+            </button>
+            <button
+              class="btn icon"
+              aria-label="30 seconds more"
+              @click="seconds = Math.min(7200, seconds + 30)"
+            >
+              <font-awesome-icon icon="plus" />
+            </button>
           </div>
           <div class="choices presets">
             <button
@@ -160,11 +153,18 @@
             >
               {{ preset / 60 }} min
             </button>
+            <input
+              v-model="durationText"
+              class="field duration-input"
+              type="text"
+              inputmode="numeric"
+              placeholder="Custom"
+              aria-label="Custom length, minutes or m:ss"
+              @input="readDuration"
+              @blur="durationText = ''"
+              @keydown.enter.prevent="startTyped"
+            />
           </div>
-          <button class="btn primary wide" @click="start">
-            <font-awesome-icon icon="play" />
-            Start
-          </button>
         </template>
       </div>
     </Transition>
@@ -213,6 +213,11 @@ const parseDuration = (text) => {
   return seconds >= 5 && seconds <= 7200 ? seconds : 0;
 };
 
+const splitLabel = (label) =>
+  timerLabels.includes(label)
+    ? { label, customLabel: "" }
+    : { label: "", customLabel: label };
+
 export default {
   data() {
     return {
@@ -223,7 +228,7 @@ export default {
       interval: null,
       armed: false,
       flash: false,
-      label: localStorage.getItem("timerLabel") || "",
+      ...splitLabel(localStorage.getItem("timerLabel") || ""),
       seconds: Number(localStorage.getItem("timerSeconds")) || 300,
       durationText: "",
       recent: loadRecent(),
@@ -263,12 +268,6 @@ export default {
     },
   },
   watch: {
-    seconds: {
-      immediate: true,
-      handler(seconds) {
-        this.durationText = formatTime(seconds * 1000);
-      },
-    },
     timer: {
       immediate: true,
       handler(timer) {
@@ -331,21 +330,32 @@ export default {
         this.close();
       }
     },
+    clockOf({ seconds }) {
+      return formatTime(seconds * 1000);
+    },
+    chooseLabel(label) {
+      this.label = this.label === label ? "" : label;
+      this.customLabel = "";
+    },
     readDuration() {
       const seconds = parseDuration(this.durationText);
       if (seconds) this.seconds = seconds;
-      this.durationText = formatTime(this.seconds * 1000);
       return !!seconds;
     },
+    startTyped() {
+      if (this.durationText.trim() && !this.readDuration()) return;
+      this.durationText = "";
+      this.start();
+    },
     start() {
-      const label = this.label.trim();
+      const label = this.label || this.customLabel.trim();
       localStorage.setItem("timerLabel", label);
       localStorage.setItem("timerSeconds", this.seconds);
       this.remember(label, this.seconds);
       startTimer(this.$store, { label, duration: this.seconds * 1000 });
     },
     startRecent(item) {
-      this.label = item.label;
+      Object.assign(this, splitLabel(item.label));
       this.seconds = item.seconds;
       this.start();
     },
@@ -468,7 +478,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: min(320px, calc(100vw - 16px));
+  width: min(max(340px, 18.5em), calc(100vw - 16px));
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -518,73 +528,55 @@ export default {
   }
 }
 
-.field {
+.recent {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
   > span {
     font-size: 0.75em;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: rgba(255, 255, 255, 0.55);
   }
-  input {
-    font: inherit;
-    font-size: max(16px, 0.9em);
-    color: white;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.35);
-    outline: none;
-    &:focus {
-      border-color: var(--accent);
-    }
+  .choices {
+    flex: 1;
+    grid-template-columns: repeat(4, auto);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: max(16px, 0.9em);
+  color: white;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.35);
+  outline: none;
+  &:focus {
+    border-color: var(--accent);
   }
 }
 
 .choices {
   display: grid;
   gap: 6px;
-  margin-top: -4px;
   &.labels {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, auto);
   }
   &.presets {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  &.recent {
-    display: flex;
-    flex-wrap: wrap;
-    margin-top: 0;
-    button {
-      max-width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      overflow: hidden;
-      svg {
-        flex: none;
-        width: 0.8em;
-        opacity: 0.7;
-      }
-      .name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .length {
-        margin-left: auto;
-        font-variant-numeric: tabular-nums;
-        opacity: 0.8;
-      }
-    }
+    grid-template-columns: repeat(3, 1fr) 1.2fr;
   }
   button {
     font: inherit;
     font-size: 0.75em;
     color: white;
-    padding: 4px 2px;
+    padding: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.15);
@@ -598,37 +590,33 @@ export default {
       border-color: transparent;
     }
   }
+  .duration-input {
+    padding: 2px 6px;
+    text-align: center;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .duration {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  .duration-input {
-    width: 0;
+  .btn.icon {
+    flex: none;
+  }
+  .start {
     flex: 1;
-    min-width: 0;
-    text-align: center;
-    font-size: 1.7em;
+    gap: 12px;
+    padding: 6px 12px;
+    font-size: 1.6em;
     font-weight: bold;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
-    padding: 2px 6px;
-    background: transparent;
-    border-color: transparent;
-    &:hover {
-      border-color: rgba(255, 255, 255, 0.2);
-    }
-    &:focus {
-      background: rgba(0, 0, 0, 0.35);
-      border-color: var(--accent);
+    svg {
+      font-size: 0.65em;
     }
   }
-}
-
-.wide {
-  width: 100%;
-  padding: 9px 16px;
 }
 
 .pop-enter-active,
@@ -669,11 +657,6 @@ export default {
   .timer-panel header {
     display: none;
   }
-  .timer-panel .wide {
-    position: sticky;
-    bottom: 0;
-    flex: none;
-  }
   .timer-chip .label {
     display: none;
   }
@@ -682,7 +665,7 @@ export default {
 @media (hover: none) {
   .choices button {
     min-height: 40px;
-    font-size: 0.85em;
+    font-size: 0.8em;
   }
 }
 </style>
