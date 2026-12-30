@@ -174,7 +174,6 @@ export default {
         case "escape":
           ui.timerPanel = false;
           ui.notesPanel = false;
-          ui.phasePanel = false;
           if (this.grimoire.isMenuOpen) this.$store.commit("toggleMenu");
           this.$store.commit("toggleModal");
       }
