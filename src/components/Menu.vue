@@ -101,7 +101,7 @@
                   @click="openNotes"
                 >
                   <font-awesome-icon class="lead" icon="pen-to-square" />
-                  <span class="text">My notes</span>
+                  <span class="text">Notes</span>
                 </button>
                 <button class="item" @click="openModal('reference')">
                   <font-awesome-icon class="lead" icon="scroll" />
@@ -178,7 +178,7 @@
                   @click="openNotes"
                 >
                   <font-awesome-icon class="lead" icon="pen-to-square" />
-                  <span class="text">My notes</span>
+                  <span class="text">Notes</span>
                 </button>
                 <button
                   v-if="players.length"

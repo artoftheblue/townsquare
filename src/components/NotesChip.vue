@@ -2,9 +2,12 @@
   <div v-if="visible" ref="root" class="notes">
     <button
       class="chip notes-chip"
-      :class="{ open: ui.notesPanel, filled: tabs.some((tab) => tab.isFilled) }"
-      title="My notes"
-      aria-label="My notes"
+      :class="{
+        open: ui.notesPanel,
+        filled: tabs.some(({ text }) => text.trim()),
+      }"
+      title="Notes"
+      aria-label="Notes"
       @click="toggle"
     >
       <font-awesome-icon icon="pen-to-square" />
@@ -14,44 +17,127 @@
       <div
         v-if="ui.notesPanel"
         class="notes-panel panel"
-        @keydown.esc.stop="close"
+        @keydown.esc.stop="isAdding ? stopAdding() : close()"
       >
         <header>
           <h4>
             <font-awesome-icon icon="pen-to-square" />
-            My notes
+            Notes
           </h4>
         </header>
-        <div v-if="tabs.length > 1" ref="tabs" class="tabs" role="tablist">
-          <button
-            v-for="tab in tabs"
-            :key="tab.key"
-            type="button"
-            role="tab"
-            :aria-selected="tab.seat === seat"
-            :class="{
-              active: tab.seat === seat,
-              filled: tab.isFilled,
-              me: tab.isMe,
-            }"
-            @mousedown.prevent
-            @click="select(tab)"
-          >
-            {{ tab.label }}
-          </button>
+        <div class="book">
+          <div class="side">
+            <div
+              ref="tabs"
+              class="tabs"
+              role="tablist"
+              aria-orientation="vertical"
+            >
+              <button
+                v-for="item in tabs"
+                :key="item.key"
+                type="button"
+                role="tab"
+                :title="item.title"
+                :aria-selected="!isAdding && item === tab"
+                :class="{ active: !isAdding && item === tab }"
+                @mousedown.prevent
+                @click="select(item.key)"
+              >
+                {{ item.title }}
+              </button>
+            </div>
+            <button
+              type="button"
+              class="add"
+              :class="{ active: isAdding }"
+              title="Add a tab"
+              aria-label="Add a tab"
+              @click="isAdding ? stopAdding() : startAdding()"
+            >
+              <font-awesome-icon icon="plus" />
+            </button>
+          </div>
+          <form v-if="isAdding" class="page adding" @submit.prevent="create">
+            <div class="title">
+              <input
+                ref="title"
+                :value="title"
+                type="text"
+                maxlength="40"
+                placeholder="Title"
+                aria-label="Title"
+                autocomplete="off"
+                spellcheck="false"
+                @input="title = $event.target.value"
+              />
+              <button
+                class="btn icon primary"
+                :disabled="!title.trim()"
+                aria-label="Add"
+              >
+                <font-awesome-icon icon="check" />
+              </button>
+            </div>
+            <div v-if="suggestions.length" class="names">
+              <div>
+                <button
+                  v-for="name in suggestions"
+                  :key="name.seat"
+                  type="button"
+                  @click="addPlayer(name)"
+                >
+                  {{ name.title }}
+                </button>
+              </div>
+            </div>
+          </form>
+          <template v-else>
+            <div class="page paper" :class="{ numbered }">
+              <div v-if="numbered" class="numbers" aria-hidden="true">
+                <div ref="numbers">
+                  <p
+                    v-for="(line, index) in tab.text.split('\n')"
+                    :key="index"
+                    :data-line="index + 1"
+                    v-text="line || '\u200b'"
+                  ></p>
+                </div>
+              </div>
+              <textarea
+                ref="text"
+                :value="tab.text"
+                spellcheck="false"
+                :aria-label="tab.title"
+                @input="write($event.target.value)"
+                @scroll="alignNumbers"
+              ></textarea>
+            </div>
+            <button
+              type="button"
+              class="divider"
+              title="Line numbers"
+              aria-label="Line numbers"
+              :aria-pressed="numbered"
+              @mousedown.prevent
+              @click="toggleNumbers"
+            ></button>
+          </template>
         </div>
-        <textarea
-          ref="text"
-          :value="text"
-          spellcheck="false"
-          :aria-label="label"
-          @input="write($event.target.value)"
-        ></textarea>
-        <footer>
-          <span class="count">{{ lines }}</span>
+        <footer :class="{ hidden: isAdding }">
           <button
+            v-if="tab.key"
             class="btn ghost"
-            :disabled="!text.trim()"
+            type="button"
+            @click="remove"
+          >
+            <font-awesome-icon icon="trash-can" />
+            Delete tab
+          </button>
+          <button
+            v-else
+            class="btn ghost"
+            :disabled="!tab.text.trim()"
             type="button"
             @click="clear"
           >
@@ -68,66 +154,72 @@
 import { mapState } from "vuex";
 import { isTouch, ui, askConfirm } from "../ui.js";
 import { seatName } from "../seats.js";
+import { newTab } from "../store/notes.js";
+
+const isSame = (a, b) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 export default {
   data() {
-    return { ui, open: 0 };
+    return {
+      ui,
+      open: 0,
+      isAdding: false,
+      title: "",
+      numbered: !!localStorage.getItem("noteNumbers"),
+    };
   },
   computed: {
     ...mapState(["session"]),
     ...mapState("players", ["players"]),
-    seat() {
-      const { seatNotes } = this.session;
-      const seat = seatNotes.findIndex(({ key }) => key === this.open);
-      return seat < this.players.length ? seat : -1;
-    },
-    text() {
-      const { notes, seatNotes } = this.session;
-      return this.seat < 0 ? notes : seatNotes[this.seat].text;
-    },
-    label() {
-      return this.tabs[this.seat + 1].label;
-    },
     tabs() {
-      const { notes, seatNotes, playerId } = this.session;
-      return [
-        { key: 0, seat: -1, label: "General", isFilled: !!notes.trim() },
-        ...seatNotes
-          .slice(0, this.players.length)
-          .map(({ key, text }, seat) => ({
-            key,
-            seat,
-            label: seatName(this.players[seat], seat),
-            isFilled: !!text.trim(),
-            isMe: !!playerId && this.players[seat].id === playerId,
-          })),
-      ];
+      const { notes, noteTabs } = this.session;
+      return [{ key: 0, title: "General", text: notes }, ...noteTabs];
+    },
+    tab() {
+      return this.tabs.find(({ key }) => key === this.open) || this.tabs[0];
+    },
+    names() {
+      const { noteSeats } = this.session;
+      return this.players.slice(0, noteSeats.length).map((player, index) => ({
+        seat: noteSeats[index].key,
+        title: seatName(player, index),
+      }));
+    },
+    suggestions() {
+      const typed = this.title.trim().toLocaleLowerCase();
+      return this.names.filter(
+        ({ seat, title }) =>
+          title.toLocaleLowerCase().includes(typed) &&
+          !this.session.noteTabs.some((tab) => tab.seat === seat),
+      );
     },
     visible() {
       return this.players.length > 0 || !!this.session.sessionId;
-    },
-    lines() {
-      const count = this.text.split("\n").filter((line) => line.trim()).length;
-      return count ? `${count} ${count === 1 ? "line" : "lines"}` : "";
     },
   },
   watch: {
     "ui.notesPanel"(open) {
       const action = open ? "addEventListener" : "removeEventListener";
       document[action]("pointerdown", this.closeOnOutside, true);
+      this.isAdding = false;
       if (open) {
         ui.timerPanel = false;
         this.showTab(!isTouch());
       }
     },
-    seat() {
-      if (ui.notesPanel) this.showTab(false);
-    },
     "ui.timerPanel"(open) {
       if (open) ui.notesPanel = false;
     },
   },
+  mounted() {
+    window.addEventListener("resize", this.alignNumbers);
+  },
+  updated() {
+    this.alignNumbers();
+  },
   beforeUnmount() {
+    window.removeEventListener("resize", this.alignNumbers);
     document.removeEventListener("pointerdown", this.closeOnOutside, true);
   },
   methods: {
@@ -143,6 +235,20 @@ export default {
         this.close();
       }
     },
+    toggleNumbers() {
+      this.numbered = !this.numbered;
+      if (this.numbered) {
+        localStorage.setItem("noteNumbers", 1);
+      } else {
+        localStorage.removeItem("noteNumbers");
+      }
+    },
+    alignNumbers() {
+      const { text, numbers } = this.$refs;
+      if (!text || !numbers) return;
+      numbers.style.width = `${text.clientWidth}px`;
+      numbers.style.transform = `translateY(${-text.scrollTop}px)`;
+    },
     showTab(isFocused) {
       this.$nextTick(() => {
         const { text, tabs } = this.$refs;
@@ -150,46 +256,104 @@ export default {
         if (isFocused) text.focus({ preventScroll: true });
         text.setSelectionRange(text.value.length, text.value.length);
         text.scrollTop = text.scrollHeight;
-        const active = tabs && tabs.querySelector(".active");
-        if (active)
-          tabs.scrollLeft =
-            active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
+        const active = tabs.querySelector(".active");
+        if (active) {
+          tabs.scrollTop =
+            active.offsetTop - (tabs.clientHeight - active.offsetHeight) / 2;
+        }
       });
     },
-    select({ key }) {
-      const { text } = this.$refs;
-      const isTyping = document.activeElement === text;
-      text.blur();
+    select(key) {
+      const { activeElement } = document;
+      const { text, title } = this.$refs;
+      const isTyping =
+        !!activeElement && (activeElement === text || activeElement === title);
+      if (text) text.blur();
       this.open = key;
-      if (isTyping || !isTouch()) text.focus({ preventScroll: true });
-      this.showTab(false);
+      this.isAdding = false;
+      this.showTab(isTyping || !isTouch());
     },
-    write(value) {
-      const { seatNotes } = this.session;
-      if (this.seat < 0) {
-        this.$store.commit("session/setNotes", value);
+    startAdding() {
+      this.title = "";
+      this.isAdding = true;
+      if (isTouch()) return;
+      this.$nextTick(() => this.$refs.title.focus({ preventScroll: true }));
+    },
+    stopAdding() {
+      this.select(this.tab.key);
+    },
+    create() {
+      const title = this.title.trim();
+      if (!title) return;
+      const tab = this.tabs.find((tab) => isSame(tab.title, title));
+      const player = this.names.find((name) => isSame(name.title, title));
+      if (tab && (tab.seat || !player)) {
+        this.select(tab.key);
+      } else if (player) {
+        this.addPlayer(player);
       } else {
-        this.$store.commit(
-          "session/setSeatNotes",
-          seatNotes.map((note, seat) =>
-            seat === this.seat ? { ...note, text: value } : note,
-          ),
-        );
+        this.add(newTab(title));
       }
     },
+    addPlayer({ seat, title }) {
+      const { noteTabs } = this.session;
+      const old = noteTabs.find((tab) => !tab.seat && isSame(tab.title, title));
+      if (!old) {
+        this.add(newTab(title, seat));
+        return;
+      }
+      this.$store.commit(
+        "session/setNoteTabs",
+        noteTabs.map((tab) => (tab === old ? { ...tab, seat, title } : tab)),
+      );
+      this.select(old.key);
+    },
+    add(tab) {
+      this.$store.commit("session/setNoteTabs", [
+        ...this.session.noteTabs,
+        tab,
+      ]);
+      this.select(tab.key);
+    },
+    write(value) {
+      const { key } = this.tab;
+      if (!key) {
+        this.$store.commit("session/setNotes", value);
+        return;
+      }
+      this.$store.commit(
+        "session/setNoteTabs",
+        this.session.noteTabs.map((tab) =>
+          tab.key === key ? { ...tab, text: value } : tab,
+        ),
+      );
+    },
+    async remove() {
+      const { key, title, text } = this.tab;
+      if (text.trim()) {
+        const sure = await askConfirm(`Delete the ${title} tab?`, {
+          message: "This can’t be undone.",
+          confirm: "Delete",
+          danger: true,
+        });
+        if (!sure) return;
+      }
+      const index = this.tabs.findIndex((tab) => tab.key === key);
+      if (index < 1) return;
+      const { key: next } = this.tabs[index - 1];
+      this.$store.commit(
+        "session/setNoteTabs",
+        this.session.noteTabs.filter((tab) => tab.key !== key),
+      );
+      this.select(next);
+    },
     async clear() {
-      const { open } = this;
-      const title =
-        this.seat < 0
-          ? "Clear your general notes?"
-          : `Clear your notes on ${this.label}?`;
-      const sure = await askConfirm(title, {
+      const sure = await askConfirm("Clear your general notes?", {
         message: "This can’t be undone.",
         confirm: "Clear",
         danger: true,
       });
-      if (!sure || (open && this.seat < 0)) return;
-      this.write("");
+      if (sure) this.$store.commit("session/setNotes", "");
     },
   },
 };
@@ -223,10 +387,12 @@ export default {
 }
 
 .notes-panel {
+  --page: #0b0b11;
+  --line: rgba(255, 255, 255, 0.2);
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: min(380px, calc(100vw - 16px));
+  width: min(500px, calc(100vw - 16px));
   max-height: calc(100dvh - 72px);
   padding: 14px;
   display: flex;
@@ -245,82 +411,229 @@ export default {
   }
 }
 
-.tabs {
+.book {
+  --side: 132px;
+  position: relative;
   display: flex;
+  height: min(48vh, 400px);
+  min-height: 120px;
+}
+
+.side {
   flex: none;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: var(--side);
+  margin-right: -1px;
+  padding-top: 8px;
+  z-index: 1;
   button {
-    position: relative;
     flex: none;
-    max-width: 10em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font: inherit;
-    font-size: 0.75em;
-    color: rgba(255, 255, 255, 0.7);
-    padding: 3px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.06);
+    font-size: 0.82em;
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.6);
+    padding: 5px 10px;
+    border: 1px solid transparent;
+    border-right-color: var(--line);
+    border-radius: 8px 0 0 8px;
+    background: none;
     cursor: pointer;
-    transition:
-      color 150ms,
-      background 150ms;
+    transition: color 150ms;
     &:hover {
       color: white;
-      background: rgba(255, 255, 255, 0.14);
-    }
-    &.me {
-      border-color: var(--accent);
-    }
-    &.filled {
-      padding-right: 19px;
-      &:after {
-        content: "";
-        position: absolute;
-        top: calc(50% - 3px);
-        right: 8px;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--warn);
-      }
     }
     &.active {
       color: white;
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--page);
+      border-color: var(--line);
+      border-right-color: var(--page);
     }
   }
 }
 
-textarea {
-  font: inherit;
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  button {
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.page {
+  flex: 1;
+  min-width: 0;
+  color: white;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--page);
+}
+
+.paper {
+  position: relative;
+  overflow: hidden;
   font-size: max(16px, 0.9em);
   line-height: 1.45;
-  color: white;
-  height: min(45vh, 360px);
-  min-height: 120px;
-  padding: 10px 12px;
+  textarea,
+  .numbers p {
+    padding: 0 12px;
+  }
+  &.numbered textarea,
+  &.numbered .numbers p {
+    padding-left: 42px;
+  }
+  textarea {
+    display: block;
+    width: 100%;
+    height: 100%;
+    font: inherit;
+    color: inherit;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border: 0;
+    outline: none;
+    resize: none;
+    background: none;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+}
+
+.numbers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+  div {
+    padding: 10px 0;
+  }
+  p {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    &:before {
+      content: attr(data-line);
+      position: absolute;
+      left: 0;
+      width: 30px;
+      font-size: 0.75em;
+      line-height: calc(1.45em / 0.75);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.35);
+    }
+  }
+}
+
+.divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--side) - 7px);
+  width: 13px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  z-index: 2;
+  &:after {
+    content: "";
+    position: absolute;
+    inset: 8px 5px;
+    border-radius: 2px;
+    background: transparent;
+    transition: background 150ms;
+  }
+  &:hover:after,
+  &:focus-visible:after {
+    background: var(--accent);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.adding {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  .title {
+    display: flex;
+    gap: 8px;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: max(16px, 0.9em);
+    color: white;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.06);
+    outline: none;
+    &:focus {
+      border-color: var(--accent);
+    }
+  }
+  .btn.icon {
+    flex: none;
+  }
+}
+
+.names {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.35);
-  outline: none;
-  resize: vertical;
-  &:focus {
-    border-color: var(--accent);
+  > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    margin: 0 -1px -1px 0;
+  }
+  button {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: inherit;
+    font-size: 0.8em;
+    text-align: left;
+    color: white;
+    padding: 6px 10px;
+    border: 0;
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: none;
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+    }
   }
 }
 
 footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  .count {
-    font-size: 0.75em;
-    color: rgba(255, 255, 255, 0.5);
+  justify-content: flex-end;
+  &.hidden {
+    visibility: hidden;
   }
   .btn {
     font-size: 0.8em;
@@ -345,9 +658,11 @@ footer {
     position: fixed;
     top: calc(max(8px, env(safe-area-inset-top)) + 48px);
     right: 8px;
+    padding: 12px;
   }
-  textarea {
-    height: 40dvh;
+  .book {
+    --side: 104px;
+    height: 44dvh;
   }
 }
 
@@ -357,38 +672,27 @@ footer {
     top: 8px;
     right: calc(56px + env(safe-area-inset-right));
     max-height: calc(100dvh - 16px);
-    overflow-y: auto;
-    width: min(520px, calc(100vw - 72px));
+    width: min(560px, calc(100vw - 72px));
     padding: 10px 14px;
   }
   .notes-panel header {
     display: none;
   }
-  textarea {
-    height: 40dvh;
-    min-height: 90px;
+  .book {
+    height: 100dvh;
   }
 }
 
 @media (hover: none) {
-  .tabs {
-    flex-wrap: nowrap;
-    gap: 7px;
-    margin: 0 -14px;
-    padding: 0 14px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    button {
-      min-height: 38px;
-      padding: 4px 13px;
-      font-size: 0.85em;
-      &.filled {
-        padding-right: 24px;
-        &:after {
-          right: 11px;
-        }
-      }
+  .side button,
+  .names button {
+    min-height: 40px;
+  }
+  .divider {
+    left: calc(var(--side) - 12px);
+    width: 23px;
+    &:after {
+      inset: 8px 10px;
     }
   }
 }

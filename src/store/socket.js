@@ -1,4 +1,4 @@
-import { alignNotes } from "./notes.js";
+import { arrangeNotes } from "./notes.js";
 import { hostKey, partySession, resolveRelay } from "./relay.js";
 import { tell, toast } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
@@ -438,7 +438,7 @@ class LiveSession {
     } = data;
     if (game > this._store.state.session.game) this._startNewGame(game);
     const players = this._store.state.players.players;
-    const notes = this._store.state.session.seatNotes;
+    const { noteSeats, noteTabs } = this._store.state.session;
     // adjust number of players
     if (players.length < gamestate.length) {
       for (let x = players.length; x < gamestate.length; x++) {
@@ -480,7 +480,7 @@ class LiveSession {
         });
       }
     });
-    this._store.commit("session/setSeatNotes", alignNotes(notes, players));
+    arrangeNotes(this._store, { noteSeats, noteTabs });
     if (!isLightweight) {
       this._store.commit("toggleNight", !!isNight);
       this._store.commit("session/setVoteHistoryAllowed", isVoteHistoryAllowed);

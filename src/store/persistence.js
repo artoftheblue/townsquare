@@ -1,25 +1,28 @@
-import { loadNotes } from "./notes.js";
+import { packNotes, unpackNotes } from "./notes.js";
 import { partySession } from "./relay.js";
 import { isNightPhase } from "../phase.js";
 
 const MESSAGE_LIFETIME = 12 * 60 * 60 * 1000;
 
-function saveNotes({ notes, seatNotes }) {
-  if (notes) {
-    localStorage.setItem("notes", notes);
+function saveNotes(session) {
+  if (session.notes) {
+    localStorage.setItem("notes", session.notes);
   } else {
     localStorage.removeItem("notes");
   }
-  if (seatNotes.some(({ text }) => text)) {
-    localStorage.setItem(
-      "seatNotes",
-      JSON.stringify(
-        seatNotes.map(({ name, id, text }) => ({ name, id, text })),
-      ),
-    );
+  if (session.noteTabs.length) {
+    localStorage.setItem("noteTabs", JSON.stringify(packNotes(session)));
   } else {
-    localStorage.removeItem("seatNotes");
+    localStorage.removeItem("noteTabs");
   }
+}
+
+function savedNotes() {
+  const seats = JSON.parse(localStorage.getItem("seatNotes"));
+  if (!seats) return JSON.parse(localStorage.getItem("noteTabs"));
+  localStorage.removeItem("seatNotes");
+  const tabs = seats.map(({ text }, seat) => ({ title: "", seat, text }));
+  return { seats, tabs: tabs.filter(({ text }) => text) };
 }
 
 export default (store) => {
@@ -97,15 +100,11 @@ export default (store) => {
   if (localStorage.getItem("notes")) {
     store.commit("session/setNotes", localStorage.getItem("notes"));
   }
-  if (localStorage.getItem("seatNotes")) {
-    try {
-      store.commit(
-        "session/setSeatNotes",
-        loadNotes(JSON.parse(localStorage.getItem("seatNotes"))),
-      );
-    } catch {
-      localStorage.removeItem("seatNotes");
-    }
+  try {
+    const saved = savedNotes();
+    if (saved) store.commit("session/arrangeNotes", unpackNotes(saved));
+  } catch {
+    localStorage.removeItem("noteTabs");
   }
   if (localStorage.getItem("finale")) {
     try {
@@ -273,7 +272,8 @@ export default (store) => {
         localStorage.setItem("game", payload);
         break;
       case "session/setNotes":
-      case "session/setSeatNotes":
+      case "session/setNoteTabs":
+      case "session/arrangeNotes":
       case "session/clearNotes":
         saveNotes(state.session);
         break;
