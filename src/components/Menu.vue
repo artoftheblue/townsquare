@@ -368,6 +368,17 @@
                 <span class="switch" :class="{ on: !grimoire.isMuted }" />
               </button>
               <button
+                v-if="!session.isSpectator"
+                class="item"
+                role="switch"
+                :aria-checked="grimoire.isSilent"
+                @click="toggleSilent"
+              >
+                <font-awesome-icon class="lead" icon="bell-slash" />
+                <span class="text">Send silently</span>
+                <span class="switch" :class="{ on: grimoire.isSilent }" />
+              </button>
+              <button
                 class="item"
                 role="switch"
                 :aria-checked="!grimoire.isStatic"
@@ -660,6 +671,7 @@ export default {
       "toggleMenu",
       "toggleImageOptIn",
       "toggleMuted",
+      "toggleSilent",
       "toggleNightOrder",
       "toggleStatic",
       "setZoom",

@@ -115,6 +115,7 @@ export default {
     "unseen.length"(count, before) {
       if (count <= before || this.grimoire.isMuted) return;
       const latest = this.unseen[count - 1];
+      if (latest && latest.silent) return;
       (latest && latest.assigned ? cardChime : messageTweet)();
     },
     current(message) {
