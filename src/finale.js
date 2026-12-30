@@ -93,6 +93,7 @@ export function startFinale(store) {
     order,
     revealed: [],
     current: -1,
+    moving: false,
     shown: false,
     count: 0,
     step: "intro",

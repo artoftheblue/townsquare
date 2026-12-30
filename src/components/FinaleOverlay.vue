@@ -30,37 +30,34 @@
         v-if="stage"
         :key="finale.current"
         class="stage"
-        :class="
-          finale.shown
-            ? [stage.role.team, stage.side && `turned-${stage.side}`]
-            : 'waiting'
-        "
+        :class="[
+          stage.role.team,
+          stage.side && `turned-${stage.side}`,
+          { moving: finale.moving },
+        ]"
       >
-        <p class="who">{{ stage.name }}</p>
-        <div class="flip">
-          <Token
-            v-if="finale.shown"
-            :role="stage.role"
-            :alignment="stage.side"
-          />
-          <Token v-else class="face-down" :role="{}" />
+        <div
+          v-if="!finale.shown"
+          ref="flight"
+          class="flight"
+          :style="finale.moving ? flight : null"
+        >
+          <Token :role="stage.role" :alignment="stage.side" />
         </div>
-        <span v-if="finale.shown && stage.side" class="side">
-          {{ stage.side }}
-        </span>
+        <p class="who">
+          <strong>{{ stage.name }}</strong>
+          <span>{{ stage.role.name }}</span>
+        </p>
       </div>
       <button
-        v-if="finale.step === 'done'"
         type="button"
         class="continue"
+        :class="{ advance: finale.step !== 'done' }"
         @click="tap"
       >
-        <span class="keys">Press any key to continue</span>
-        <span class="touch">Tap to continue</span>
+        <span class="keys">Press any key to {{ verb }}</span>
+        <span class="touch">Tap to {{ verb }}</span>
       </button>
-      <div v-else class="controls">
-        <button type="button" class="btn ghost" @click="skip">Skip</button>
-      </div>
     </div>
   </Transition>
 </template>
@@ -71,21 +68,22 @@ import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { seatName } from "../seats.js";
 import { changedSide, sideOf } from "../alignment.js";
-import { paceOf } from "../finale.js";
+import { town } from "../layout.js";
 import { finaleCountdown, fanfare, bell, demonRoar } from "../sound.js";
 
 const INTRO = 800;
 const BEAT = 1000;
 const WINNER = 2800;
-const NAME = 0.4;
-const ROLE = 0.6;
-const LAST_NAME = 0.65;
+const OPENING = 500;
+const HOLD = 0.45;
+const LAST_HOLD = 0.65;
+const FLIGHT = 0.25;
 const DEMON = 2000;
 
 export default {
   components: { Token },
   data() {
-    return { ui, timers: [] };
+    return { ui, flight: null };
   },
   computed: {
     ...mapState(["grimoire"]),
@@ -104,6 +102,9 @@ export default {
         ? "Evil wins"
         : "Good wins";
     },
+    verb() {
+      return this.finale.step === "done" ? "continue" : "advance";
+    },
     stage() {
       const finale = this.finale;
       if (!finale || finale.step !== "reveal" || finale.current < 0) {
@@ -121,15 +122,17 @@ export default {
   watch: {
     "ui.finale.at"(at) {
       this.clear();
+      this.pressed = false;
       if (at) this.run();
     },
     "ui.finale.step"(step) {
-      this.pressed = false;
       if (step === "done") this.doneAt = performance.now();
     },
   },
   created() {
     this.voices = [];
+    this.beats = [];
+    this.timer = null;
     this.pressed = false;
     this.doneAt = 0;
   },
@@ -143,12 +146,12 @@ export default {
     window.removeEventListener("keyup", this.onKeyup, true);
   },
   methods: {
-    later(ms, fn) {
-      this.timers.push(setTimeout(fn, ms));
-    },
     clear() {
-      this.timers.forEach(clearTimeout);
-      this.timers = [];
+      clearTimeout(this.timer);
+      this.beats = [];
+      this.hush();
+    },
+    hush() {
       this.voices.forEach((voice) => voice.stop());
       this.voices = [];
     },
@@ -157,58 +160,108 @@ export default {
       const voice = play();
       if (voice) this.voices.push(voice);
     },
-    run() {
-      const { at, order, winner } = ui.finale;
-      const live = () => ui.finale && ui.finale.at === at;
-      const set = (changes) => live() && Object.assign(ui.finale, changes);
-      const winnerAt = INTRO + 3 * BEAT;
-      const revealAt = winnerAt + WINNER;
-      const beats = [INTRO, INTRO + BEAT, INTRO + 2 * BEAT];
+    set(changes) {
+      Object.assign(ui.finale, changes);
+    },
+    countIn() {
+      const times = [INTRO, INTRO + BEAT, INTRO + 2 * BEAT];
       this.sound(() =>
         finaleCountdown(
-          beats.map((ms) => ms / 1000),
-          (winnerAt - 80) / 1000,
+          times.map((ms) => ms / 1000),
+          (INTRO + 3 * BEAT - 80) / 1000,
         ),
       );
-      this.later(INTRO, () => set({ step: "countdown", count: 3 }));
-      this.later(INTRO + BEAT, () => set({ count: 2 }));
-      this.later(INTRO + 2 * BEAT, () => set({ count: 1 }));
-      this.later(winnerAt, () => {
-        if (set({ step: "winner" })) this.sound(() => fanfare(winner));
-      });
-      this.later(revealAt, () => set({ step: "reveal" }));
-      const pace = paceOf(ui.finale) * 1000;
-      let due = performance.now() + revealAt + 500;
-      const next = (ms, fn) => {
-        due += ms;
-        this.later(Math.max(due - performance.now(), pace * 0.3), fn);
-      };
-      const reveal = (step) => {
-        if (!live()) return;
-        if (step >= order.length) {
-          set({ step: "done", current: -1 });
-          return;
-        }
-        const index = order[step];
-        set({ current: index, shown: false });
-        const isLast = step === order.length - 1;
-        next(pace * (isLast ? LAST_NAME : NAME), () => {
-          const player = this.players[index];
-          set({ shown: true, revealed: order.slice(0, step + 1) });
-          const isDemon = player && player.role.team === "demon";
-          const isEvil = player && sideOf(player) === "evil";
-          this.sound(() =>
-            isDemon ? demonRoar() : bell(isEvil ? "minion" : "townsfolk"),
-          );
-          next(pace * ROLE + (isDemon ? DEMON : 0), () => reveal(step + 1));
-        });
-      };
-      this.later(revealAt + 500, () => reveal(0));
+    },
+    reveal(index, step) {
+      const { order, pace } = ui.finale;
+      const player = this.players[index];
+      const isDemon = !!player && player.role.team === "demon";
+      const isEvil = !!player && sideOf(player) === "evil";
+      const length = pace * 1000;
+      const hold = length * (step === order.length - 1 ? LAST_HOLD : HOLD);
+      const flight = Math.min(Math.max(length * FLIGHT, 250), 900);
+      return [
+        [hold, () => this.set({ current: index, moving: false, shown: false })],
+        [flight, () => this.takeOff(index, flight)],
+        [
+          Math.max(length - hold - flight, length * 0.25) +
+            (isDemon ? DEMON : 0),
+          () => {
+            this.set({
+              moving: true,
+              shown: true,
+              revealed: order.slice(0, step + 1),
+            });
+            this.sound(() =>
+              isDemon ? demonRoar() : bell(isEvil ? "minion" : "townsfolk"),
+            );
+          },
+        ],
+      ];
+    },
+    takeOff(index, duration) {
+      const from =
+        this.$refs.flight && this.$refs.flight.getBoundingClientRect();
+      const seat = town.layout && town.layout.seats[index];
+      if (from && seat) {
+        const x = seat.token.x - (from.left + from.width / 2);
+        const y = seat.token.y - (from.top + from.height / 2);
+        this.flight = {
+          transform: `translate(${x}px, ${y}px) scale(${town.layout.token / from.width})`,
+          transitionDuration: `${duration}ms`,
+        };
+      }
+      this.set({ moving: true });
+    },
+    run() {
+      const { order, winner } = ui.finale;
+      const count = (count) => [
+        BEAT,
+        () => this.set({ step: "countdown", count }),
+      ];
+      this.beats = [
+        [INTRO, () => this.countIn()],
+        count(3),
+        count(2),
+        count(1),
+        [
+          WINNER,
+          () => {
+            this.set({ step: "winner" });
+            this.sound(() => fanfare(winner));
+          },
+        ],
+        [OPENING, () => this.set({ step: "reveal" })],
+        ...order.flatMap(this.reveal),
+        [0, () => this.set({ step: "done", current: -1 })],
+      ];
+      this.due = performance.now();
+      this.play(0);
+    },
+    play(index) {
+      clearTimeout(this.timer);
+      if (!ui.finale || index >= this.beats.length) return;
+      this.beat = index;
+      const [length, begin] = this.beats[index];
+      begin();
+      this.due += length;
+      const wait = Math.max(this.due - performance.now(), length * 0.6);
+      this.timer = setTimeout(() => this.play(index + 1), wait);
+    },
+    advance() {
+      const winner = 4;
+      this.due = performance.now();
+      if (this.beat < winner) {
+        this.hush();
+        this.play(winner);
+      } else {
+        this.play(this.beat + 1);
+      }
     },
     skip() {
       if (!ui.finale) return;
       this.clear();
-      Object.assign(ui.finale, {
+      this.set({
         step: "done",
         current: -1,
         revealed: [...ui.finale.order],
@@ -219,7 +272,11 @@ export default {
       ui.finale = null;
     },
     tap() {
-      if (performance.now() - this.doneAt > 350) this.close();
+      if (ui.finale.step !== "done") {
+        this.advance();
+      } else if (performance.now() - this.doneAt > 350) {
+        this.close();
+      }
     },
     ignoresKey({ key, ctrlKey, metaKey, altKey, target }) {
       return (
@@ -233,15 +290,21 @@ export default {
     },
     onKeydown(event) {
       if (this.ignoresKey(event)) return;
-      this.pressed = ui.finale.step === "done";
+      event.preventDefault();
+      this.pressed = true;
     },
     onKeyup(event) {
       if (this.ignoresKey(event)) return;
       event.stopPropagation();
+      const { pressed } = this;
+      this.pressed = false;
+      if (!pressed) return;
       if (ui.finale.step === "done") {
-        if (this.pressed) this.close();
+        this.close();
       } else if (event.key === "Escape") {
         this.skip();
+      } else {
+        this.advance();
       }
     },
     spark(n) {
@@ -463,24 +526,24 @@ export default {
 
 .stage {
   --glow: white;
-  animation: stage-in 220ms ease-out both;
   position: absolute;
   left: 50%;
   top: calc(50% + 3vmin);
   transform: translate(-50%, -50%);
-  width: clamp(210px, 36vmin, 320px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 20px 24px 18px;
-  border-radius: 24px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(0, 0, 0, 0.78),
-    rgba(0, 0, 0, 0.45) 65%,
-    transparent 75%
-  );
+  width: clamp(150px, 27vmin, 250px);
+  aspect-ratio: 1;
+  &:before {
+    content: "";
+    position: absolute;
+    inset: -30%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgba(0, 0, 0, 0.8),
+      rgba(0, 0, 0, 0.5) 60%,
+      transparent
+    );
+  }
   &.townsfolk {
     --glow: #{$townsfolk};
   }
@@ -507,52 +570,51 @@ export default {
   }
 }
 
-.side {
-  position: absolute;
-  top: 100%;
-  padding: 1px 16px 2px;
-  font-weight: bold;
-  text-transform: capitalize;
-  border-radius: 999px;
-  background: var(--glow);
-}
-
-.who {
-  margin: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(20px, 3.4vmin, 30px);
-  color: white;
-  text-shadow: 0 2px 6px black;
-}
-
-.flip {
-  width: clamp(120px, 21vmin, 200px);
-  perspective: 900px;
+.flight {
+  width: 100%;
+  z-index: 1;
+  transition: transform 500ms cubic-bezier(0.55, 0, 0.3, 1);
   :deep(.token) {
     width: 100%;
-    font-size: 1.1em;
+    font-size: 1.2em;
     cursor: default;
     box-shadow:
       0 0 46px var(--glow),
       0 10px 40px rgba(0, 0, 0, 0.8);
-    animation: token-flip 850ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
-  }
-  :deep(.face-down) {
-    animation: waiting 1.1s ease-in-out infinite alternate;
+    animation: token-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
   }
   :deep(.ability) {
     display: none !important;
   }
 }
 
-.controls {
+.who {
   position: absolute;
-  right: max(16px, 2vw);
-  bottom: max(16px, 3vh);
-  pointer-events: auto;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-shadow: 0 2px 8px black;
+  opacity: 0;
+  transition: opacity 250ms ease 120ms;
+  .moving > & {
+    opacity: 1;
+  }
+  strong {
+    max-width: 130%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(26px, 5vmin, 48px);
+    line-height: 1.15;
+  }
+  span {
+    font-size: clamp(16px, 2.6vmin, 24px);
+    color: color-mix(in srgb, var(--glow) 62%, white);
+  }
 }
 
 .continue {
@@ -585,6 +647,14 @@ export default {
     text-shadow: 0 1px 4px black;
     animation: continue 2.4s 500ms ease-in-out infinite both;
   }
+  &.advance span {
+    top: auto;
+    bottom: max(14px, 3vh);
+  }
+  .step-reveal > & span {
+    top: calc(50% + 3vmin + clamp(150px, 27vmin, 250px) / 2 + 12px);
+    bottom: auto;
+  }
   .touch {
     display: none;
   }
@@ -615,13 +685,6 @@ export default {
 .finale-enter-from,
 .finale-leave-to {
   opacity: 0;
-}
-
-@keyframes stage-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.92);
-  }
 }
 
 @keyframes lead-in {
@@ -731,25 +794,10 @@ export default {
   }
 }
 
-@keyframes token-flip {
-  0% {
-    transform: rotateY(90deg) scale(0.7);
-  }
-  100% {
-    transform: rotateY(0) scale(1);
-  }
-}
-
-@keyframes waiting {
+@keyframes token-in {
   from {
-    box-shadow:
-      0 0 18px rgba(255, 255, 255, 0.35),
-      0 10px 40px rgba(0, 0, 0, 0.8);
-  }
-  to {
-    box-shadow:
-      0 0 52px rgba(255, 255, 255, 0.75),
-      0 10px 40px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    transform: scale(0.4) rotate(-14deg);
   }
 }
 </style>

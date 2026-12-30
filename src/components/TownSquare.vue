@@ -4,7 +4,7 @@
     ref="square"
     class="square"
     :class="{
-      public: grimoire.isPublic,
+      public: grimoire.isPublic && !ui.finale,
       spectator: session.isSpectator,
       vote: session.nomination,
     }"
@@ -123,7 +123,7 @@
 </template>
 
 <script>
-import { askConfirm } from "../ui.js";
+import { askConfirm, ui } from "../ui.js";
 import { mapGetters, mapState } from "vuex";
 import { arrange, pileCorners, town } from "../layout.js";
 import Player from "./Player.vue";
@@ -170,6 +170,7 @@ export default {
   },
   data() {
     return {
+      ui,
       boxes: {},
       hovered: -1,
       selectedPlayer: 0,
