@@ -38,7 +38,7 @@
           ref="text"
           v-model="text"
           spellcheck="false"
-          placeholder="Claims, votes, suspicions…"
+          aria-label="My notes"
         ></textarea>
         <footer>
           <span class="count">{{ lines }}</span>
