@@ -1,49 +1,32 @@
 <template>
   <Modal v-if="modals.role && availableRoles.length" @close="close">
-    <h3>
-      Choose a new character for
-      {{
-        playerIndex >= 0 && players.length
-          ? players[playerIndex].name
-          : "bluffing"
-      }}
-    </h3>
-    <ul v-if="tab === 'editionRoles' || !otherTravelers.size" class="tokens">
-      <li
-        v-for="role in availableRoles"
-        :key="role.id"
-        :class="[role.team]"
-        @click="setRole(role)"
+    <h3>Choose a new character for {{ target }}</h3>
+    <nav v-if="hasTravelers" class="folder-tabs above">
+      <button
+        v-for="item in ['Characters', 'Travelers']"
+        :key="item"
+        :class="{ active: tab === item }"
+        @click="tab = item"
       >
-        <Token :role="role" />
-      </li>
-    </ul>
-    <ul v-if="tab === 'otherTravelers' && otherTravelers.size" class="tokens">
-      <li
-        v-for="role in otherTravelers.values()"
-        :key="role.id"
-        :class="[role.team]"
-        @click="setRole(role)"
+        {{ item }}
+      </button>
+    </nav>
+    <div class="sheet" :class="{ tabbed: hasTravelers }">
+      <ul
+        v-for="(group, index) in groups"
+        :key="tab + index"
+        class="tokens"
+        :data-group="index"
       >
-        <Token :role="role" />
-      </li>
-    </ul>
-    <div
-      v-if="playerIndex >= 0 && otherTravelers.size && !session.isSpectator"
-      class="button-group"
-    >
-      <span
-        class="button"
-        :class="{ townsfolk: tab === 'editionRoles' }"
-        @click="tab = 'editionRoles'"
-        >Edition Roles</span
-      >
-      <span
-        class="button"
-        :class="{ townsfolk: tab === 'otherTravelers' }"
-        @click="tab = 'otherTravelers'"
-        >Other Travelers</span
-      >
+        <li
+          v-for="role in group"
+          :key="role.id"
+          :class="[role.team]"
+          @click="setRole(role)"
+        >
+          <Token :role="role" />
+        </li>
+      </ul>
     </div>
   </Modal>
 </template>
@@ -52,26 +35,46 @@
 import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
 import Token from "../Token.vue";
+import { seatName } from "../../seats.js";
 
 export default {
   components: { Token, Modal },
   props: { playerIndex: { type: [Number, String], default: undefined } },
   computed: {
+    target() {
+      const player = this.players[this.playerIndex];
+      return player ? seatName(player, this.playerIndex) : "bluffing";
+    },
     availableRoles() {
-      const availableRoles = [];
-      const players = this.$store.state.players.players;
-      this.$store.state.roles.forEach((role) => {
-        // don't show bluff roles that are already assigned to players
-        if (
-          this.playerIndex >= 0 ||
-          (this.playerIndex < 0 &&
-            !players.some((player) => player.role.id === role.id))
-        ) {
-          availableRoles.push(role);
-        }
-      });
-      availableRoles.push({});
-      return availableRoles;
+      const isBluff = this.playerIndex < 0;
+      const isTaken = ({ id }) =>
+        this.players.some((player) => player.role.id === id);
+      return [
+        ...[...this.roles.values()].filter(
+          (role) => role.team !== "traveler" && !(isBluff && isTaken(role)),
+        ),
+        {},
+      ];
+    },
+    travelers() {
+      const own = [...this.roles.values()].filter(
+        ({ team }) => team === "traveler",
+      );
+      return [own, [...this.otherTravelers.values()]].filter(
+        ({ length }) => length,
+      );
+    },
+    hasTravelers() {
+      return (
+        this.playerIndex >= 0 &&
+        !this.session.isSpectator &&
+        this.travelers.length > 0
+      );
+    },
+    groups() {
+      return this.hasTravelers && this.tab === "Travelers"
+        ? this.travelers
+        : [this.availableRoles];
     },
     ...mapState(["modals", "roles", "session"]),
     ...mapState("players", ["players"]),
@@ -79,7 +82,7 @@ export default {
   },
   data() {
     return {
-      tab: "editionRoles",
+      tab: "Characters",
     };
   },
   methods: {
@@ -100,11 +103,11 @@ export default {
           value: role,
         });
       }
-      this.tab = "editionRoles";
+      this.tab = "Characters";
       this.$store.commit("toggleModal", "role");
     },
     close() {
-      this.tab = "editionRoles";
+      this.tab = "Characters";
       this.toggleModal("role");
     },
     ...mapMutations(["toggleModal"]),
@@ -152,8 +155,21 @@ ul.tokens li {
   }
 }
 
-#townsquare.spectator ul.tokens li.traveler {
-  display: none;
+.folder-tabs {
+  --sheet: #1b1b23;
+  --edge: rgba(255, 255, 255, 0.2);
+  padding: 8px 0 0 12px;
+}
+
+.sheet.tabbed {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: #1b1b23;
+}
+
+ul.tokens + ul.tokens {
+  margin: 0 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 @media screen and (max-width: 767.98px), (max-height: 499.98px) {

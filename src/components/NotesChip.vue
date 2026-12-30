@@ -92,7 +92,7 @@
               </div>
             </div>
           </form>
-          <template v-else>
+          <div v-else class="sheet">
             <div class="page paper" :class="{ numbered }">
               <div v-if="numbered" class="numbers" aria-hidden="true">
                 <div ref="numbers">
@@ -112,6 +112,17 @@
                 @input="write($event.target.value)"
                 @scroll="alignNumbers"
               ></textarea>
+              <button
+                v-if="tab.key || tab.text.trim()"
+                ref="trash"
+                type="button"
+                class="trash"
+                :title="tab.key ? 'Delete tab' : 'Clear'"
+                :aria-label="tab.key ? 'Delete tab' : 'Clear'"
+                @click="tab.key ? remove() : clear()"
+              >
+                <font-awesome-icon icon="trash-can" />
+              </button>
             </div>
             <button
               type="button"
@@ -122,29 +133,8 @@
               @mousedown.prevent
               @click="toggleNumbers"
             ></button>
-          </template>
+          </div>
         </div>
-        <footer :class="{ hidden: isAdding }">
-          <button
-            v-if="tab.key"
-            class="btn ghost"
-            type="button"
-            @click="remove"
-          >
-            <font-awesome-icon icon="trash-can" />
-            Delete tab
-          </button>
-          <button
-            v-else
-            class="btn ghost"
-            :disabled="!tab.text.trim()"
-            type="button"
-            @click="clear"
-          >
-            <font-awesome-icon icon="trash-can" />
-            Clear
-          </button>
-        </footer>
       </div>
     </Transition>
   </div>
@@ -244,8 +234,12 @@ export default {
       }
     },
     alignNumbers() {
-      const { text, numbers } = this.$refs;
-      if (!text || !numbers) return;
+      const { text, numbers, trash } = this.$refs;
+      if (!text) return;
+      if (trash) {
+        trash.style.right = `${text.offsetWidth - text.clientWidth + 5}px`;
+      }
+      if (!numbers) return;
       numbers.style.width = `${text.clientWidth}px`;
       numbers.style.transform = `translateY(${-text.scrollTop}px)`;
     },
@@ -412,7 +406,6 @@ export default {
 }
 
 .book {
-  --side: 132px;
   position: relative;
   display: flex;
   height: min(48vh, 400px);
@@ -423,20 +416,21 @@ export default {
   flex: none;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-end;
   gap: 4px;
-  width: var(--side);
+  max-width: 132px;
   margin-right: -1px;
   padding-top: 8px;
   z-index: 1;
   button {
     flex: none;
+    max-width: 100%;
     font: inherit;
     font-size: 0.82em;
     line-height: 1.3;
     color: rgba(255, 255, 255, 0.6);
     padding: 5px 10px;
-    border: 1px solid transparent;
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-right-color: var(--line);
     border-radius: 8px 0 0 8px;
     background: none;
@@ -454,10 +448,16 @@ export default {
   }
 }
 
+.side .add {
+  padding: 5px 8px;
+}
+
 .tabs {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 4px;
+  max-width: 100%;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -468,6 +468,12 @@ export default {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+
+.sheet {
+  position: relative;
+  flex: 1;
+  min-width: 0;
 }
 
 .page {
@@ -481,12 +487,13 @@ export default {
 
 .paper {
   position: relative;
+  height: 100%;
   overflow: hidden;
   font-size: max(16px, 0.9em);
   line-height: 1.45;
   textarea,
   .numbers p {
-    padding: 0 12px;
+    padding: 0 38px 0 12px;
   }
   &.numbered textarea,
   &.numbered .numbers p {
@@ -506,6 +513,29 @@ export default {
     background: none;
     white-space: pre-wrap;
     overflow-wrap: break-word;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  }
+}
+
+.trash {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font: inherit;
+  font-size: 17px;
+  color: #ff5252;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  &:hover,
+  &:focus-visible {
+    background: rgba(255, 82, 82, 0.2);
+    outline: none;
   }
 }
 
@@ -541,7 +571,7 @@ export default {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--side) - 7px);
+  left: -7px;
   width: 13px;
   padding: 0;
   border: 0;
@@ -633,18 +663,6 @@ export default {
   }
 }
 
-footer {
-  display: flex;
-  justify-content: flex-end;
-  &.hidden {
-    visibility: hidden;
-  }
-  .btn {
-    font-size: 0.8em;
-    padding: 4px 12px;
-  }
-}
-
 .pop-enter-active,
 .pop-leave-active {
   transition:
@@ -665,8 +683,10 @@ footer {
     padding: 12px;
   }
   .book {
-    --side: 104px;
-    height: 44dvh;
+    height: 48dvh;
+  }
+  .side {
+    max-width: 104px;
   }
 }
 
@@ -692,8 +712,11 @@ footer {
   .names button {
     min-height: 40px;
   }
+  .side .add {
+    width: 40px;
+  }
   .divider {
-    left: calc(var(--side) - 12px);
+    left: -12px;
     width: 23px;
     &:after {
       inset: 8px 10px;

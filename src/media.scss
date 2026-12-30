@@ -52,9 +52,13 @@
       min-height: 42px;
     }
     .btn.icon,
-    .stepper button {
+    .custom .back {
       width: 42px;
       height: 42px;
+    }
+    .timer-panel .centre,
+    .composer .presets input {
+      min-height: 42px;
     }
     .player > .name:before {
       content: "";

@@ -193,8 +193,8 @@ export default (store) => {
         }
         break;
       case "setZoom":
-        if (payload !== 0) {
-          localStorage.setItem("zoom", payload);
+        if (state.grimoire.zoom) {
+          localStorage.setItem("zoom", state.grimoire.zoom);
         } else {
           localStorage.removeItem("zoom");
         }

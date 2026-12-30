@@ -1,5 +1,5 @@
 <template>
-  <div id="vote" :style="centreStyle">
+  <div id="vote" ref="figure" :style="centreStyle">
     <div class="arrows">
       <span class="nominee" :style="nomineeStyle"></span>
       <span class="nominator" :style="nominatorStyle"></span>
@@ -22,23 +22,15 @@
           class="speed"
         >
           <span>Time per player</span>
-          <span class="stepper">
-            <button
-              aria-label="Less time"
-              @pointerdown.prevent="holdSpeed(-100)"
-              @click="$event.detail === 0 && setVotingSpeed(-100)"
-            >
-              <font-awesome-icon icon="minus" />
-            </button>
-            <output>{{ speedLabel }}s</output>
-            <button
-              aria-label="More time"
-              @pointerdown.prevent="holdSpeed(100)"
-              @click="$event.detail === 0 && setVotingSpeed(100)"
-            >
-              <font-awesome-icon icon="plus" />
-            </button>
-          </span>
+          <RangeSlider
+            :model-value="session.votingSpeed / 1000"
+            :min="0.5"
+            :max="6"
+            :step="0.1"
+            label="Time per player"
+            @update:model-value="setVotingSpeed"
+          />
+          <output>{{ speedLabel }} s</output>
         </div>
         <div class="actions">
           <template v-if="!session.isVoteInProgress">
@@ -124,9 +116,13 @@
 import { mapGetters, mapState } from "vuex";
 import { seatName } from "../seats.js";
 import { offCentre, town } from "../layout.js";
+import RangeSlider from "./RangeSlider.vue";
 import countdownSound from "../assets/sounds/countdown.mp3";
 
+const edges = ({ left, top, right, bottom }) => ({ left, top, right, bottom });
+
 export default {
+  components: { RangeSlider },
   computed: {
     ...mapState("players", ["players"]),
     ...mapState(["session", "grimoire"]),
@@ -229,11 +225,10 @@ export default {
       ghosts: [],
       spent: [],
       voteTimer: null,
-      holdTimer: null,
-      holdRepeat: null,
     };
   },
   watch: {
+    centreStyle: { flush: "post", handler: "measure" },
     isTallied(isTallied) {
       const { session, nominee, players } = this;
       if (session.isSpectator || !session.nomination) return;
@@ -257,14 +252,15 @@ export default {
   mounted() {
     this.observer = new ResizeObserver(this.measure);
     this.observer.observe(this.$refs.overlay);
+    this.observer.observe(this.$refs.figure);
     window.addEventListener("resize", this.measure);
   },
   beforeUnmount() {
-    this.releaseSpeed();
     this.observer.disconnect();
     window.removeEventListener("resize", this.measure);
     town.votePanel = 0;
     town.voteBox = null;
+    town.figure = null;
   },
   methods: {
     measure() {
@@ -273,14 +269,10 @@ export default {
       const isDocked = getComputedStyle(overlay).position === "fixed";
       const box = overlay.getBoundingClientRect();
       town.votePanel = isDocked ? overlay.offsetHeight + 16 : 0;
-      town.voteBox = isDocked
-        ? null
-        : {
-            left: box.left,
-            top: box.top,
-            right: box.right,
-            bottom: box.bottom,
-          };
+      town.voteBox = isDocked ? null : edges(box);
+      town.figure = isDocked
+        ? edges(this.$refs.figure.getBoundingClientRect())
+        : null;
     },
     angleOf(position) {
       const count = this.players.length;
@@ -348,30 +340,21 @@ export default {
         this.$store.commit("session/voteSync", [index, vote]);
       }
     },
-    holdSpeed(diff) {
-      this.releaseSpeed();
-      this.setVotingSpeed(diff);
-      this.holdTimer = setTimeout(() => {
-        this.holdRepeat = setInterval(() => this.setVotingSpeed(diff), 90);
-      }, 400);
-      window.addEventListener("pointerup", this.releaseSpeed, { once: true });
-      window.addEventListener("pointercancel", this.releaseSpeed, {
-        once: true,
-      });
+    setVotingSpeed(seconds) {
+      this.$store.commit(
+        "session/setVotingSpeed",
+        Math.round(seconds * 10) * 100,
+      );
     },
-    releaseSpeed() {
-      clearTimeout(this.holdTimer);
-      clearInterval(this.holdRepeat);
-      this.holdTimer = null;
-      this.holdRepeat = null;
-    },
-    setVotingSpeed(diff) {
-      const speed = Math.round(this.session.votingSpeed + diff);
-      if (speed > 0) {
-        this.$store.commit("session/setVotingSpeed", speed);
+    toggleRun() {
+      if (!this.session.isVoteInProgress) {
+        this.start();
+      } else if (this.session.lockedVote) {
+        this.pause();
       }
     },
     toggleMarked() {
+      if (this.nominee.role.team === "traveler") return;
       this.$store.commit(
         "session/setMarkedPlayer",
         this.isMarked ? -1 : this.session.nomination[1],
@@ -457,8 +440,14 @@ export default {
     align-items: center;
     gap: 8px;
     font-size: 0.8em;
-    .stepper button {
-      background: rgba(14, 14, 20, 0.85);
+    span,
+    output {
+      flex: none;
+    }
+    output {
+      min-width: 2.6em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
   }
 

@@ -4,6 +4,7 @@ import persistence from "./persistence";
 import socket from "./socket";
 import players from "./modules/players";
 import session from "./modules/session";
+import { clamp, ZOOM } from "../layout.js";
 import editionJSON from "../editions.json";
 import rolesJSON from "../roles.json";
 import fabledJSON from "../fabled.json";
@@ -120,6 +121,7 @@ export default createStore({
       reminder: false,
       role: false,
       roles: false,
+      shortcuts: false,
       voteHistory: false,
     },
     edition: editionJSONbyId.get("tb"),
@@ -167,7 +169,9 @@ export default createStore({
     rolesJSONbyId: () => rolesJSONbyId,
   },
   mutations: {
-    setZoom: set("zoom"),
+    setZoom({ grimoire }, zoom) {
+      grimoire.zoom = clamp(Number(zoom) || 0, ZOOM.min, ZOOM.max);
+    },
     setBackground: set("background"),
     toggleMuted: toggle("isMuted"),
     toggleSilent: toggle("isSilent"),

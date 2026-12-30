@@ -31,19 +31,18 @@
           type="text"
           :placeholder="ui.dialog.placeholder"
         />
-        <div v-if="ui.dialog.stepper" class="setting">
-          <span>{{ ui.dialog.stepper.label }}</span>
-          <span class="stepper">
-            <button type="button" aria-label="Less" @click="nudge(-1)">
-              <font-awesome-icon icon="minus" />
-            </button>
-            <output>
-              {{ ui.dialog.stepper.value }} {{ ui.dialog.stepper.unit }}
-            </output>
-            <button type="button" aria-label="More" @click="nudge(1)">
-              <font-awesome-icon icon="plus" />
-            </button>
-          </span>
+        <div v-if="ui.dialog.slider" class="setting">
+          <span>{{ ui.dialog.slider.label }}</span>
+          <RangeSlider
+            v-model="ui.dialog.slider.value"
+            :min="ui.dialog.slider.min"
+            :max="ui.dialog.slider.max"
+            :step="ui.dialog.slider.step"
+            :label="ui.dialog.slider.label"
+          />
+          <output>
+            {{ ui.dialog.slider.value }} {{ ui.dialog.slider.unit }}
+          </output>
         </div>
         <div class="actions">
           <button
@@ -84,8 +83,10 @@
 
 <script>
 import { ui, closeDialog } from "../ui.js";
+import RangeSlider from "./RangeSlider.vue";
 
 export default {
+  components: { RangeSlider },
   data() {
     return { ui, value: "" };
   },
@@ -110,11 +111,6 @@ export default {
     submit() {
       if (this.ui.dialog.choices) return;
       closeDialog(this.ui.dialog.input ? this.value : true);
-    },
-    nudge(direction) {
-      const { stepper } = this.ui.dialog;
-      const value = stepper.value + direction * stepper.step;
-      stepper.value = Math.min(stepper.max, Math.max(stepper.min, value));
     },
     choose(value) {
       closeDialog(value);
@@ -161,7 +157,7 @@ export default {
     line-height: 1.35;
   }
 
-  input,
+  input[type="text"],
   textarea {
     width: 100%;
     font: inherit;
@@ -181,13 +177,16 @@ export default {
   .setting {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
-  }
-
-  .stepper button {
-    width: 36px;
-    height: 36px;
+    span {
+      flex: none;
+    }
+    output {
+      flex: none;
+      min-width: 3em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   .actions {

@@ -5,11 +5,15 @@ const SIDE_BAR = 56;
 const SHORT_SCREEN = 500;
 const NAME_SIZE = 27.6;
 
+export const ZOOM = { min: -5, max: 5, step: 0.5 };
+
 export const town = reactive({
   width: window.innerWidth,
   height: window.innerHeight,
   votePanel: 0,
   voteBox: null,
+  infoBox: null,
+  figure: null,
   layout: null,
   target: -1,
 });
@@ -22,7 +26,7 @@ export function offCentre() {
   return { marginLeft: `${x * 2}px`, marginTop: `${y * 2}px` };
 }
 
-const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+export const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 const shareOf = (count) =>
   count < 7 ? 18 : count <= 10 ? 16 : count <= 15 ? 14 : 12;
@@ -74,7 +78,7 @@ function isCrowded(seats, token) {
 
 export function arrange({ width, height, count, zoom, bottom, left }) {
   const share = shareOf(count);
-  const scale = (share + zoom) / share;
+  const scale = 1 + zoom / 10;
   const upright = height > width;
   const short = height < SHORT_SCREEN;
   const area = { left: 0, top: 0, right: width, bottom: height };
@@ -117,7 +121,7 @@ export function arrange({ width, height, count, zoom, bottom, left }) {
   } else {
     const padding = width < 992 ? 10 : 20;
     const size = Math.min(width, height) - padding * 2;
-    token = ((share + zoom) / 100) * size;
+    token = (share / 100) * scale * size;
     const radius = (size - token - nameHeight(token)) / 2;
     ring = trace(radius, radius, count);
   }
@@ -311,4 +315,97 @@ let lastId = 0;
 export function reminderId() {
   lastId = Math.max(Date.now(), lastId + 1);
   return lastId;
+}
+
+const CLOCK_SHAPE = 0.42;
+const CLOCK_SIZES = [
+  380, 340, 300, 260, 230, 200, 176, 154, 134, 116, 100, 88, 76,
+];
+const CLOCK_SIDES = [
+  { x: 0, y: -1, angle: 0, worth: 1 },
+  { x: 0, y: 1, angle: 180, worth: 1 },
+  { x: -1, y: 0, angle: 270, worth: 0.6 },
+  { x: 1, y: 0, angle: 90, worth: 0.6 },
+];
+
+function clockFit({ centre, seats }, taken, side) {
+  const reach = Math.max(
+    ...seats.map(({ x, y }) =>
+      side.x ? Math.abs(x - centre.x) : Math.abs(y - centre.y),
+    ),
+    0,
+  );
+  for (const width of CLOCK_SIZES) {
+    const height = width * CLOCK_SHAPE;
+    for (let step = 0; step <= reach; step += 5) {
+      const x = centre.x + side.x * step;
+      const y = centre.y + side.y * step;
+      const isFree = taken.every(
+        (box) =>
+          box.right <= x - width / 2 ||
+          box.left >= x + width / 2 ||
+          box.bottom <= y - height / 2 ||
+          box.top >= y + height / 2,
+      );
+      if (isFree) return { x, y, width, height };
+    }
+  }
+  return null;
+}
+
+export function clockSpot(layout, blocked, pointing = []) {
+  if (!layout) return null;
+  const { centre, seats, token } = layout;
+  const gap = token * 0.12;
+  const taken = [
+    ...blocked,
+    ...seats.flatMap((seat) => [
+      {
+        left: seat.token.x - token / 2 - gap,
+        right: seat.token.x + token / 2 + gap,
+        top: seat.token.y - token / 2 - gap,
+        bottom: seat.token.y + token / 2 + gap,
+      },
+      seat.name,
+    ]),
+  ];
+  const isCrossed = ({ angle }) =>
+    pointing.some((index) => {
+      const turn = Math.abs((seats[index] ? seats[index].angle : 0) - angle);
+      return Math.min(turn, 360 - turn) < 40;
+    });
+  const spots = CLOCK_SIDES.map((side) => {
+    const spot = clockFit(layout, taken, side);
+    const share = side.worth * (isCrossed(side) ? 0.65 : 1);
+    return spot && { spot, worth: spot.width * share };
+  })
+    .filter(Boolean)
+    .sort((a, b) => b.worth - a.worth);
+  if (spots.length) return spots[0].spot;
+  const width = CLOCK_SIZES[CLOCK_SIZES.length - 1];
+  return { x: centre.x, y: centre.y, width, height: width * CLOCK_SHAPE };
+}
+
+export const isShort = ({ height }) => height < SHORT_SCREEN;
+
+export function roomBelow(layout, top) {
+  const { centre, seats, token } = layout;
+  const beside = seats.filter(
+    (seat) => seat.top < top + 92 && seat.name.bottom > top,
+  );
+  const room = beside.map(({ x }) => Math.abs(x - centre.x) - token * 0.5 - 6);
+  return 2 * Math.max(67, Math.min(layout.width / 2 - 8, ...room));
+}
+
+export function roomBeside(layout, left) {
+  const { centre, seats, token } = layout;
+  const edges = seats
+    .filter(
+      (seat) =>
+        seat.x > centre.x &&
+        seat.top < centre.y + 48 &&
+        seat.name.bottom > centre.y - 48,
+    )
+    .map(({ x }) => x - token * 0.6);
+  return Math.max(90, Math.min(layout.width, ...edges) - left - 8);
 }
