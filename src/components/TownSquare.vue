@@ -25,8 +25,11 @@
             swap: swap > -1,
             move: move > -1,
             nominate: nominate > -1,
+            'pile-right': corners[index].side > 0,
           }"
           @trigger="handleTrigger(index, $event)"
+          @pointerenter="hovered = index"
+          @pointerleave="hovered = -1"
         ></Player>
       </ul>
 
@@ -34,6 +37,8 @@
         v-if="players.length"
         :layout="layout"
         :blocked="blocked"
+        :corners="corners"
+        :hovered="hovered"
       ></ReminderLayer>
     </div>
 
@@ -120,7 +125,7 @@
 <script>
 import { askConfirm } from "../ui.js";
 import { mapGetters, mapState } from "vuex";
-import { arrange, town } from "../layout.js";
+import { arrange, pileCorners, town } from "../layout.js";
 import Player from "./Player.vue";
 import ReminderLayer from "./ReminderLayer.vue";
 import Token from "./Token.vue";
@@ -156,6 +161,9 @@ export default {
         left: bluffs ? bluffs.right : 0,
       });
     },
+    corners() {
+      return pileCorners(this.layout, this.blocked);
+    },
     blocked() {
       return [...Object.values(this.boxes), town.voteBox].filter(Boolean);
     },
@@ -163,6 +171,7 @@ export default {
   data() {
     return {
       boxes: {},
+      hovered: -1,
       selectedPlayer: 0,
       bluffSize: 3,
       swap: -1,

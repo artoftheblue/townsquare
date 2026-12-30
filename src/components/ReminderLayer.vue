@@ -1,5 +1,18 @@
 <template>
-  <div class="reminder-layer" :style="{ '--reminder': `${layout.reminder}px` }">
+  <div
+    class="reminder-layer"
+    :style="{
+      '--reminder': `${layout.reminder}px`,
+      '--fan': layout.fan / layout.reminder,
+    }"
+  >
+    <div
+      v-if="opened >= 0 && !drag"
+      class="hold"
+      :style="holdStyle"
+      @pointerenter="enter(opened, $event)"
+      @pointerleave="leave"
+    ></div>
     <TransitionGroup name="reminder">
       <div
         v-for="item in items"
@@ -9,10 +22,15 @@
           item.reminder.role,
           {
             dragged: drag && drag.moved && drag.key === item.key,
+            fanned: opened === item.seat,
+            under: places.get(item.key).isUnder,
+            raised: hovered === item.seat,
             open: open === item.key,
           },
         ]"
         :style="placeOf(item)"
+        @pointerenter="enter(item.seat, $event)"
+        @pointerleave="leave"
         @pointerdown="grab(item, $event)"
         @pointermove="move"
         @pointerup="release"
@@ -39,24 +57,20 @@
 
 <script>
 import { mapState } from "vuex";
-import {
-  isOnSeat,
-  nearestSeat,
-  placeReminders,
-  reminderId,
-  toPin,
-  town,
-} from "../layout.js";
+import { fanOut, nearestSeat, pileUp, reminderId, town } from "../layout.js";
 
 const THRESHOLD = 6;
+const LINGER = 220;
 
 export default {
   props: {
     layout: { type: Object, required: true },
     blocked: { type: Array, required: true },
+    corners: { type: Array, required: true },
+    hovered: { type: Number, default: -1 },
   },
   data() {
-    return { drag: null, open: null };
+    return { drag: null, open: null, opened: -1, leaving: null };
   },
   computed: {
     ...mapState(["grimoire"]),
@@ -65,34 +79,65 @@ export default {
       return this.players
         .slice(0, this.layout.seats.length)
         .flatMap((player, seat) =>
-          (player.reminders || []).map((reminder, index) => ({
-            key:
-              reminder.id ||
-              `${seat} ${reminder.role} ${reminder.name} ${index}`,
-            order: reminder.order || 0,
-            pin: reminder.pin,
-            reminder,
-            player,
-            seat,
-          })),
+          (player.reminders || [])
+            .map((reminder, index) => ({
+              key:
+                reminder.id ||
+                `${seat} ${reminder.role} ${reminder.name} ${index}`,
+              order: reminder.order || 0,
+              reminder,
+              player,
+              seat,
+            }))
+            .sort((a, b) => a.order - b.order),
         );
     },
     places() {
-      return placeReminders(this.layout, this.items, this.blocked);
+      const places = new Map();
+      this.corners.forEach((corner, seat) => {
+        const pile = this.items.filter((item) => item.seat === seat);
+        if (!pile.length) return;
+        const isOpen = seat === this.opened;
+        const spots = isOpen
+          ? fanOut(this.layout, seat, corner, pile.length, this.blocked)
+          : pileUp(corner, pile.length);
+        pile.forEach((item, index) =>
+          places.set(item.key, {
+            ...spots[index],
+            isUnder: !isOpen && index < pile.length - 1,
+          }),
+        );
+      });
+      return places;
+    },
+    holdStyle() {
+      const { top, bottom } = this.corners[this.opened];
+      const size =
+        this.layout.reminder + Math.hypot(bottom.x - top.x, bottom.y - top.y);
+      return {
+        left: `${(top.x + bottom.x) / 2}px`,
+        top: `${(top.y + bottom.y) / 2}px`,
+        width: `${size}px`,
+        height: `${size}px`,
+      };
     },
   },
   watch: {
-    open(open) {
-      const action = open ? "addEventListener" : "removeEventListener";
+    opened(seat) {
+      const action = seat < 0 ? "removeEventListener" : "addEventListener";
       document[action]("pointerdown", this.closeOnOutside, true);
     },
     "grimoire.isPublic"() {
       this.stop();
-      this.open = null;
+      this.close();
+    },
+    "players.length"() {
+      this.close();
     },
   },
   beforeUnmount() {
     this.stop();
+    clearTimeout(this.leaving);
     document.removeEventListener("pointerdown", this.closeOnOutside, true);
   },
   methods: {
@@ -110,7 +155,34 @@ export default {
         : this.$iconUrl(imageAlt || role);
     },
     closeOnOutside({ target }) {
-      if (!target.closest(".reminder-layer .reminder.open")) this.open = null;
+      if (!target.closest(".reminder-layer .reminder")) this.close();
+    },
+    close() {
+      clearTimeout(this.leaving);
+      this.opened = -1;
+      this.open = null;
+    },
+    enter(seat, { pointerType }) {
+      if (pointerType !== "mouse" || this.drag) return;
+      clearTimeout(this.leaving);
+      this.opened = seat;
+    },
+    leave({ pointerType }) {
+      if (pointerType !== "mouse" || this.drag) return;
+      clearTimeout(this.leaving);
+      this.leaving = setTimeout(this.close, LINGER);
+    },
+    tap({ key, seat }) {
+      const isAlone =
+        this.items.filter((item) => item.seat === seat).length < 2;
+      if (this.opened !== seat) {
+        this.opened = seat;
+        this.open = isAlone ? key : null;
+      } else if (isAlone) {
+        this.close();
+      } else {
+        this.open = this.open === key ? null : key;
+      }
     },
     grab(item, event) {
       if (event.button || this.drag) return;
@@ -134,9 +206,9 @@ export default {
         const away = Math.hypot(clientX - drag.start.x, clientY - drag.start.y);
         if (away < THRESHOLD) return;
         drag.moved = true;
-        this.open = null;
+        this.close();
       }
-      const half = layout.reminder / 2;
+      const half = layout.fan / 2;
       drag.x = Math.max(
         half,
         Math.min(clientX - drag.from.x, layout.width - half),
@@ -153,7 +225,7 @@ export default {
       if (drag.moved) {
         this.drop(drag);
       } else if (pointerType !== "mouse") {
-        this.open = this.open === drag.key ? null : drag.key;
+        this.tap(drag.item);
       }
       this.stop();
     },
@@ -163,32 +235,19 @@ export default {
     },
     drop({ item, x, y }) {
       const { layout, players } = this;
-      const seat = nearestSeat(layout, { x, y });
-      const to = players[seat];
+      const to = players[nearestSeat(layout, { x, y })];
       const from = item.player;
-      if (!to || !players.includes(from)) return;
-      const reminder = {
-        ...item.reminder,
-        id: item.reminder.id || reminderId(),
-        order: to === from ? item.order : reminderId(),
-        pin: isOnSeat(layout, seat, { x, y })
-          ? undefined
-          : toPin(layout, seat, { x, y }),
-      };
-      if (to === from) {
-        this.update(
-          from,
-          from.reminders.map((other) =>
-            other === item.reminder ? reminder : other,
-          ),
-        );
-      } else {
-        this.update(
-          from,
-          from.reminders.filter((other) => other !== item.reminder),
-        );
-        this.update(to, [...(to.reminders || []), reminder]);
-      }
+      if (!to || to === from || !players.includes(from)) return;
+      const { reminder } = item;
+      const id = reminderId();
+      this.update(
+        from,
+        from.reminders.filter((other) => other !== reminder),
+      );
+      this.update(to, [
+        ...(to.reminders || []),
+        { ...reminder, id: reminder.id || id, order: id, pin: undefined },
+      ]);
     },
     remove({ player, reminder }) {
       this.open = null;
@@ -212,12 +271,20 @@ export default {
 .reminder-layer {
   position: absolute;
   inset: 0;
-  z-index: 22;
   pointer-events: none;
+}
+
+.hold {
+  position: absolute;
+  z-index: 27;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
 }
 
 .reminder {
   position: absolute;
+  z-index: 22;
   width: var(--reminder);
   height: var(--reminder);
   margin: calc(var(--reminder) / -2) 0 0 calc(var(--reminder) / -2);
@@ -238,21 +305,35 @@ export default {
     transform 160ms ease-out,
     opacity 160ms;
 
+  &.raised {
+    z-index: 26;
+  }
+
+  &.fanned {
+    z-index: 28;
+    transform: scale(var(--fan));
+    &:before {
+      content: "";
+      position: absolute;
+      inset: -12%;
+      border-radius: 50%;
+    }
+    &:hover {
+      z-index: 29;
+    }
+  }
+
   &.dragged {
-    z-index: 3;
+    z-index: 30;
     cursor: grabbing;
-    transform: scale(1.2);
+    transform: scale(calc(var(--fan) * 1.1));
     box-shadow: 0 10px 22px rgba(0, 0, 0, 0.7);
     transition: transform 160ms ease-out;
   }
 
   &.open {
-    z-index: 2;
-    transform: scale(1.7);
-  }
-
-  &:hover {
-    z-index: 1;
+    z-index: 29;
+    transform: scale(calc(var(--fan) * 1.2));
   }
 
   #townsquare.public & {
@@ -284,6 +365,15 @@ export default {
     0 -1px 1px #f6dfbd,
     1px 0 1px #f6dfbd,
     -1px 0 1px #f6dfbd;
+}
+
+.under > .icon,
+.under > .text {
+  opacity: 0;
+}
+.icon,
+.text {
+  transition: opacity 160ms;
 }
 
 .reminder.custom {

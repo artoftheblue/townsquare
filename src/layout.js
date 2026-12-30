@@ -131,6 +131,7 @@ export function arrange({ width, height, count, zoom, bottom, left }) {
     compact: upright || short,
     nameSize: nameSize(token),
     reminder: Math.max(token * 0.5, Math.min(36, token * 0.8)),
+    fan: Math.max(token * 0.5, 60),
     seats: ring.map(({ x, y, angle }) => ({
       angle,
       x: centre.x + x,
@@ -157,16 +158,9 @@ function overlapBox(point, radius, box) {
   return Math.max(0, radius - Math.hypot(point.x - x, point.y - y));
 }
 
-const axes = (layout, seat) => {
-  const x = seat.x - layout.centre.x;
-  const y = seat.y - layout.centre.y;
-  const length = Math.hypot(x, y) || 1;
-  return { x: x / length, y: y / length };
-};
-
-const inside = ({ width, height, reminder }, { x, y }) => ({
-  x: clamp(x, reminder / 2 + 2, width - reminder / 2 - 2),
-  y: clamp(y, reminder / 2 + 2, height - reminder / 2 - 2),
+const inside = ({ width, height }, { x, y }, size) => ({
+  x: clamp(x, size / 2 + 2, width - size / 2 - 2),
+  y: clamp(y, size / 2 + 2, height - size / 2 - 2),
 });
 
 export function nearestSeat(layout, point) {
@@ -182,119 +176,134 @@ export function nearestSeat(layout, point) {
   return best;
 }
 
-export function isOnSeat(layout, index, point) {
-  const seat = layout.seats[index];
-  return (
-    overlapCircle(point, seat.token, layout.token / 2) > 0 ||
-    overlapBox(point, 1, seat.name) > 0
+const CORNERS = [42, 58].map((degrees) => (degrees * Math.PI) / 180);
+const PILE = 0.45;
+const PEEK = 0.16;
+
+const middleOf = ({ left, right, top, bottom }) => {
+  const edge = (right - left) * 0.22;
+  return { left: left + edge, right: right - edge, top, bottom };
+};
+
+function cornerOf(layout, seat, side, turn) {
+  const { token, reminder } = layout;
+  const x = side * Math.sin(turn);
+  const y = -Math.cos(turn);
+  const away = token / 2 + reminder * 0.12;
+  const top = inside(
+    layout,
+    { x: seat.token.x + x * away, y: seat.token.y + y * away },
+    reminder,
   );
+  const bottom = inside(
+    layout,
+    { x: top.x + x * reminder * PILE, y: top.y + y * reminder * PILE },
+    reminder,
+  );
+  return { side, top, bottom };
 }
 
-const placeKey = ({ seats, compact }, index) =>
-  `${index}/${seats.length}${compact ? "c" : ""}`;
-
-export function toPin(layout, index, point) {
-  const seat = layout.seats[index];
-  const out = axes(layout, seat);
-  const x = (point.x - seat.token.x) / layout.token;
-  const y = (point.y - seat.token.y) / layout.token;
-  const round = (value) => Math.round(value * 1000) / 1000;
-  return [
-    round(x * out.x + y * out.y),
-    round(y * out.x - x * out.y),
-    placeKey(layout, index),
-  ];
+export function pileCorners(layout, blocked) {
+  const { seats, token, reminder, centre } = layout;
+  const radius = reminder / 2;
+  const chosen = [];
+  seats.forEach((seat) => {
+    const inner = seat.x > centre.x + 1 ? -1 : 1;
+    const [best] = CORNERS.flatMap((turn, low) =>
+      [inner, -inner].map((side) => {
+        const corner = cornerOf(layout, seat, side, turn);
+        let cost = low * reminder * 0.08;
+        [corner.top, corner.bottom].forEach((point) => {
+          blocked.forEach((box) => {
+            cost += overlapBox(point, radius, box) * 2;
+          });
+          seats.forEach((other) => {
+            if (other === seat) return;
+            cost += overlapCircle(point, other.token, token / 2 + radius);
+            cost += overlapBox(point, radius, other.name) * 0.3;
+            cost += overlapBox(point, radius, middleOf(other.name));
+          });
+          chosen.forEach((other) => {
+            cost += overlapCircle(point, other.top, reminder);
+          });
+        });
+        return { ...corner, cost };
+      }),
+    ).sort((a, b) => a.cost - b.cost);
+    chosen.push(best);
+  });
+  return chosen;
 }
 
-export function fromPin(layout, index, [outward, sideways]) {
-  const seat = layout.seats[index];
-  const out = axes(layout, seat);
-  return inside(layout, {
-    x: seat.token.x + (outward * out.x - sideways * out.y) * layout.token,
-    y: seat.token.y + (outward * out.y + sideways * out.x) * layout.token,
+export function pileUp({ top, bottom }, count) {
+  const step = Math.min(PEEK / PILE, 1 / Math.max(1, count - 1));
+  return Array.from({ length: count }, (_, index) => {
+    const depth = (count - 1 - index) * step;
+    return {
+      x: top.x + (bottom.x - top.x) * depth,
+      y: top.y + (bottom.y - top.y) * depth,
+    };
   });
 }
 
-function candidates(layout, seat) {
-  const size = layout.reminder;
-  const out = axes(layout, seat);
-  const inward = Math.atan2(-out.y, -out.x);
-  const spots = [];
-  for (let ring = 0; ring < 4; ring++) {
-    const distance = layout.token / 2 + size / 2 + 5 + ring * (size * 0.6 + 2);
-    const count = 24 + ring * 8;
-    for (let i = 0; i < count; i++) {
-      const step = i % 2 ? (i + 1) / 2 : -i / 2;
-      const turn = (step / count) * Math.PI * 2;
-      spots.push({
-        x: seat.token.x + Math.cos(inward + turn) * distance,
-        y: seat.token.y + Math.sin(inward + turn) * distance,
-        cost: ring * 9 + Math.abs(turn) * 1.5,
-      });
-    }
-  }
-  return spots;
-}
-
-function isPinFree(layout, { seat, pin }) {
-  if (pin[2] === placeKey(layout, seat)) return true;
-  const spot = fromPin(layout, seat, pin);
-  const radius = layout.reminder / 2 - 3;
-  return !layout.seats.some(
-    ({ token, name }) =>
-      overlapCircle(spot, token, layout.token / 2 + radius) > 0 ||
-      overlapBox(spot, radius, name) > 0,
+export function fanOut(layout, index, corner, count, blocked) {
+  const { seats, token, fan } = layout;
+  const room = fan * 1.2;
+  if (count === 1) return [inside(layout, corner.top, room)];
+  const seat = seats[index];
+  const from = Math.atan2(
+    corner.top.y - seat.token.y,
+    corner.top.x - seat.token.x,
   );
-}
-
-export function placeReminders(layout, items, blocked) {
-  const placed = new Map();
-  const taken = [];
-  const size = layout.reminder;
-  const radius = size / 2;
-  const put = (item, point) => {
-    placed.set(item.key, point);
-    taken.push(point);
+  const ringsOf = (most) => {
+    const rings = [];
+    let left = count;
+    for (let ring = 0; left > 0; ring++) {
+      const distance = token / 2 + fan / 2 + 4 + ring * (fan + 5);
+      const turn = 2 * Math.asin(Math.min(1, (fan + 5) / (2 * distance)));
+      const full = Math.floor((Math.PI * 1.4) / turn) + 1;
+      const size = Math.min(left, full, most + ring);
+      rings.push({ distance, turn, size });
+      left -= size;
+    }
+    return rings;
   };
-
-  const pinned = items.filter((item) => item.pin && isPinFree(layout, item));
-  pinned.forEach((item) => put(item, fromPin(layout, item.seat, item.pin)));
-
-  items
-    .filter((item) => !pinned.includes(item))
-    .sort((a, b) => a.order - b.order)
-    .forEach((item) => {
-      const seat = layout.seats[item.seat];
-      let best = null;
-      candidates(layout, seat).forEach((spot) => {
-        let { cost } = spot;
-        if (best && cost >= best.cost) return;
-        const fixed = inside(layout, spot);
-        cost += (Math.abs(fixed.x - spot.x) + Math.abs(fixed.y - spot.y)) * 20;
-        blocked.forEach((box) => {
-          cost += (overlapBox(spot, radius + 3, box) / size) * 400;
-        });
-        layout.seats.forEach((other) => {
-          cost +=
-            (overlapCircle(spot, other.token, layout.token / 2 + radius + 2) /
-              size) *
-            600;
-          cost += (overlapBox(spot, radius + 1, other.name) / size) * 600;
-        });
-        taken.forEach((other) => {
-          cost += (overlapCircle(spot, other, size + 3) / size) * 500;
-        });
-        cost +=
-          (overlapCircle(spot, layout.centre, layout.token * 0.9 + radius) /
-            size) *
-          14;
-        if (nearestSeat(layout, spot) !== item.seat) cost += 30;
-        if (!best || cost < best.cost) best = { ...spot, cost };
+  const spotsAt = (rings, angle) =>
+    rings.flatMap(({ distance, turn, size }) =>
+      Array.from({ length: size }, (_, place) => {
+        const at = angle + (place - (size - 1) / 2) * turn;
+        return {
+          x: seat.token.x + Math.cos(at) * distance,
+          y: seat.token.y + Math.sin(at) * distance,
+        };
+      }),
+    );
+  let best = null;
+  const tries = Array.from({ length: Math.min(count, 8) - 1 }, (_, i) =>
+    ringsOf(i + 2),
+  );
+  const steps = Array.from({ length: 72 }, (_, i) => i - 36);
+  const options = tries.flatMap((rings) =>
+    steps.map((step) => ({ rings, shift: (step / 36) * Math.PI })),
+  );
+  options.forEach(({ rings, shift }) => {
+    const spots = spotsAt(rings, from + shift);
+    let cost = Math.abs(shift) * fan * 0.5 + rings.length * fan;
+    spots.forEach((spot) => {
+      const fixed = inside(layout, spot, room);
+      cost += (Math.abs(fixed.x - spot.x) + Math.abs(fixed.y - spot.y)) * 80;
+      cost += overlapBox(spot, fan / 2, seat.name) * 4;
+      blocked.forEach((box) => {
+        cost += overlapBox(spot, fan / 2, box) * 6;
       });
-      put(item, inside(layout, best));
+      seats.forEach((other) => {
+        if (other === seat) return;
+        cost += overlapCircle(spot, other.token, token / 2 + fan / 2) * 0.5;
+      });
     });
-
-  return placed;
+    if (!best || cost < best.cost) best = { spots, cost };
+  });
+  return best.spots.map((spot) => inside(layout, spot, room));
 }
 
 let lastId = 0;

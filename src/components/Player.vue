@@ -1163,6 +1163,10 @@ li.move:not(.from) .player .overlay svg.move {
   &:hover {
     transform: scale(1.15);
   }
+  .pile-right & {
+    right: auto;
+    left: 3%;
+  }
   #townsquare.public & {
     display: none;
   }
