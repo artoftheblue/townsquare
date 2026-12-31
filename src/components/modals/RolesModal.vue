@@ -8,7 +8,7 @@
     <ul v-for="(teamRoles, team) in roleSelection" :key="team" class="tokens">
       <li class="count" :class="[team]">
         {{ teamRoles.reduce((a, { selected }) => a + selected, 0) }} /
-        {{ game[nonTravelers - 5][team] }}
+        {{ countLabel(counts[team]) }}
       </li>
       <li
         v-for="role in teamRoles"
@@ -61,7 +61,13 @@
 
 <script>
 import Modal from "./Modal.vue";
-import gameJSON from "./../../game";
+import {
+  countLabel,
+  countsOf,
+  likelyCount,
+  TEAMS,
+  usualCounts,
+} from "../../counts.js";
 import Token from "./../Token.vue";
 import { mapGetters, mapMutations, mapState } from "vuex";
 
@@ -75,11 +81,13 @@ export default {
   data: function () {
     return {
       roleSelection: {},
-      game: gameJSON,
       allowMultiple: false,
     };
   },
   computed: {
+    counts() {
+      return countsOf(this.nonTravelers, this.session.counts);
+    },
     selectedRoles: function () {
       return Object.values(this.roleSelection)
         .map((roles) => roles.reduce((a, { selected }) => a + selected, 0))
@@ -90,11 +98,12 @@ export default {
         roles.some((role) => role.selected && role.setup),
       );
     },
-    ...mapState(["roles", "modals"]),
+    ...mapState(["roles", "modals", "session"]),
     ...mapState("players", ["players"]),
     ...mapGetters({ nonTravelers: "players/nonTravelers" }),
   },
   methods: {
+    countLabel,
     selectRandomRoles() {
       this.roleSelection = {};
       this.roles.forEach((role) => {
@@ -105,10 +114,10 @@ export default {
         role.selected = 0;
       });
       delete this.roleSelection["traveler"];
-      const playerCount = Math.max(5, this.nonTravelers);
-      const composition = this.game[playerCount - 5];
-      Object.keys(composition).forEach((team) => {
-        for (let x = 0; x < composition[team]; x++) {
+      const usual = usualCounts(this.nonTravelers);
+      TEAMS.forEach((team) => {
+        const count = likelyCount(this.counts[team], usual[team]);
+        for (let x = 0; x < count; x++) {
           if (this.roleSelection[team]) {
             const available = this.roleSelection[team].filter(
               (role) => !role.selected,
@@ -156,6 +165,9 @@ export default {
   },
   watch: {
     roles() {
+      this.selectRandomRoles();
+    },
+    counts() {
       this.selectRandomRoles();
     },
   },

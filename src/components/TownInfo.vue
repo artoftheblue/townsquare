@@ -23,7 +23,7 @@
         <font-awesome-icon :class="count.id" :icon="count.icon" />
       </span>
     </li>
-    <li v-if="players.length - teams.traveler >= 5">
+    <li v-if="players.length - teams.traveler >= 5" ref="setup" class="setup">
       <span v-for="count in setup" :key="count.id" v-bind="hover(count)">
         {{ count.value }}
         <font-awesome-icon :class="count.id" :icon="count.icon" />
@@ -64,20 +64,23 @@
         </div>
       </Transition>
     </Teleport>
+    <CountsPanel v-if="!session.isSpectator" :anchor="anchor" />
   </ul>
 </template>
 
 <script>
-import gameJSON from "./../game";
+import CountsPanel from "./CountsPanel.vue";
+import { countLabel, countsOf } from "../counts.js";
 import { mapState } from "vuex";
 import { isShort, offCentre, roomBelow, roomBeside, town } from "../layout.js";
 import { ui } from "../ui.js";
 import { handOut } from "../characters.js";
 
 export default {
+  components: { CountsPanel },
   emits: ["action"],
   data() {
-    return { hint: null, bottom: 0, right: 0 };
+    return { hint: null, anchor: null, bottom: 0, right: 0 };
   },
   computed: {
     centreStyle: () => offCentre(),
@@ -123,15 +126,22 @@ export default {
           id,
           title,
           value: teams[id],
-          icon: id === "townsfolk" || teams[id] > 1 ? "user-friends" : "user",
+          icon: teams[id] === "1" ? "user" : "user-friends",
+          canChange: id !== "traveler" && !this.session.isSpectator,
         }));
     },
     teams: function () {
       const { players } = this.$store.state.players;
       const nonTravelers = this.$store.getters["players/nonTravelers"];
       const alive = players.filter((player) => player.isDead !== true).length;
+      const counts = countsOf(nonTravelers, this.session.counts);
       return {
-        ...gameJSON[nonTravelers - 5],
+        ...Object.fromEntries(
+          Object.entries(counts).map(([team, range]) => [
+            team,
+            countLabel(range),
+          ]),
+        ),
         traveler: players.length - nonTravelers,
         alive,
         votes:
@@ -243,13 +253,18 @@ export default {
     hover(count) {
       const show = (event) => this.showHint(count, event.currentTarget);
       return {
-        class: "count",
+        class: ["count", { change: count.canChange }],
         tabindex: 0,
+        role: count.canChange ? "button" : null,
         "aria-label": `${count.value} ${count.title}`,
         onMouseenter: show,
         onFocus: show,
         onMouseleave: this.hideHint,
         onBlur: this.hideHint,
+        ...(count.canChange && {
+          onClick: this.changeCounts,
+          onKeydown: ({ key }) => key === "Enter" && this.changeCounts(),
+        }),
       };
     },
     showHint({ id, title }, target) {
@@ -262,6 +277,12 @@ export default {
         x: Math.min(Math.max(x, half + 8), window.innerWidth - half - 8),
         y: box.top - 8,
       };
+    },
+    changeCounts() {
+      const { bottom } = this.$refs.setup.getBoundingClientRect();
+      this.anchor = { x: town.layout.centre.x, y: bottom + 8 };
+      this.hideHint();
+      ui.countsPanel = !ui.countsPanel;
     },
     hideHint() {
       this.hint = null;
@@ -312,6 +333,9 @@ export default {
       &:focus-visible {
         transform: scale(1.12);
       }
+      &.change {
+        cursor: pointer;
+      }
     }
 
     .meta {
@@ -323,6 +347,14 @@ export default {
 
     svg {
       margin-right: 10px;
+    }
+    &.setup {
+      @media (min-height: 500px) {
+        flex-wrap: nowrap;
+      }
+      svg {
+        margin-right: 6px;
+      }
     }
 
     .players {

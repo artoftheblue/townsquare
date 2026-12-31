@@ -300,6 +300,10 @@ class LiveSession {
         if (!this._isSpectator) return;
         this._store.commit("session/setPhase", Number(params) || 0);
         break;
+      case "counts":
+        if (!this._isSpectator) return;
+        this._store.commit("session/setCounts", params);
+        break;
       case "newGame":
         if (!this._isSpectator) return;
         this._startNewGame(params);
@@ -406,6 +410,7 @@ class LiveSession {
         fabled: fabled.map((f) => (f.isCustom ? f : { id: f.id })),
         timer: toWire(session.timer),
         phase: session.phase,
+        counts: session.counts,
         finale: session.finale,
         game: session.game,
         ...(session.nomination ? { votes: session.votes } : {}),
@@ -434,6 +439,7 @@ class LiveSession {
       fabled,
       timer,
       phase,
+      counts,
       finale,
       game,
     } = data;
@@ -495,6 +501,7 @@ class LiveSession {
       this._store.commit("session/setMarkedPlayer", markedPlayer);
       this._store.commit("session/setTimer", fromWire(timer || null));
       this._store.commit("session/setPhase", phase || 0);
+      this._store.commit("session/setCounts", counts);
       receiveFinale(this._store, finale || null);
       this._store.commit("players/setFabled", {
         fabled: fabled.map((f) => this._store.state.fabled.get(f.id) || f),
@@ -926,6 +933,11 @@ class LiveSession {
     this._send("phase", this._store.state.session.phase);
   }
 
+  sendCounts() {
+    if (this._isSpectator) return;
+    this._send("counts", this._store.state.session.counts);
+  }
+
   sendFinale() {
     if (this._isSpectator || !this._store.state.session.finale) return;
     this._send("finale", this._store.state.session.finale);
@@ -1153,6 +1165,9 @@ export default (store) => {
         break;
       case "session/setTimer":
         session.sendTimer();
+        break;
+      case "session/setCounts":
+        session.sendCounts();
         break;
       case "session/setPhase":
         session.sendPhase();

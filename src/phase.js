@@ -34,6 +34,7 @@ export function newGame(store) {
   store.commit("session/setMarkedPlayer", -1);
   store.commit("session/setTimer", null);
   store.commit("session/setPhase", 0);
+  store.commit("session/setCounts", {});
   store.commit("session/setFinale", null);
   stopFinale();
   ui.sent = "";

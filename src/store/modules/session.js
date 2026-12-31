@@ -33,6 +33,7 @@ const state = () => ({
   isRolesDistributed: false,
   timer: null,
   phase: 0,
+  counts: {},
   finale: null,
   game: 0,
   notes: "",
@@ -67,6 +68,9 @@ const mutations = {
   distributeRoles: set("isRolesDistributed"),
   setTimer: set("timer"),
   setPhase: set("phase"),
+  setCounts(state, counts) {
+    state.counts = counts || {};
+  },
   setFinale: set("finale"),
   announceFinale() {},
   newGame: set("game"),

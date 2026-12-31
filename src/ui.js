@@ -6,6 +6,7 @@ export const ui = reactive({
   timerPanel: false,
   timerCentre: !!localStorage.getItem("timerCentre"),
   notesPanel: false,
+  countsPanel: false,
   compose: null,
   reveal: null,
   finale: null,
