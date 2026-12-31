@@ -71,18 +71,6 @@
                   <kbd>H</kbd>
                 </button>
               </template>
-              <div v-else class="status-card" :class="sessionState">
-                <span class="dot"></span>
-                <div>
-                  <strong>{{ sessionLabel }}</strong>
-                  <small>
-                    {{ session.playerCount }} connected
-                    <template v-if="session.ping">
-                      · {{ session.ping }} ms
-                    </template>
-                  </small>
-                </div>
-              </div>
               <template v-if="session.isSpectator">
                 <button
                   v-if="session.inbox.length"
@@ -964,23 +952,6 @@ kbd {
   }
 }
 
-.status-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 4px 4px 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  strong {
-    display: block;
-  }
-  small {
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 0.8em;
-  }
-}
-
 .drawer-enter-active,
 .drawer-leave-active {
   transition: opacity 180ms ease;
@@ -997,7 +968,7 @@ kbd {
 }
 
 @media (max-width: 600px) {
-  .chip.session .label {
+  .chip.session:not(.waiting, .reconnecting) .label {
     display: none;
   }
   .drawer-backdrop {
@@ -1033,7 +1004,7 @@ kbd {
     flex-direction: column-reverse;
     align-items: flex-end;
   }
-  .chip.session .label {
+  .chip.session:not(.waiting) .label {
     display: none;
   }
   .chip.session .dot {
