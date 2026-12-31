@@ -550,8 +550,18 @@ export default {
       if (this.players.length < 5) return;
       this.openModal("roles");
     },
+    canSendCharacters() {
+      const { sessionId } = this.session;
+      if (sessionId && this.players.some(({ id }) => id)) return true;
+      toast(
+        sessionId ? "Nobody has taken a seat yet" : "Be the Storyteller first",
+        { kind: "warn" },
+      );
+      return false;
+    },
     async distributeRoles() {
       if (this.session.isSpectator || !this.session.sessionId) return;
+      if (!this.canSendCharacters()) return;
       const send = await askConfirm("Send characters?", {
         message: "Every seated player sees the character you gave them.",
         confirm: "Send",
@@ -559,6 +569,7 @@ export default {
       if (send) this.sendCharacters();
     },
     sendCharacters() {
+      if (!this.canSendCharacters()) return;
       this.closeMenu();
       this.$store.commit("session/distributeRoles", true);
       setTimeout(() => {

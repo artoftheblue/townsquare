@@ -407,5 +407,5 @@ export function roomBeside(layout, left) {
         seat.name.bottom > centre.y - 48,
     )
     .map(({ x }) => x - token * 0.6);
-  return Math.max(90, Math.min(layout.width, ...edges) - left - 8);
+  return Math.max(64, Math.min(layout.width, ...edges) - left - 8);
 }

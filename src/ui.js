@@ -52,6 +52,8 @@ export const tell = (title, options = {}) =>
 
 export function toast(text, options = {}) {
   const item = { id: ++nextId, text, kind: options.kind || "info" };
+  const same = ui.toasts.findIndex((other) => other.text === text);
+  if (same >= 0) ui.toasts.splice(same, 1);
   ui.toasts.push(item);
   setTimeout(() => {
     const index = ui.toasts.indexOf(item);

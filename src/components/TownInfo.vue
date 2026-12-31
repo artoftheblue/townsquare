@@ -37,6 +37,7 @@
       v-if="actions.length"
       ref="actions"
       class="actions"
+      :class="{ tight: room < 96 }"
       :style="{ maxWidth: `${room}px` }"
     >
       <button
@@ -180,16 +181,12 @@ export default {
       const canSend = !!sessionId && players.some(({ id }) => id);
       const isSent = ui.sent === handOut(players);
       return [
-        ...(canSend
-          ? [
-              {
-                id: "send",
-                label: "Send characters",
-                icon: isSent ? "check" : "paper-plane",
-                kind: isSent ? "" : "primary",
-              },
-            ]
-          : []),
+        {
+          id: "send",
+          label: "Send characters",
+          icon: canSend && isSent ? "check" : "paper-plane",
+          kind: canSend && !isSent ? "primary" : "",
+        },
         {
           id: "sleep",
           label: "Go to sleep",
@@ -242,7 +239,7 @@ export default {
         };
       });
       this.bottom = boxes[0].bottom - 10;
-      this.right = boxes[0].right + 6;
+      this.right = boxes[0].right + 1;
       town.infoBox = {
         left: Math.min(...boxes.map(({ left }) => left)),
         top: Math.min(...boxes.map(({ top }) => top)),
@@ -411,8 +408,18 @@ export default {
   @media (max-height: 499.98px) {
     li.actions {
       top: 50%;
-      left: calc(100% + 6px);
+      left: calc(100% + 1px);
       transform: translateY(-50%);
+      .btn {
+        gap: 7px;
+        padding: 6px 9px;
+      }
+      &.tight .btn {
+        padding: 6px;
+        svg {
+          display: none;
+        }
+      }
     }
   }
 
