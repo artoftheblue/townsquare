@@ -21,7 +21,7 @@ A fork of [bra1n/townsquare](https://github.com/bra1n/townsquare), the unofficia
 - **Secret characters stay secret.** The Drunk, the Lunatic, the Marionette and any homebrew character that doesn't know what it is are never sent as "You are". When characters go out, the Storyteller picks the false character for each of them instead.
 - **More characters and scripts.** The official characters released since the original project stopped are included, and the scripts of the Carousel collection are under **Custom script**.
 - **Keyboard shortcuts.** Press **?** for the list. They work with any keyboard layout.
-- **Notes.** Every player and the Storyteller has a private notepad, the pencil button in the top bar. It saves on their own device and is never sent anywhere, and a new game clears it. It starts with a General tab; the plus adds one for a player or with any title, and a player's tab stays with them when seats change.
+- **Notes.** Every player and the Storyteller has a private notepad, the pencil button in the top bar. It saves on their own device and is never sent anywhere, and a new game clears it. It has a General tab, a Players tab with a note for each player and a Days tab where each night and day gets its note once it comes; the plus adds a tab with any title. A player's note stays with them when seats change, and becomes a tab of its own if they are removed.
 - **One link for the whole game,** when you host from your own PC (see below).
 
 ## Hosting from your own PC

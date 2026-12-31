@@ -4,10 +4,15 @@ let lastKey = 0;
 
 const newSeat = ({ name = "", id = "" }) => ({ key: ++lastKey, name, id });
 
-export const newTab = (title, seat = null, text = "") => ({
+export const newTab = (
+  title,
+  { seat = null, phase = null, isLost = false, text = "" } = {},
+) => ({
   key: ++lastKey,
   title,
   seat,
+  phase,
+  isLost,
   text,
 });
 
@@ -16,17 +21,24 @@ export const seatIndex = (seats, seat) =>
 
 export const packNotes = ({ noteSeats, noteTabs }) => ({
   seats: noteSeats.map(({ name, id }) => ({ name, id })),
-  tabs: noteTabs.map(({ title, seat, text }) => ({
+  tabs: noteTabs.map(({ title, seat, phase, isLost, text }) => ({
     title,
     seat: seatIndex(noteSeats, seat),
+    phase,
+    isLost,
     text,
   })),
 });
 
 export function unpackNotes({ seats, tabs }) {
   const noteSeats = seats.map(newSeat);
-  const noteTabs = tabs.map(({ title, seat, text }) =>
-    newTab(title, noteSeats[seat] ? noteSeats[seat].key : null, text),
+  const noteTabs = tabs.map(({ title, seat, phase, isLost, text }) =>
+    newTab(title, {
+      seat: noteSeats[seat] ? noteSeats[seat].key : null,
+      phase,
+      isLost,
+      text,
+    }),
   );
   return { noteSeats, noteTabs };
 }
@@ -62,13 +74,23 @@ function alignSeats(seats, players) {
 export function arrangeNotes(store, { noteSeats, noteTabs }) {
   const { players } = store.state.players;
   const seats = alignSeats(noteSeats, players);
+  const taken = new Set(noteTabs.map(({ seat }) => seat));
   store.commit("session/arrangeNotes", {
     noteSeats: seats,
     noteTabs: noteTabs.map((tab) => {
       const index = seatIndex(seats, tab.seat);
-      return index < 0
-        ? { ...tab, seat: null }
-        : { ...tab, title: seatName(players[index], index) };
+      if (index >= 0) {
+        return { ...tab, title: seatName(players[index], index) };
+      }
+      if (tab.seat) return { ...tab, seat: null, isLost: true };
+      const back = players.findIndex(
+        ({ name }, place) =>
+          tab.isLost && name === tab.title && !taken.has(seats[place].key),
+      );
+      if (back < 0) return tab;
+      const { key: seat } = seats[back];
+      taken.add(seat);
+      return { ...tab, seat, isLost: false };
     }),
   });
 }

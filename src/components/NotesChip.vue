@@ -4,7 +4,7 @@
       class="chip notes-chip"
       :class="{
         open: ui.notesPanel,
-        filled: tabs.some(({ text }) => text.trim()),
+        filled: isFilled,
       }"
       title="Notes"
       aria-label="Notes"
@@ -79,19 +79,10 @@
                 <font-awesome-icon icon="check" />
               </button>
             </div>
-            <div v-if="suggestions.length" class="names">
-              <div>
-                <button
-                  v-for="name in suggestions"
-                  :key="name.seat"
-                  type="button"
-                  @click="addPlayer(name)"
-                >
-                  {{ name.title }}
-                </button>
-              </div>
-            </div>
           </form>
+          <div v-else-if="tab.rows" class="page">
+            <NoteList :key="tab.key" :rows="tab.rows" @write="writeRow" />
+          </div>
           <div v-else class="sheet">
             <div class="page paper" :class="{ numbered }">
               <div v-if="numbered" class="numbers" aria-hidden="true">
@@ -113,7 +104,7 @@
                 @scroll="alignNumbers"
               ></textarea>
               <button
-                v-if="tab.key || tab.text.trim()"
+                v-if="tab.key || tab.text"
                 ref="trash"
                 type="button"
                 class="trash"
@@ -145,11 +136,18 @@ import { mapState } from "vuex";
 import { isTouch, ui, askConfirm } from "../ui.js";
 import { seatName } from "../seats.js";
 import { newTab } from "../store/notes.js";
+import { phaseLabel } from "../phase.js";
+import NoteList from "./NoteList.vue";
 
 const isSame = (a, b) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
+const isPhaseNote = ({ phase }) => Number.isInteger(phase);
+
+const textOf = (tab) => (tab ? tab.text : "");
+
 export default {
+  components: { NoteList },
   data() {
     return {
       ui,
@@ -164,25 +162,47 @@ export default {
     ...mapState("players", ["players"]),
     tabs() {
       const { notes, noteTabs } = this.session;
-      return [{ key: 0, title: "General", text: notes }, ...noteTabs];
+      return [
+        { key: 0, title: "General", text: notes },
+        ...(this.players.length
+          ? [{ key: "players", title: "Players", rows: this.playerRows }]
+          : []),
+        { key: "days", title: "Days", rows: this.dayRows },
+        ...noteTabs.filter((tab) => !tab.seat && !isPhaseNote(tab)),
+      ];
     },
     tab() {
       return this.tabs.find(({ key }) => key === this.open) || this.tabs[0];
     },
-    names() {
-      const { noteSeats } = this.session;
-      return this.players.slice(0, noteSeats.length).map((player, index) => ({
-        seat: noteSeats[index].key,
-        title: seatName(player, index),
-      }));
-    },
-    suggestions() {
-      const typed = this.title.trim().toLocaleLowerCase();
-      return this.names.filter(
-        ({ seat, title }) =>
-          title.toLocaleLowerCase().includes(typed) &&
-          !this.session.noteTabs.some((tab) => tab.seat === seat),
+    isFilled() {
+      const { notes, noteTabs } = this.session;
+      return [notes, ...noteTabs.map(({ text }) => text)].some((text) =>
+        text.trim(),
       );
+    },
+    playerRows() {
+      const { noteSeats, noteTabs } = this.session;
+      return this.players.slice(0, noteSeats.length).map((player, index) => {
+        const { key: seat } = noteSeats[index];
+        return {
+          key: seat,
+          seat,
+          title: seatName(player, index),
+          text: textOf(noteTabs.find((tab) => tab.seat === seat)),
+        };
+      });
+    },
+    dayRows() {
+      const { phase: now, noteTabs } = this.session;
+      const written = noteTabs.filter(isPhaseNote).map(({ phase }) => phase);
+      const length = Math.max(now, ...written) + 1;
+      return Array.from({ length }, (_, phase) => ({
+        key: phase,
+        phase,
+        title: phaseLabel(phase),
+        text: textOf(noteTabs.find((tab) => tab.phase === phase)),
+        isCurrent: phase === now,
+      })).filter(({ phase, text }) => phase <= now || text);
     },
     visible() {
       return this.players.length > 0 || !!this.session.sessionId;
@@ -246,10 +266,12 @@ export default {
     showTab(isFocused) {
       this.$nextTick(() => {
         const { text, tabs } = this.$refs;
-        if (!text) return;
-        if (isFocused) text.focus({ preventScroll: true });
-        text.setSelectionRange(text.value.length, text.value.length);
-        text.scrollTop = text.scrollHeight;
+        if (!tabs) return;
+        if (text) {
+          if (isFocused) text.focus({ preventScroll: true });
+          text.setSelectionRange(text.value.length, text.value.length);
+          text.scrollTop = text.scrollHeight;
+        }
         const active = tabs.querySelector(".active");
         if (active) {
           tabs.scrollTop =
@@ -270,7 +292,6 @@ export default {
     startAdding() {
       this.title = "";
       this.isAdding = true;
-      if (isTouch()) return;
       this.$nextTick(() => this.$refs.title.focus({ preventScroll: true }));
     },
     stopAdding() {
@@ -280,27 +301,11 @@ export default {
       const title = this.title.trim();
       if (!title) return;
       const tab = this.tabs.find((tab) => isSame(tab.title, title));
-      const player = this.names.find((name) => isSame(name.title, title));
-      if (tab && (tab.seat || !player)) {
+      if (tab) {
         this.select(tab.key);
-      } else if (player) {
-        this.addPlayer(player);
       } else {
         this.add(newTab(title));
       }
-    },
-    addPlayer({ seat, title }) {
-      const { noteTabs } = this.session;
-      const old = noteTabs.find((tab) => !tab.seat && isSame(tab.title, title));
-      if (!old) {
-        this.add(newTab(title, seat));
-        return;
-      }
-      this.$store.commit(
-        "session/setNoteTabs",
-        noteTabs.map((tab) => (tab === old ? { ...tab, seat, title } : tab)),
-      );
-      this.select(old.key);
     },
     add(tab) {
       this.$store.commit("session/setNoteTabs", [
@@ -320,6 +325,17 @@ export default {
         this.session.noteTabs.map((tab) =>
           tab.key === key ? { ...tab, text: value } : tab,
         ),
+      );
+    },
+    writeRow({ seat = null, phase = null, title }, text) {
+      const { noteTabs } = this.session;
+      const isRow = (tab) => (seat ? tab.seat === seat : tab.phase === phase);
+      const old = noteTabs.find(isRow);
+      const others = noteTabs.filter((tab) => tab !== old);
+      const row = old ? { ...old, text } : newTab(title, { seat, phase, text });
+      this.$store.commit(
+        "session/setNoteTabs",
+        text ? [...others, row] : others,
       );
     },
     async remove() {
@@ -628,41 +644,6 @@ export default {
   }
 }
 
-.names {
-  min-height: 0;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  > div {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    margin: 0 -1px -1px 0;
-  }
-  button {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: inherit;
-    font-size: 0.8em;
-    text-align: left;
-    color: white;
-    padding: 6px 10px;
-    border: 0;
-    border-right: 1px solid rgba(255, 255, 255, 0.12);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    background: none;
-    cursor: pointer;
-    &:hover,
-    &:focus-visible {
-      background: rgba(255, 255, 255, 0.12);
-      outline: none;
-    }
-  }
-}
-
 .pop-enter-active,
 .pop-leave-active {
   transition:
@@ -708,8 +689,7 @@ export default {
 }
 
 @media (hover: none) {
-  .side button,
-  .names button {
+  .side button {
     min-height: 40px;
   }
   .side .add {
