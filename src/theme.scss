@@ -2,7 +2,8 @@
   flex-direction: row;
   align-items: flex-end;
   margin: 0 0 -1px;
-  button {
+  button,
+  input {
     border-color: var(--edge);
     border-bottom-color: transparent;
     border-radius: 8px 8px 0 0;
@@ -126,6 +127,52 @@
     &::after {
       transform: translateX(16px);
     }
+  }
+}
+
+.segments {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  button,
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px 10px;
+    font: inherit;
+    font-size: 0.85em;
+    line-height: 1.4;
+    text-align: center;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.85);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    transition: background 120ms;
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+    }
+    &.active {
+      color: white;
+      background: var(--pick, var(--accent));
+    }
+  }
+  button {
+    cursor: pointer;
+    @media (hover: hover) {
+      &:hover:not(.active) {
+        color: white;
+        background: rgba(255, 255, 255, 0.1);
+      }
+    }
+  }
+  * + button,
+  * + input {
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
   }
 }
 

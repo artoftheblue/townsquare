@@ -81,6 +81,12 @@ export function addTime(store, ms) {
   });
 }
 
+export function renameTimer(store, label) {
+  const timer = store.state.session.timer;
+  if (!timer || timer.label === label) return;
+  commit(store, { ...timer, label, remaining: remainingOf(timer) });
+}
+
 export function toggleCentre(store) {
   ui.timerCentre = !ui.timerCentre;
   if (ui.timerCentre) {

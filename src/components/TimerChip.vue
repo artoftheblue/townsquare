@@ -43,122 +43,128 @@
             <font-awesome-icon icon="stopwatch" />
             Timer
           </h4>
+          <div class="segments where" role="radiogroup" aria-label="Position">
+            <button
+              v-for="place in ['Middle', 'Minimized']"
+              :key="place"
+              type="button"
+              role="radio"
+              :class="{ active: isPlace(place) }"
+              :aria-checked="isPlace(place)"
+              @click="isPlace(place) || toggleCentre()"
+            >
+              {{ place }}
+            </button>
+          </div>
         </header>
 
-        <template v-if="timer">
-          <div class="readout" :class="{ low, done: isOver }">
-            {{ formatTime(remaining) }}
-          </div>
-          <p class="status">
-            {{ timer.label || "Timer" }} ·
-            {{ !timer.running ? "paused" : isOver ? "time's up" : "running" }}
-          </p>
-          <div class="row">
-            <button
-              class="btn primary"
-              @click="timer.running ? pause() : resume()"
-            >
-              <font-awesome-icon :icon="timer.running ? 'pause' : 'play'" />
-              {{ timer.running ? "Pause" : "Resume" }}
-            </button>
-            <button class="btn" @click="add(30)">+30 s</button>
-            <button class="btn" @click="add(60)">+1 min</button>
-          </div>
-          <div class="row">
-            <button class="btn ghost" @click="restart">
-              <font-awesome-icon icon="rotate-left" />
-              Restart
-            </button>
-            <button class="btn ghost" @click="clear">
-              <font-awesome-icon icon="xmark" />
-              Stop and hide
-            </button>
-          </div>
-        </template>
-
-        <template v-else>
-          <div v-if="recent.length" class="recent">
-            <span>Recent</span>
-            <div class="choices">
-              <button
-                v-for="item in recent"
-                :key="item.label + item.seconds"
-                :title="item.label"
-                :aria-label="`${item.label || 'Timer'} ${clockOf(item)}`"
-                @click="startRecent(item)"
-              >
-                {{ clockOf(item) }}
-              </button>
-            </div>
-          </div>
-          <div class="choices labels">
+        <div class="purpose">
+          <nav class="folder-tabs above">
             <button
               v-for="item in timerLabels"
               :key="item"
+              type="button"
               :class="{ active: label === item }"
               @click="chooseLabel(item)"
             >
               {{ item }}
             </button>
-          </div>
-          <input
-            ref="label"
-            v-model="customLabel"
-            class="field"
-            type="text"
-            maxlength="30"
-            placeholder="Custom"
-            aria-label="Custom purpose"
-            @input="label = ''"
-            @keydown.enter="start"
-          />
-          <button
-            class="btn primary start"
-            :aria-label="`Start ${clockOf({ seconds })}`"
-            @click="start"
-          >
-            <font-awesome-icon icon="play" />
-            {{ clockOf({ seconds }) }}
-          </button>
-          <RangeSlider
-            :model-value="seconds / 60"
-            :min="1"
-            :max="60"
-            :text="clockOf({ seconds })"
-            label="Minutes"
-            @update:model-value="seconds = $event * 60"
-          />
-          <div class="choices presets">
-            <button
-              v-for="preset in timerPresets"
-              :key="preset"
-              :class="{ active: seconds === preset }"
-              @click="seconds = preset"
-            >
-              {{ preset / 60 }} min
-            </button>
             <input
-              v-model="durationText"
-              class="field duration-input"
+              v-model="customLabel"
+              :class="{ active: !label }"
               type="text"
-              inputmode="numeric"
+              maxlength="30"
               placeholder="Custom"
-              aria-label="Custom length, minutes or m:ss"
-              @input="readDuration"
-              @blur="durationText = ''"
-              @keydown.enter.prevent="startTyped"
+              aria-label="Custom purpose"
+              @focus="label = ''"
+              @blur="rename"
+              @keydown.enter="timer ? rename() : start()"
             />
+          </nav>
+
+          <div class="sheet">
+            <template v-if="timer">
+              <button
+                ref="main"
+                class="btn clock"
+                :class="{ low, done: isOver, paused: !timer.running }"
+                :style="{ '--left': `${progress * 100}%` }"
+                :aria-label="`${timer.running ? 'Pause' : 'Resume'} ${formatTime(remaining)}`"
+                @click="timer.running ? pause() : resume()"
+              >
+                <font-awesome-icon :icon="timer.running ? 'pause' : 'play'" />
+                {{ formatTime(remaining) }}
+              </button>
+              <div class="segments">
+                <button type="button" @click="add(30)">+30 s</button>
+                <button type="button" @click="add(60)">+1 min</button>
+                <button type="button" @click="restart">Restart</button>
+                <button type="button" @click="clear">Stop</button>
+              </div>
+            </template>
+
+            <template v-else>
+              <button
+                ref="main"
+                class="btn primary clock start"
+                :aria-label="`Start ${clockOf({ seconds })}`"
+                @click="start"
+              >
+                <font-awesome-icon icon="play" />
+                {{ clockOf({ seconds }) }}
+              </button>
+              <RangeSlider
+                :model-value="seconds / 60"
+                :min="1"
+                :max="60"
+                :text="clockOf({ seconds })"
+                label="Minutes"
+                @update:model-value="seconds = $event * 60"
+              />
+              <div class="segments presets">
+                <button
+                  v-for="preset in timerPresets"
+                  :key="preset"
+                  type="button"
+                  :class="{ active: !isTyping && seconds === preset }"
+                  @click="seconds = preset"
+                >
+                  {{ preset / 60 }} min
+                </button>
+                <input
+                  :value="
+                    isTyping || isPreset ? durationText : clockOf({ seconds })
+                  "
+                  :class="{ active: isTyping || !isPreset }"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="Custom"
+                  aria-label="Custom length, minutes or m:ss"
+                  @focus="isTyping = true"
+                  @input="readDuration($event.target.value)"
+                  @blur="stopTyping"
+                  @keydown.enter.prevent="startTyped"
+                />
+              </div>
+            </template>
           </div>
-        </template>
-        <button
-          class="centre"
-          role="switch"
-          :aria-checked="ui.timerCentre"
-          @click="toggleCentre"
-        >
-          Show in the middle
-          <span class="switch" :class="{ on: ui.timerCentre }"></span>
-        </button>
+        </div>
+
+        <div v-if="!timer && recent.length" class="recent">
+          <span>Recent</span>
+          <div class="segments">
+            <button
+              v-for="item in recent"
+              :key="item.label + item.seconds"
+              type="button"
+              :title="item.label"
+              :aria-label="`${item.label || 'Timer'} ${clockOf(item)}`"
+              @click="startRecent(item)"
+            >
+              {{ clockOf(item) }}
+            </button>
+          </div>
+        </div>
       </div>
     </Transition>
   </div>
@@ -179,6 +185,7 @@ import {
   addTime,
   secondsLeft,
   toggleCentre,
+  renameTimer,
   clearTimer,
 } from "../timer.js";
 import RangeSlider from "./RangeSlider.vue";
@@ -224,9 +231,10 @@ export default {
       interval: null,
       armed: false,
       flash: false,
-      ...splitLabel(localStorage.getItem("timerLabel") || ""),
+      ...splitLabel(localStorage.getItem("timerLabel") ?? timerLabels[0]),
       seconds: Number(localStorage.getItem("timerSeconds")) || 300,
       durationText: "",
+      isTyping: false,
       recent: loadRecent(),
     };
   },
@@ -235,6 +243,9 @@ export default {
     ...mapState("players", ["players"]),
     timer() {
       return this.session.timer;
+    },
+    isPreset() {
+      return timerPresets.includes(this.seconds);
     },
     isStoryteller() {
       return !this.session.isSpectator;
@@ -287,8 +298,15 @@ export default {
     "ui.timerPanel"(open) {
       const action = open ? "addEventListener" : "removeEventListener";
       document[action]("pointerdown", this.closeOnOutside, true);
-      if (open && !this.timer && !isTouch()) {
-        this.$nextTick(() => this.$refs.label && this.$refs.label.focus());
+      if (open && !isTouch()) {
+        this.$nextTick(() => {
+          if (this.$refs.main) this.$refs.main.focus({ preventScroll: true });
+        });
+      }
+    },
+    "timer.label"(label) {
+      if (typeof label === "string") {
+        Object.assign(this, splitLabel(label));
       }
     },
   },
@@ -331,17 +349,31 @@ export default {
       return formatTime(seconds * 1000);
     },
     chooseLabel(label) {
-      this.label = this.label === label ? "" : label;
-      this.customLabel = "";
+      Object.assign(this, splitLabel(label));
+      this.rename();
     },
-    readDuration() {
-      const seconds = parseDuration(this.durationText);
+    rename() {
+      if (!this.timer) return;
+      const label = this.label || this.customLabel.trim();
+      localStorage.setItem("timerLabel", label);
+      renameTimer(this.$store, label);
+    },
+    isPlace(place) {
+      return ui.timerCentre === (place === "Middle");
+    },
+    readDuration(text) {
+      this.durationText = text;
+      const seconds = parseDuration(text);
       if (seconds) this.seconds = seconds;
-      return !!seconds;
+    },
+    stopTyping() {
+      this.isTyping = false;
+      this.durationText = "";
     },
     startTyped() {
-      if (this.durationText.trim() && !this.readDuration()) return;
-      this.durationText = "";
+      const text = this.durationText.trim();
+      if (text && !parseDuration(text)) return;
+      this.stopTyping();
       this.start();
     },
     start() {
@@ -478,7 +510,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: min(max(340px, 18.5em), calc(100vw - 16px));
+  width: min(max(360px, 19.5em), calc(100vw - 16px));
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -486,6 +518,9 @@ export default {
   transform-origin: top right;
   z-index: 95;
   header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     h4 {
       margin: 0;
       font-size: 1em;
@@ -496,35 +531,78 @@ export default {
   }
 }
 
-.readout {
-  font-size: 2.6em;
+.where {
+  font-size: 0.9em;
+}
+
+.purpose {
+  --sheet: #1b1b23;
+  --edge: rgba(255, 255, 255, 0.16);
+}
+
+.folder-tabs {
+  padding: 0 6px;
+  gap: 2px;
+  button {
+    padding: 6px 7px;
+  }
+  input {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 7px;
+    font: inherit;
+    font-size: 0.8em;
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.65);
+    background: rgba(14, 14, 20, 0.82);
+    border-width: 1px;
+    border-style: solid;
+    outline: none;
+    &.active {
+      color: white;
+      background: var(--sheet);
+    }
+  }
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--sheet);
+}
+
+.clock {
+  gap: 12px;
+  padding: 6px 12px;
+  font-size: 1.6em;
   font-weight: bold;
-  line-height: 1;
-  text-align: center;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  padding-top: 4px;
+  svg {
+    width: 0.8em;
+    font-size: 0.65em;
+  }
+  &:not(.start) {
+    background: linear-gradient(
+      to right,
+      var(--accent) var(--left),
+      rgba(255, 255, 255, 0.1) var(--left)
+    );
+  }
+  &.paused {
+    --accent: #3d4f7d;
+  }
   &.low {
-    color: var(--warn);
+    --accent: #9a6508;
+    border-color: var(--warn);
   }
   &.done {
-    color: #ff5a5f;
-  }
-}
-
-.status {
-  margin: 0;
-  text-align: center;
-  font-size: 0.8em;
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.row {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  flex-wrap: wrap;
-  .btn {
-    font-size: 0.85em;
+    color: #ff8a8d;
+    border-color: var(--danger);
   }
 }
 
@@ -538,95 +616,23 @@ export default {
     letter-spacing: 0.06em;
     color: rgba(255, 255, 255, 0.55);
   }
-  .choices {
-    flex: 1;
-    grid-template-columns: repeat(4, auto);
+  .segments {
     font-variant-numeric: tabular-nums;
   }
 }
 
-.field {
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: max(16px, 0.9em);
-  color: white;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.35);
-  outline: none;
-  &:focus {
-    border-color: var(--accent);
-  }
-}
-
-.choices {
-  display: grid;
-  gap: 6px;
-  &.labels {
-    grid-template-columns: repeat(3, auto);
-  }
-  &.presets {
-    grid-template-columns: repeat(3, 1fr) 1.2fr;
-  }
+.presets {
   button {
-    font: inherit;
-    font-size: 0.75em;
-    color: white;
-    padding: 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.06);
-    cursor: pointer;
-    &:hover {
-      background: rgba(255, 255, 255, 0.14);
-    }
-    &.active {
-      background: var(--accent);
-      border-color: transparent;
-    }
+    flex: 1 1 0;
   }
-  .duration-input {
-    padding: 2px 6px;
-    text-align: center;
-    border-radius: 999px;
+  input {
+    flex: 1.2 1 0;
     font-variant-numeric: tabular-nums;
-  }
-}
-
-.start {
-  gap: 12px;
-  padding: 6px 12px;
-  font-size: 1.6em;
-  font-weight: bold;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  svg {
-    font-size: 0.65em;
   }
 }
 
 .slider {
   flex: none;
-}
-
-.centre {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 2px;
-  padding: 10px 2px 0;
-  font: inherit;
-  font-size: 0.9em;
-  color: white;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--panel-border);
-  cursor: pointer;
 }
 
 .pop-enter-active,
@@ -664,18 +670,23 @@ export default {
     padding: 10px 14px;
     gap: 7px;
   }
-  .timer-panel header {
-    display: none;
-  }
   .timer-chip .label {
     display: none;
   }
 }
 
 @media (hover: none) {
-  .choices button {
+  .segments button,
+  .segments input,
+  .folder-tabs input {
     min-height: 40px;
-    font-size: 0.8em;
+  }
+  .folder-tabs button {
+    min-height: 40px;
+  }
+  .segments input,
+  .folder-tabs input {
+    font-size: 16px;
   }
 }
 </style>
