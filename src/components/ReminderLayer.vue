@@ -237,17 +237,18 @@ export default {
       const { layout, players } = this;
       const to = players[nearestSeat(layout, { x, y })];
       const from = item.player;
-      if (!to || to === from || !players.includes(from)) return;
+      if (!to || !players.includes(from)) return;
       const { reminder } = item;
       const id = reminderId();
-      this.update(
-        from,
-        from.reminders.filter((other) => other !== reminder),
-      );
-      this.update(to, [
-        ...(to.reminders || []),
-        { ...reminder, id: reminder.id || id, order: id, pin: undefined },
-      ]);
+      const top = { ...reminder, id: reminder.id || id, order: id };
+      const rest = from.reminders.filter((other) => other !== reminder);
+      delete top.pin;
+      if (to === from) {
+        this.update(from, [...rest, top]);
+        return;
+      }
+      this.update(from, rest);
+      this.update(to, [...(to.reminders || []), top]);
     },
     remove({ player, reminder }) {
       this.open = null;
