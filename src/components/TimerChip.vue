@@ -113,14 +113,6 @@
                 <font-awesome-icon icon="play" />
                 {{ clockOf({ seconds }) }}
               </button>
-              <RangeSlider
-                :model-value="seconds / 60"
-                :min="1"
-                :max="60"
-                :text="clockOf({ seconds })"
-                label="Minutes"
-                @update:model-value="seconds = $event * 60"
-              />
               <div class="segments presets">
                 <button
                   v-for="preset in timerPresets"
@@ -149,22 +141,6 @@
             </template>
           </div>
         </div>
-
-        <div v-if="!timer && recent.length" class="recent">
-          <span>Recent</span>
-          <div class="segments">
-            <button
-              v-for="item in recent"
-              :key="item.label + item.seconds"
-              type="button"
-              :title="item.label"
-              :aria-label="`${item.label || 'Timer'} ${clockOf(item)}`"
-              @click="startRecent(item)"
-            >
-              {{ clockOf(item) }}
-            </button>
-          </div>
-        </div>
       </div>
     </Transition>
   </div>
@@ -188,17 +164,7 @@ import {
   renameTimer,
   clearTimer,
 } from "../timer.js";
-import RangeSlider from "./RangeSlider.vue";
 import { timerChime, primeAudio } from "../sound.js";
-
-const loadRecent = () => {
-  try {
-    const recent = JSON.parse(localStorage.getItem("recentTimers") || "[]");
-    return Array.isArray(recent) ? recent.slice(0, 4) : [];
-  } catch {
-    return [];
-  }
-};
 
 const parseDuration = (text) => {
   const value = String(text).trim().toLowerCase().replace(",", ".");
@@ -221,7 +187,6 @@ const splitLabel = (label) =>
     : { label: "", customLabel: label };
 
 export default {
-  components: { RangeSlider },
   data() {
     return {
       ui,
@@ -235,7 +200,6 @@ export default {
       seconds: Number(localStorage.getItem("timerSeconds")) || 300,
       durationText: "",
       isTyping: false,
-      recent: loadRecent(),
     };
   },
   computed: {
@@ -303,6 +267,9 @@ export default {
           if (this.$refs.main) this.$refs.main.focus({ preventScroll: true });
         });
       }
+    },
+    "players.length"(count) {
+      if (!count && this.isStoryteller && this.timer) this.clear();
     },
     "timer.label"(label) {
       if (typeof label === "string") {
@@ -380,22 +347,7 @@ export default {
       const label = this.label || this.customLabel.trim();
       localStorage.setItem("timerLabel", label);
       localStorage.setItem("timerSeconds", this.seconds);
-      this.remember(label, this.seconds);
       startTimer(this.$store, { label, duration: this.seconds * 1000 });
-    },
-    startRecent(item) {
-      Object.assign(this, splitLabel(item.label));
-      this.seconds = item.seconds;
-      this.start();
-    },
-    remember(label, seconds) {
-      this.recent = [
-        { label, seconds },
-        ...this.recent.filter(
-          (item) => item.label !== label || item.seconds !== seconds,
-        ),
-      ].slice(0, 4);
-      localStorage.setItem("recentTimers", JSON.stringify(this.recent));
     },
     restart() {
       startTimer(this.$store, {
@@ -606,21 +558,6 @@ export default {
   }
 }
 
-.recent {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  > span {
-    font-size: 0.75em;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.55);
-  }
-  .segments {
-    font-variant-numeric: tabular-nums;
-  }
-}
-
 .presets {
   button {
     flex: 1 1 0;
@@ -629,10 +566,6 @@ export default {
     flex: 1.2 1 0;
     font-variant-numeric: tabular-nums;
   }
-}
-
-.slider {
-  flex: none;
 }
 
 .pop-enter-active,
