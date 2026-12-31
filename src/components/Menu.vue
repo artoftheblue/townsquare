@@ -44,15 +44,16 @@
         @click.self="closeMenu"
       >
         <aside class="drawer">
-          <nav class="folder-tabs">
+          <nav class="folder-tabs icons">
             <button
               v-for="item in tabs"
               :key="item.id"
               :class="{ active: activeTab === item.id }"
+              :aria-label="item.label"
               @click="tab = item.id"
             >
               <font-awesome-icon :icon="item.icon" />
-              <span>{{ item.label }}</span>
+              <span class="name">{{ item.label }}</span>
             </button>
           </nav>
 
@@ -807,6 +808,56 @@ export default {
 
 .folder-tabs {
   padding-top: 14px;
+  button {
+    position: relative;
+    justify-content: center;
+    width: 38px;
+    height: 36px;
+    padding: 0;
+    font-size: 0.95em;
+  }
+}
+
+@media (hover: hover) {
+  .folder-tabs {
+    .name {
+      position: absolute;
+      right: calc(100% + 8px);
+      top: 50%;
+      padding: 4px 10px;
+      font-size: 0.85em;
+      color: white;
+      background: var(--sheet);
+      border: 1px solid var(--panel-border);
+      border-radius: 7px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      transform: translateY(-50%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms;
+      @media (max-width: 600px) {
+        right: auto;
+        top: auto;
+        bottom: calc(100% + 6px);
+        transform: none;
+      }
+    }
+    button:hover .name,
+    button:focus-visible .name {
+      opacity: 1;
+    }
+  }
+}
+
+@media (hover: none) {
+  .folder-tabs button {
+    width: auto;
+    min-width: 44px;
+    padding: 0 12px;
+    &:not(.active) .name {
+      display: none;
+    }
+  }
 }
 
 .drawer-body {

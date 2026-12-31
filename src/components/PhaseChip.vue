@@ -100,11 +100,14 @@ export default {
 }
 
 .now {
+  width: 5.7em;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   > svg {
+    flex: none;
+    width: 1.15em;
     color: #ffc94d;
   }
   .night & > svg {
@@ -116,10 +119,6 @@ export default {
   display: flex;
   justify-content: center;
   gap: 0.28em;
-}
-
-.controls .label {
-  min-width: 3.1em;
 }
 
 .step {
@@ -151,18 +150,26 @@ export default {
 }
 
 @media (max-width: 600px) {
-  .controls {
-    .word {
-      display: none;
-    }
-    .label {
-      min-width: 1.2em;
-    }
+  .now {
+    width: 2.9em;
+  }
+  .word {
+    display: none;
   }
 }
 
 @media (max-height: 499.98px) {
-  .phase-chip .word {
+  .phase-chip {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  .now {
+    width: 100%;
+    height: 24px;
+    gap: 3px;
+  }
+  .word {
     display: none;
   }
   .controls {
@@ -172,9 +179,6 @@ export default {
     .step {
       width: 100%;
       height: 34px;
-    }
-    .label {
-      min-width: 0;
     }
   }
 }
