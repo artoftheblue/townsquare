@@ -44,6 +44,18 @@
             {{ ui.dialog.slider.value }} {{ ui.dialog.slider.unit }}
           </output>
         </div>
+        <div v-if="ui.dialog.segments" class="segments">
+          <button
+            v-for="option in ui.dialog.segments.options"
+            :key="option.value"
+            type="button"
+            :class="{ active: ui.dialog.segments.value === option.value }"
+            :aria-pressed="ui.dialog.segments.value === option.value"
+            @click="ui.dialog.segments.value = option.value"
+          >
+            {{ option.label }}
+          </button>
+        </div>
         <div class="actions">
           <button
             v-if="ui.dialog.cancel"
@@ -206,6 +218,12 @@ export default {
   .dialog-backdrop:not(.composer-backdrop) {
     align-items: flex-start;
     padding-top: 14dvh;
+  }
+}
+
+@media (hover: none) {
+  .segments button {
+    min-height: 40px;
   }
 }
 

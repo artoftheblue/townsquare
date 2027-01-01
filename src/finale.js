@@ -20,7 +20,12 @@ function shuffle(list) {
 
 const isDemon = ({ role }) => role.team === "demon";
 
-function revealOrder(players) {
+export const ORDERS = [
+  { value: "last", label: "Demon last" },
+  { value: "first", label: "Demon first" },
+];
+
+function revealOrder(players, demonIs) {
   const inGroup = {
     good: (player) => !isDemon(player) && sideOf(player) !== "evil",
     evil: (player) => !isDemon(player) && sideOf(player) === "evil",
@@ -29,25 +34,30 @@ function revealOrder(players) {
   const seats = players
     .map((player, index) => ({ player, index }))
     .filter(({ player }) => player.role.id);
-  return [true, false].flatMap((dead) =>
-    ["good", "evil", "demon"].flatMap((group) =>
-      shuffle(
-        seats
-          .filter(({ player }) => !!player.isDead === dead)
-          .filter(({ player }) => inGroup[group](player))
-          .map(({ index }) => index),
-      ),
-    ),
-  );
+  const pick = (group, dead) =>
+    shuffle(
+      seats
+        .filter(({ player }) => !!player.isDead === dead)
+        .filter(({ player }) => inGroup[group](player))
+        .map(({ index }) => index),
+    );
+  return demonIs === "first"
+    ? ["demon", "evil", "good"].flatMap((group) => [
+        ...pick(group, true),
+        ...pick(group, false),
+      ])
+    : [true, false].flatMap((dead) =>
+        ["good", "evil", "demon"].flatMap((group) => pick(group, dead)),
+      );
 }
 
-export function announceWinner(store, winner, pace) {
+export function announceWinner(store, winner, { pace, demonIs }) {
   const { players } = store.state.players;
   store.commit("session/setFinale", {
     winner,
     roles: players.map((player) => player.role.id || ""),
     sides: players.map(changedSide),
-    order: revealOrder(players),
+    order: revealOrder(players, demonIs),
     pace,
     at: Date.now(),
   });

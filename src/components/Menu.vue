@@ -422,7 +422,7 @@ import { ZOOM } from "../layout.js";
 import { seatName } from "../seats.js";
 import { handOut, isUnaware } from "../characters.js";
 import RangeSlider from "./RangeSlider.vue";
-import { announceWinner, PACE, paceOf } from "../finale.js";
+import { announceWinner, ORDERS, PACE, paceOf } from "../finale.js";
 
 export default {
   components: { RangeSlider },
@@ -686,8 +686,13 @@ export default {
         unit: "s",
         value: paceOf({ pace: localStorage.getItem("revealPace") }),
       };
+      const order = {
+        options: ORDERS,
+        value: localStorage.getItem("revealOrder") || ORDERS[0].value,
+      };
       const winner = await askChoice("Who won?", {
         slider: speed,
+        segments: order,
         choices: [
           { value: "good", label: "Good", kind: "primary" },
           { value: "evil", label: "Evil", kind: "danger" },
@@ -696,7 +701,11 @@ export default {
       if (!winner) return;
       localStorage.setItem("revealPace", speed.value);
       this.closeMenu();
-      announceWinner(this.$store, winner, speed.value);
+      localStorage.setItem("revealOrder", order.value);
+      announceWinner(this.$store, winner, {
+        pace: speed.value,
+        demonIs: order.value,
+      });
     },
     async startNewGame() {
       const start = await askConfirm("Start a new game?", {
