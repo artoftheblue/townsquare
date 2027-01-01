@@ -286,7 +286,7 @@ export default {
       if (!finale || finale.step === "done") return "";
       if (!finale.order.includes(this.index)) return "";
       if (finale.current === this.index) {
-        if (finale.shown) return "finale-flip";
+        if (finale.shown) return "";
         return finale.moving ? "finale-pending finale-next" : "finale-pending";
       }
       return finale.revealed.includes(this.index) ? "" : "finale-pending";
@@ -1020,25 +1020,6 @@ li.move:not(.from) .player .overlay svg.move {
   box-shadow:
     0 0 0 3px white,
     0 0 26px 6px rgba(255, 255, 255, 0.7);
-}
-
-.player.finale-flip > .token {
-  animation: finale-flip 1000ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
-}
-
-@keyframes finale-flip {
-  0% {
-    transform: perspective(500px) rotateY(90deg) scale(1.3);
-    filter: brightness(2) drop-shadow(0 0 0 rgba(255, 230, 150, 0));
-  }
-  45% {
-    transform: perspective(500px) rotateY(0) scale(1.22);
-    filter: brightness(1.3) drop-shadow(0 0 22px rgba(255, 230, 150, 0.95));
-  }
-  100% {
-    transform: none;
-    filter: none;
-  }
 }
 
 /***** Player menu *****/
