@@ -379,6 +379,9 @@ class LiveSession {
         }
         this._store.commit("session/nomination", { nomination: params });
         break;
+      case "reorder":
+        this._handleReorder(params);
+        break;
       case "swap":
         if (!this._isSpectator) return;
         this._store.commit("players/swap", params);
@@ -1224,6 +1227,21 @@ class LiveSession {
     }
   }
 
+  reorderPlayers(order) {
+    if (this._isSpectator) return;
+    this._send("reorder", order);
+    this.sendGamestate("", true);
+  }
+
+  _handleReorder(order) {
+    if (!this._isSpectator || !Array.isArray(order)) return;
+    const { players } = this._store.state.players;
+    const isWhole =
+      order.length === players.length &&
+      players.every((_, index) => order.includes(index));
+    if (isWhole) this._store.commit("players/reorder", order);
+  }
+
   /**
    * Swap two player seats. ST only
    * @param payload
@@ -1331,6 +1349,9 @@ export default (store) => {
         break;
       case "session/markMessageSeen":
         session.sendSeen(payload);
+        break;
+      case "players/reorder":
+        session.reorderPlayers(payload);
         break;
       case "players/swap":
         session.swapPlayer(payload);

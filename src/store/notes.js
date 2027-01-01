@@ -105,6 +105,9 @@ export default (store) => {
   store.subscribe(({ type, payload }) => {
     const seats = [...session.noteSeats];
     switch (type) {
+      case "players/reorder":
+        arrange(payload.map((index) => seats[index]));
+        break;
       case "players/swap": {
         const [from, to] = payload;
         [seats[from], seats[to]] = [seats[to], seats[from]];

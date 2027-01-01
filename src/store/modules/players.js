@@ -64,11 +64,11 @@ const getters = {
 
 const actions = {
   randomize({ state, commit }) {
-    const players = state.players
-      .map((a) => [Math.random(), a])
+    const order = state.players
+      .map((_, index) => [Math.random(), index])
       .sort((a, b) => a[0] - b[0])
-      .map((a) => a[1]);
-    commit("set", players);
+      .map(([, index]) => index);
+    commit("reorder", order);
   },
   clearRoles({ state, commit, rootState }) {
     let players;
@@ -129,6 +129,9 @@ const mutations = {
   },
   remove(state, index) {
     state.players.splice(index, 1);
+  },
+  reorder(state, order) {
+    state.players = order.map((index) => state.players[index]);
   },
   swap(state, [from, to]) {
     [state.players[from], state.players[to]] = [

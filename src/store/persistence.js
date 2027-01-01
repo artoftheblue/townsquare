@@ -234,6 +234,7 @@ export default (store) => {
       case "players/remove":
       case "players/clear":
       case "players/set":
+      case "players/reorder":
       case "players/swap":
       case "players/move":
         if (state.players.players.length) {
