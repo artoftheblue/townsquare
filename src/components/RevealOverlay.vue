@@ -72,7 +72,7 @@ import { mapState } from "vuex";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { findRole } from "../messages.js";
-import { cardChime, messageTweet } from "../sound.js";
+import { cardChime } from "../sound.js";
 
 export default {
   components: { Token },
@@ -114,9 +114,7 @@ export default {
   watch: {
     "unseen.length"(count, before) {
       if (count <= before || this.grimoire.isMuted) return;
-      const latest = this.unseen[count - 1];
-      if (latest && latest.silent) return;
-      (latest && latest.assigned ? cardChime : messageTweet)();
+      if (this.unseen.slice(before).some(({ chime }) => chime)) cardChime();
     },
     current(message) {
       if (message) this.$nextTick(() => this.$refs.ok && this.$refs.ok.focus());

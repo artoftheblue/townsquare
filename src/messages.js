@@ -44,7 +44,7 @@ export const newMessage = ({
   note,
   assigned = false,
   alignment = "",
-  silent = false,
+  chime = false,
 }) => ({
   id: Math.random().toString(36).slice(2, 10),
   heading: heading.trim(),
@@ -52,7 +52,7 @@ export const newMessage = ({
   note: note.trim(),
   assigned,
   alignment,
-  silent,
+  chime,
   at: Date.now(),
 });
 
@@ -72,7 +72,7 @@ export function deliver(store, options) {
     note,
     assigned,
     alignment: assigned && player && !isFalse ? changedSide(player) : "",
-    silent: store.state.grimoire.isSilent,
+    chime: assigned && store.state.session.phase <= 1,
   });
   if (isConnected(store, player)) {
     store.commit("session/sendMessage", {

@@ -106,6 +106,7 @@
           :autoplay="!grimoire.isMuted"
           :src="countdownSound"
           :muted="grimoire.isMuted"
+          @loadedmetadata="varyPitch"
         ></audio>
       </div>
     </transition>
@@ -116,6 +117,7 @@
 import { mapGetters, mapState } from "vuex";
 import { seatName } from "../seats.js";
 import { offCentre, town } from "../layout.js";
+import { varyPitch } from "../sound.js";
 import RangeSlider from "./RangeSlider.vue";
 import countdownSound from "../assets/sounds/countdown.mp3";
 
@@ -263,6 +265,7 @@ export default {
     town.figure = null;
   },
   methods: {
+    varyPitch,
     measure() {
       const { overlay } = this.$refs;
       if (!overlay) return;

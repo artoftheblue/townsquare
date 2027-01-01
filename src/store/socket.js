@@ -1001,7 +1001,7 @@ class LiveSession {
             note: "",
             assigned: true,
             alignment: changedSide(player),
-            silent: this._store.state.grimoire.isSilent,
+            chime: true,
           }),
         ];
       }

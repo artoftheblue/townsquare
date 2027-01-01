@@ -11,30 +11,22 @@ export function primeAudio() {
   }
 }
 
-export function playTones(frequencies, step = 0.22) {
-  try {
-    primeAudio();
-    if (!audio) return;
-    const start = audio.currentTime + 0.02;
-    frequencies.forEach((frequency, index) => {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      const at = start + index * step;
-      osc.type = "sine";
-      osc.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + step - 0.02);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(at);
-      osc.stop(at + step - 0.01);
-    });
-  } catch {
-    return;
-  }
+const SPREAD = 90;
+
+export const randomCents = () => (Math.random() * 2 - 1) * SPREAD;
+
+let pitch = null;
+
+function oscillator(ctx) {
+  const osc = ctx.createOscillator();
+  if (pitch) pitch.connect(osc.detune);
+  return osc;
 }
 
-export const timerChime = () => playTones([880, 660, 880]);
+export function varyPitch({ target }) {
+  target.preservesPitch = false;
+  target.playbackRate = 2 ** (randomCents() / 1200);
+}
 
 function noiseBuffer(ctx) {
   if (!noises.has(ctx)) {
@@ -104,7 +96,7 @@ function envelope(ctx, outs, at, peak, attack, decay) {
 function tone(ctx, outs, options) {
   const { at, frequency, to, glide = 0, type = "sine", detune = 0 } = options;
   const { peak, attack = 0.005, decay } = options;
-  const osc = ctx.createOscillator();
+  const osc = oscillator(ctx);
   osc.type = type;
   osc.frequency.value = frequency;
   osc.frequency.setValueAtTime(frequency, at);
@@ -157,7 +149,7 @@ function lowpass(ctx, out, q, points) {
 function saws(ctx, out, frequencies, at, end, spread, bend) {
   frequencies.forEach((frequency) => {
     spread.forEach((detune) => {
-      const osc = ctx.createOscillator();
+      const osc = oscillator(ctx);
       osc.type = "sawtooth";
       osc.frequency.value = frequency;
       osc.detune.value = detune;
@@ -207,12 +199,6 @@ function wobble(ctx, param, at, end, rate, depth) {
   osc.stop(end);
 }
 
-const SYLLABLES = [
-  { at: 0, from: 2500, top: 5000, to: 3500, rise: 0.025, fall: 0.04 },
-  { at: 0.1, from: 2700, top: 5300, to: 3700, rise: 0.025, fall: 0.04 },
-  { at: 0.21, from: 3000, top: 5600, to: 2900, rise: 0.03, fall: 0.13 },
-];
-
 const BRAAM = {
   good: [41.2, 82.41, 123.47, 207.65],
   evil: [36.71, 73.42, 87.31, 103.83],
@@ -245,28 +231,16 @@ export const sounds = {
     return mix;
   },
 
-  tweet(ctx, out, at) {
-    const mix = bus(ctx, out, 0.18);
-    SYLLABLES.forEach((syllable) => {
-      const start = at + syllable.at;
-      const length = syllable.rise + syllable.fall;
-      const osc = ctx.createOscillator();
-      osc.frequency.value = syllable.from;
-      osc.frequency.setValueAtTime(syllable.from, start);
-      osc.frequency.exponentialRampToValueAtTime(
-        syllable.top,
-        start + syllable.rise,
-      );
-      osc.frequency.exponentialRampToValueAtTime(syllable.to, start + length);
-      const warble = ctx.createOscillator();
-      const depth = ctx.createGain();
-      warble.frequency.value = 55;
-      depth.gain.value = 140;
-      warble.connect(depth).connect(osc.frequency);
-      osc.connect(envelope(ctx, mix.both, start, 0.055, 0.012, length));
-      [osc, warble].forEach((node) => {
-        node.start(start);
-        node.stop(start + length + 0.03);
+  timer(ctx, out, at) {
+    const mix = bus(ctx, out);
+    const step = 0.22;
+    [880, 660, 880].forEach((frequency, index) => {
+      tone(ctx, mix.dry, {
+        at: at + index * step,
+        frequency,
+        peak: 0.25,
+        attack: 0.02,
+        decay: step - 0.04,
       });
     });
     return mix;
@@ -298,7 +272,7 @@ export const sounds = {
     const whine = lowpass(ctx, swell(ctx, mix.both, first, end, 0.05), 1, [
       [first, 2500],
     ]);
-    const climb = ctx.createOscillator();
+    const climb = oscillator(ctx);
     climb.type = "sawtooth";
     climb.frequency.setValueAtTime(110, first);
     climb.frequency.exponentialRampToValueAtTime(880, end);
@@ -387,7 +361,7 @@ export const sounds = {
     ]);
     (evil ? BRASS.evil : BRASS.good).forEach((frequency, index) => {
       [-7, 7].forEach((detune) => {
-        const osc = ctx.createOscillator();
+        const osc = oscillator(ctx);
         const gain = ctx.createGain();
         const start = at + index * 0.05;
         osc.type = "sawtooth";
@@ -505,7 +479,7 @@ export const sounds = {
         [1900, 5, 0.3],
       ],
     );
-    const growl = ctx.createOscillator();
+    const growl = oscillator(ctx);
     growl.type = "sawtooth";
     growl.frequency.setValueAtTime(82, at);
     growl.frequency.exponentialRampToValueAtTime(118, at + 0.5);
@@ -525,7 +499,7 @@ export const sounds = {
       ],
     );
     ROAR.choir.forEach((frequency, index) => {
-      const voice = ctx.createOscillator();
+      const voice = oscillator(ctx);
       voice.type = "sawtooth";
       voice.frequency.value = frequency;
       wobble(ctx, voice.detune, at, at + 4.3, 4.6 + index * 0.35, 16);
@@ -550,14 +524,20 @@ function play(build, ...args) {
   try {
     primeAudio();
     if (!audio) return null;
+    pitch = audio.createConstantSource();
+    pitch.offset.value = randomCents();
+    pitch.start();
+    pitch.stop(audio.currentTime + 20);
     return build(audio, audio.destination, audio.currentTime + 0.03, ...args);
   } catch {
     return null;
+  } finally {
+    pitch = null;
   }
 }
 
 export const cardChime = () => play(sounds.card);
-export const messageTweet = () => play(sounds.tweet);
+export const timerChime = () => play(sounds.timer);
 export const finaleCountdown = (beats, drop) =>
   play(sounds.countdown, beats, drop);
 export const fanfare = (winner) => play(sounds.fanfare, winner);

@@ -38,9 +38,7 @@ export default (store) => {
   if (localStorage.getItem("muted")) {
     store.commit("toggleMuted", true);
   }
-  if (localStorage.getItem("silent")) {
-    store.commit("toggleSilent", true);
-  }
+  localStorage.removeItem("silent");
   if (localStorage.getItem("static")) {
     store.commit("toggleStatic", true);
   }
@@ -179,13 +177,6 @@ export default (store) => {
           localStorage.setItem("muted", 1);
         } else {
           localStorage.removeItem("muted");
-        }
-        break;
-      case "toggleSilent":
-        if (state.grimoire.isSilent) {
-          localStorage.setItem("silent", 1);
-        } else {
-          localStorage.removeItem("silent");
         }
         break;
       case "toggleStatic":
