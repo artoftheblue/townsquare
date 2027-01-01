@@ -16,6 +16,12 @@
         finaleClass,
         finaleClass.includes('finale-pending') ? '' : player.role.team,
       ]"
+      @pointerdown="startHold"
+      @pointermove="moveHold"
+      @pointerup="endHold"
+      @pointercancel="endHold"
+      @click.capture="afterHold"
+      @contextmenu="holdMenu"
     >
       <div class="shroud" @click="toggleStatus()"></div>
       <div class="life" @click="toggleStatus()"></div>
@@ -257,6 +263,8 @@ import { town } from "../layout.js";
 import { isUnaware } from "../characters.js";
 import { changedSide, overrideFor, sideOf } from "../alignment.js";
 
+const HOLD = 450;
+const HOLD_SLIP = 10;
 const MENU_PAD = 8;
 const MENU_GAP = 12;
 import Token from "./Token.vue";
@@ -344,6 +352,7 @@ export default {
     },
   },
   beforeUnmount() {
+    this.endHold();
     document.removeEventListener("pointerdown", this.closeOnOutside, true);
     document.removeEventListener("keydown", this.closeOnEscape);
     window.removeEventListener("resize", this.placeMenu);
@@ -357,6 +366,36 @@ export default {
     },
     closeOnEscape(event) {
       if (event.key === "Escape") this.isMenuOpen = false;
+    },
+    startHold({ pointerType, isPrimary, clientX, clientY, target }) {
+      this.endHold();
+      this.wasHeld = false;
+      if (pointerType === "mouse" || !isPrimary) return;
+      if (!target.closest(".token, .shroud, .life")) return;
+      this.holdFrom = { x: clientX, y: clientY };
+      this.holdTimer = setTimeout(() => {
+        this.holdTimer = null;
+        this.wasHeld = true;
+        if (!this.isMenuOpen) this.toggleMenu();
+      }, HOLD);
+    },
+    moveHold({ clientX, clientY }) {
+      if (!this.holdTimer) return;
+      const { x, y } = this.holdFrom;
+      if (Math.hypot(clientX - x, clientY - y) > HOLD_SLIP) this.endHold();
+    },
+    endHold() {
+      clearTimeout(this.holdTimer);
+      this.holdTimer = null;
+    },
+    afterHold(event) {
+      if (!this.wasHeld) return;
+      this.wasHeld = false;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+    holdMenu(event) {
+      if (this.holdTimer || this.wasHeld) event.preventDefault();
     },
     toggleMenu() {
       if (!this.isMenuOpen) {
@@ -1020,6 +1059,14 @@ li.move:not(.from) .player .overlay svg.move {
   box-shadow:
     0 0 0 3px white,
     0 0 26px 6px rgba(255, 255, 255, 0.7);
+}
+
+.player > .token,
+.player > .shroud,
+.player > .life {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /***** Player menu *****/
