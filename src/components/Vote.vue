@@ -255,23 +255,29 @@ export default {
     this.observer = new ResizeObserver(this.measure);
     this.observer.observe(this.$refs.overlay);
     this.observer.observe(this.$refs.figure);
-    window.addEventListener("resize", this.measure);
+    window.addEventListener("resize", this.remeasure);
   },
   beforeUnmount() {
     this.observer.disconnect();
-    window.removeEventListener("resize", this.measure);
+    window.removeEventListener("resize", this.remeasure);
     town.votePanel = 0;
     town.voteBox = null;
     town.figure = null;
   },
   methods: {
     varyPitch,
+    remeasure() {
+      town.votePanel = 0;
+      this.measure();
+    },
     measure() {
       const { overlay } = this.$refs;
       if (!overlay) return;
       const isDocked = getComputedStyle(overlay).position === "fixed";
       const box = overlay.getBoundingClientRect();
-      town.votePanel = isDocked ? overlay.offsetHeight + 16 : 0;
+      town.votePanel = isDocked
+        ? Math.max(town.votePanel, overlay.offsetHeight + 16)
+        : 0;
       town.voteBox = isDocked ? null : edges(box);
       town.figure = isDocked
         ? edges(this.$refs.figure.getBoundingClientRect())
@@ -500,6 +506,7 @@ export default {
   #vote {
     width: 32%;
     z-index: 60;
+    filter: none;
   }
   .overlay {
     width: auto;
@@ -515,8 +522,21 @@ export default {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(8px);
     text-shadow: none;
-    gap: 8px;
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 8px 14px;
 
+    .tally .majority {
+      display: inline;
+      margin-left: 4px;
+    }
+    .hint {
+      flex: 1 0 100%;
+    }
+    .speed {
+      flex: 1 0 100%;
+      justify-content: center;
+    }
     .btn {
       font-size: 0.85em;
       padding: 8px 14px;
