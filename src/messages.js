@@ -8,10 +8,14 @@ export const headingPresets = [
   "This character selected you",
   "These characters are not in play",
   "This character is in play",
+  "This player is",
   "You learn",
 ];
 
 export const isIdentity = (heading) => /^you are\b/i.test(heading.trim());
+
+export const isAboutPlayer = (heading) =>
+  /^this player is\b/i.test(heading.trim());
 
 export const teamOrder = [
   "townsfolk",
@@ -44,6 +48,7 @@ export const newMessage = ({
   note,
   assigned = false,
   alignment = "",
+  about = "",
   chime = false,
 }) => ({
   id: Math.random().toString(36).slice(2, 10),
@@ -52,12 +57,13 @@ export const newMessage = ({
   note: note.trim(),
   assigned,
   alignment,
+  about,
   chime,
   at: Date.now(),
 });
 
 export function deliver(store, options) {
-  const { player, heading, note, assign, isFalse } = options;
+  const { player, heading, note, assign, isFalse, about = "" } = options;
   const roles = options.roles.filter(
     (role) => !isUnaware(role) || !(assign || isFalse || isIdentity(heading)),
   );
@@ -72,6 +78,7 @@ export function deliver(store, options) {
     note,
     assigned,
     alignment: assigned && player && !isFalse ? changedSide(player) : "",
+    about,
     chime: assigned && store.state.session.phase <= 1,
   });
   if (isConnected(store, player)) {

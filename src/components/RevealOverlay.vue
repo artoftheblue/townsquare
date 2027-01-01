@@ -35,7 +35,11 @@
             >
               {{ current.alignment }}
             </span>
-            <p v-if="role.ability">{{ role.ability }}</p>
+            <template v-if="current.about">
+              <strong :class="role.team">{{ role.name }}</strong>
+              <span class="about">{{ current.about }}</span>
+            </template>
+            <p v-else-if="role.ability">{{ role.ability }}</p>
           </li>
         </ul>
         <p v-if="current.note" class="note">{{ current.note }}</p>
@@ -236,6 +240,17 @@ export default {
     opacity: 0;
     transform: perspective(900px) rotateY(80deg) scale(0.85);
   }
+}
+
+.about {
+  max-width: 100%;
+  padding: 2px 16px 3px;
+  font-size: 1.25em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  border: 3px solid black;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .side {

@@ -54,6 +54,23 @@
               </div>
             </section>
 
+            <section v-if="isAbout" class="field">
+              <span class="caption">Player</span>
+              <div class="people" role="listbox" aria-label="Player">
+                <button
+                  v-for="(person, index) in players"
+                  :key="index"
+                  type="button"
+                  role="option"
+                  :aria-selected="about === index"
+                  :class="{ active: about === index }"
+                  @click="pickPlayer(index)"
+                >
+                  {{ nameOf(index) }}
+                </button>
+              </div>
+            </section>
+
             <label v-if="canAssign" class="assign">
               <span
                 class="switch"
@@ -115,6 +132,7 @@ import { seatName } from "../seats.js";
 import { beliefTeams, isUnaware } from "../characters.js";
 import {
   headingPresets,
+  isAboutPlayer,
   isIdentity,
   teamOrder,
   isConnected,
@@ -131,6 +149,7 @@ export default {
       note: "",
       selected: [],
       assign: false,
+      about: -1,
     };
   },
   computed: {
@@ -154,9 +173,13 @@ export default {
         isIdentity(this.heading)
       );
     },
+    isAbout() {
+      return isAboutPlayer(this.heading);
+    },
     canAssign() {
       return (
         this.selected.length === 1 &&
+        !this.isAbout &&
         !this.isFalse &&
         !isUnaware(this.selected[0])
       );
@@ -175,6 +198,7 @@ export default {
         .map(([team, roles]) => ({ team, roles }));
     },
     canSend() {
+      if (this.isAbout) return this.about >= 0 && this.selected.length === 1;
       return !!(
         this.heading.trim() ||
         this.note.trim() ||
@@ -189,10 +213,15 @@ export default {
       this.note = "";
       this.selected = [];
       this.assign = false;
+      this.about = -1;
       this.$nextTick(() => {
         const field = compose.isFalse ? null : this.$refs.note;
         if (field && !isTouch()) field.focus();
       });
+    },
+    isAbout(isAbout) {
+      if (isAbout) this.selected = this.selected.slice(0, 1);
+      else this.about = -1;
     },
     heading(heading) {
       if (!isIdentity(heading)) return;
@@ -209,7 +238,19 @@ export default {
     isPicked(role) {
       return this.selected.includes(role);
     },
+    nameOf(index) {
+      return seatName(this.players[index], index);
+    },
+    pickPlayer(index) {
+      const { role } = this.players[index];
+      this.about = index;
+      if (role.id) this.selected = [role];
+    },
     toggleRole(role) {
+      if (this.isAbout) {
+        this.selected = this.isPicked(role) ? [] : [role];
+        return;
+      }
       this.selected = this.isPicked(role)
         ? this.selected.filter((item) => item !== role)
         : [...this.selected, role];
@@ -230,6 +271,7 @@ export default {
         note: this.note,
         assign: this.assign,
         isFalse: this.isFalse,
+        about: this.isAbout ? this.nameOf(this.about) : "",
       });
       this.close();
     },
@@ -279,7 +321,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: min(56vh, 560px);
+  max-height: min(68vh, 640px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -353,6 +395,43 @@ export default {
     font-size: max(16px, 0.85em);
     border-bottom: 0;
     cursor: text;
+  }
+}
+
+.people {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-height: 168px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  button {
+    min-width: 0;
+    padding: 6px 10px;
+    overflow: hidden;
+    font: inherit;
+    font-size: 0.85em;
+    line-height: 1.3;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: white;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    &:nth-child(odd) {
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    &.active {
+      background: var(--accent);
+    }
   }
 }
 
