@@ -201,7 +201,11 @@
                 @click="hostSession"
               >
                 <font-awesome-icon class="lead" icon="hat-wizard" />
-                <span class="text">Be the Storyteller</span>
+                <span class="text">{{
+                  session.isHostHere
+                    ? "Request Storyteller"
+                    : "Be the Storyteller"
+                }}</span>
                 <kbd>H</kbd>
               </button>
               <button
@@ -507,14 +511,16 @@ export default {
       }
     },
     async hostSession() {
-      if (this.session.sessionId && !this.session.isSpectator) return;
+      const { sessionId, isSpectator, isHostHere } = this.session;
+      if (sessionId && !isSpectator) return;
       this.closeMenu();
-      if (
-        this.session.sessionId &&
-        !(await askConfirm("Become the Storyteller?", {
-          confirm: "Be the Storyteller",
-        }))
-      ) {
+      if (sessionId) {
+        const sure = await (isHostHere
+          ? askConfirm("Ask to be the Storyteller?", { confirm: "Ask" })
+          : askConfirm("Become the Storyteller?", {
+              confirm: "Be the Storyteller",
+            }));
+        if (sure) this.$store.commit("session/askToHost");
         return;
       }
       this.$store.commit("session/clearVoteHistory");

@@ -47,6 +47,7 @@
         <div class="actions">
           <button
             v-if="ui.dialog.cancel"
+            ref="cancel"
             type="button"
             class="btn ghost"
             @click="cancel"
@@ -96,6 +97,7 @@ export default {
       this.value = dialog.value || "";
       this.$nextTick(() => {
         const target =
+          (dialog.isCareful && this.$refs.cancel) ||
           this.$refs.field ||
           this.$refs.confirm ||
           (this.$refs.choices && this.$refs.choices.querySelector("button"));

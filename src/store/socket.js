@@ -1,6 +1,6 @@
 import { arrangeNotes } from "./notes.js";
-import { hostKey, partySession, resolveRelay } from "./relay.js";
-import { tell, toast } from "../ui.js";
+import { hostKey, partySession, resolveRelay, sitePath } from "./relay.js";
+import { answerDialog, askConfirm, noDialog, tell, toast, ui } from "../ui.js";
 import { toWire, fromWire } from "../timer.js";
 import { newMessage } from "../messages.js";
 import { seatName } from "../seats.js";
@@ -25,6 +25,10 @@ class LiveSession {
     this._hosted = false;
     this._hostRejections = 0;
     this._pings = {}; // map of player IDs to ping
+    this._hostHeard = 0;
+    this._isAsking = false;
+    this._asks = new Set();
+    this._lastAsks = {};
     // reconnect to previous session
     if (this._store.state.session.sessionId) {
       this.connect(this._store.state.session.sessionId);
@@ -104,7 +108,7 @@ class LiveSession {
       if (err.code !== 1000) {
         this._retry(channel);
       } else if (!this._isSpectator && /already has a host/.test(err.reason)) {
-        this._handleHostTaken(channel);
+        this._handleHostTaken(err.reason);
       } else {
         this._store.commit("session/setSessionId", "");
         if (err.reason) tell(err.reason);
@@ -112,20 +116,130 @@ class LiveSession {
     };
   }
 
-  _handleHostTaken(channel) {
+  async _handleHostTaken(reason) {
     if (this._hosted && this._hostRejections < 5) {
       this._hostRejections++;
-      this._retry(channel);
+      this._retry(this._store.state.session.sessionId);
       return;
     }
+    this._stepDown();
+    if (/away/.test(reason)) {
+      tell("The Storyteller lost their connection", {
+        message: "Their place is kept for 2 minutes.",
+      });
+      return;
+    }
+    const ask = await askConfirm("Someone else is the Storyteller", {
+      confirm: "Ask to take over",
+      cancel: "Join as a player",
+    });
+    if (ask) this.askToHost(true);
+  }
+
+  _stepDown() {
     this._hosted = false;
     this._hostRejections = 0;
-    tell("Someone else is the Storyteller", {
-      message: "You joined the game as a player.",
-    });
+    ui.compose = null;
     this._store.commit("session/setSpectator", true);
     this._store.commit("toggleGrimoire", false);
-    this._store.commit("session/setSessionId", channel);
+    this._store.commit(
+      "session/setSessionId",
+      this._store.state.session.sessionId,
+    );
+  }
+
+  _becomeHost(isApproved = false) {
+    this._hosted = isApproved;
+    this._hostRejections = 0;
+    this._store.commit("session/setSpectator", false);
+    this._store.commit(
+      "session/setSessionId",
+      this._store.state.session.sessionId,
+    );
+  }
+
+  async askToHost(isTaken = this._store.state.session.isHostHere) {
+    const { sessionId, playerId } = this._store.state.session;
+    if (!sessionId || !this._isSpectator || this._isAsking) return;
+    if (!isTaken) {
+      this._becomeHost();
+      return;
+    }
+    this._isAsking = true;
+    const at = Date.now();
+    const ask = () => this._sendDirect("host", "askHost", [playerId, at]);
+    ask();
+    this._askAgain = setInterval(ask, 1500);
+    this._askLimit = setTimeout(() => answerDialog("askHost", "nobody"), 6000);
+    const answer = await askConfirm("Waiting for the Storyteller to agree", {
+      key: "askHost",
+      confirm: "Cancel",
+      cancel: "",
+    });
+    this._endAsking();
+    this._isAsking = false;
+    if (answer === "yes") {
+      this._becomeHost(true);
+    } else if (answer === "nobody") {
+      this._becomeHost();
+    } else if (answer === "no") {
+      toast("The Storyteller said no", { kind: "warn" });
+    } else {
+      this._sendDirect("host", "unaskHost", playerId);
+    }
+  }
+
+  _endAsking() {
+    clearInterval(this._askAgain);
+    clearTimeout(this._askLimit);
+  }
+
+  _handleAnswer(answer) {
+    if (!this._isSpectator) return;
+    if (answer === "asked") {
+      this._endAsking();
+    } else {
+      answerDialog("askHost", answer);
+    }
+  }
+
+  async _handleAskHost([asking, at]) {
+    if (this._isSpectator || this._lastAsks[asking] === at) return;
+    this._sendDirect(asking, "answerHost", "asked");
+    this._lastAsks[asking] = at;
+    if (this._asks.has(asking)) return;
+    this._asks.add(asking);
+    if (this._asks.size > 1) return;
+    while (this._asks.size) {
+      await noDialog();
+      const [id] = this._asks;
+      if (!id) return;
+      const { players } = this._store.state.players;
+      const index = players.findIndex((player) => player.id === id);
+      const name = index < 0 ? "Someone" : seatName(players[index], index);
+      const agreed = await askConfirm(`${name} wants to be the Storyteller`, {
+        key: `handOver ${id}`,
+        confirm: "Hand over",
+        cancel: "Stay the Storyteller",
+        isCareful: true,
+      });
+      if (!this._asks.delete(id)) continue;
+      if (this._isSpectator) {
+        this._asks.clear();
+        return;
+      }
+      this._sendDirect(id, "answerHost", agreed ? "yes" : "no");
+      if (!agreed) continue;
+      this._asks.forEach((other) =>
+        this._sendDirect(other, "answerHost", "no"),
+      );
+      this._asks.clear();
+      this._stepDown();
+    }
+  }
+
+  _handleUnaskHost(id) {
+    if (this._asks.delete(id)) answerDialog(`handOver ${id}`, false);
   }
 
   _retry(channel) {
@@ -188,6 +302,12 @@ class LiveSession {
    * @private
    */
   _ping() {
+    if (
+      this._store.state.session.isHostHere &&
+      Date.now() - this._hostHeard > this._pingInterval * 2
+    ) {
+      this._store.commit("session/setHostHere", false);
+    }
     this._handlePing();
     this._send("ping", [
       this._isSpectator
@@ -211,7 +331,22 @@ class LiveSession {
     } catch {
       console.log("unsupported socket message", data);
     }
+    if (this._isSpectator && ["gs", "edition", "ping"].includes(command)) {
+      this._hostHeard = Date.now();
+      if (!this._store.state.session.isHostHere) {
+        this._store.commit("session/setHostHere", true);
+      }
+    }
     switch (command) {
+      case "askHost":
+        this._handleAskHost(params);
+        break;
+      case "unaskHost":
+        this._handleUnaskHost(params);
+        break;
+      case "answerHost":
+        this._handleAnswer(params);
+        break;
       case "getGamestate":
         this.sendGamestate(params);
         break;
@@ -341,8 +476,18 @@ class LiveSession {
     this._pings = {};
     this._store.commit("session/setPlayerCount", 0);
     this._store.commit("session/setPing", 0);
+    this._store.commit("session/setHostHere", false);
     this._isSpectator = this._store.state.session.isSpectator;
     this._open(channel);
+  }
+
+  pause() {
+    this._attempt++;
+    clearTimeout(this._reconnectTimer);
+    clearTimeout(this._pingTimer);
+    const socket = this._socket;
+    this._socket = null;
+    if (socket) socket.close(4001);
   }
 
   leave() {
@@ -1121,6 +1266,9 @@ export default (store) => {
           session.leave();
         }
         break;
+      case "session/askToHost":
+        session.askToHost();
+        break;
       case "session/claimSeat":
         session.claimSeat(payload);
         break;
@@ -1210,12 +1358,14 @@ export default (store) => {
     }
   });
 
-  if (window.location.hash) {
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search,
-    );
+  window.addEventListener("pagehide", () => session.pause());
+  window.addEventListener("pageshow", ({ persisted }) => {
+    const { sessionId } = store.state.session;
+    if (persisted && sessionId) session.connect(sessionId);
+  });
+
+  if (window.location.hash || window.location.pathname !== sitePath()) {
+    window.history.replaceState(null, "", sitePath() + window.location.search);
   }
   if (!store.state.session.sessionId) {
     store.commit("session/setSpectator", true);

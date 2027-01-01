@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 
 export const ui = reactive({
   dialog: null,
@@ -30,6 +30,26 @@ export function closeDialog(result) {
   ui.dialog = null;
   dialog.resolve(result);
 }
+
+export function answerDialog(key, result) {
+  if (ui.dialog && ui.dialog.key === key) closeDialog(result);
+}
+
+export const noDialog = () =>
+  new Promise((resolve) => {
+    if (!ui.dialog) {
+      resolve();
+      return;
+    }
+    const stop = watch(
+      () => ui.dialog,
+      (dialog) => {
+        if (dialog) return;
+        stop();
+        resolve();
+      },
+    );
+  });
 
 export const askText = (title, options = {}) =>
   open({

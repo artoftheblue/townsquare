@@ -8,10 +8,14 @@ export const normaliseRelay = (relay) => {
   return url.endsWith("/") ? url : url + "/";
 };
 
+export const sitePath = () =>
+  window.location.pathname
+    .replace(/\/{2,}/g, "/")
+    .replace(/\/index(\.html)?$/, "/");
+
 export const partySession = () => {
-  const site = window.location.hostname + window.location.pathname;
   let hash = 5381;
-  for (const char of site.replace(/index\.html$/, "")) {
+  for (const char of window.location.hostname + sitePath()) {
     hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
   }
   return "party" + hash.toString(36).slice(0, 5);

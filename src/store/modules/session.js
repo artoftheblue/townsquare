@@ -15,6 +15,7 @@ const handleVote = (state, [index, vote]) => {
 
 const state = () => ({
   sessionId: "",
+  isHostHere: false,
   isSpectator: false,
   isReconnecting: false,
   isWaitingForHost: false,
@@ -55,6 +56,8 @@ const set = (key) => (state, val) => {
 const mutations = {
   setPlayerId: set("playerId"),
   setSpectator: set("isSpectator"),
+  setHostHere: set("isHostHere"),
+  askToHost() {},
   setReconnecting: set("isReconnecting"),
   setWaitingForHost: set("isWaitingForHost"),
   setPlayerCount: set("playerCount"),

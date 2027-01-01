@@ -645,6 +645,7 @@ function announce(relay, first) {
         NODE_ENV: "development",
         PORT: String(PORT),
         TOWNSQUARE_ORIGIN: origin,
+        TOWNSQUARE_ROOM: "party",
       },
       stdio: ["ignore", "pipe", "pipe"],
     }),

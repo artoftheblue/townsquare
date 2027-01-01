@@ -11,6 +11,7 @@ register.setDefaultLabels({
 });
 
 const PING_INTERVAL = 30000; // 30 seconds
+const HOST_PLACE_KEPT = Number(process.env.HOST_PLACE_KEPT) || 120000;
 
 const options = {};
 
@@ -43,6 +44,7 @@ function heartbeat() {
 
 // map of channels currently in use
 const channels = {};
+const hostPlaces = {};
 
 // metrics
 const metrics = {
@@ -111,6 +113,7 @@ wss.on("connection", function connection(ws, req) {
   const url = req.url.toLocaleLowerCase().split("/");
   ws.playerId = url.pop();
   ws.channel = url.pop();
+  if (process.env.TOWNSQUARE_ROOM) ws.channel = process.env.TOWNSQUARE_ROOM;
   ws.hostKey = url.pop() || "";
   // check for another host on this channel
   const other =
@@ -130,6 +133,22 @@ wss.on("connection", function connection(ws, req) {
     ws.close(1000, `The channel "${ws.channel}" already has a host`);
     metrics.connection_terminated_host.inc();
     return;
+  }
+  if (ws.playerId === "host") {
+    const place = hostPlaces[ws.channel];
+    if (place && place.until > Date.now() && place.key !== ws.hostKey) {
+      console.log(ws.channel, "the host is away");
+      ws.close(1000, `The channel "${ws.channel}" already has a host, away`);
+      metrics.connection_terminated_host.inc();
+      return;
+    }
+    hostPlaces[ws.channel] = { ws, key: ws.hostKey, until: 0 };
+    ws.on("close", (code) => {
+      const mine = hostPlaces[ws.channel];
+      if (!mine || mine.ws !== ws) return;
+      if (code === 1000) delete hostPlaces[ws.channel];
+      else mine.until = Date.now() + HOST_PLACE_KEPT;
+    });
   }
   ws.isAlive = true;
   ws.pingStart = new Date().getTime();
