@@ -798,6 +798,7 @@ class LiveSession {
     if (["reminders", "alignment", "hasResponded"].includes(property)) return;
     const index = this._store.state.players.players.indexOf(player);
     if (property === "role") {
+      if (!this._gamestate[index]) return;
       if (value.team && value.team === "traveller") {
         // update local gamestate to remember this player as a traveller
         this._gamestate[index].roleId = value.id;
