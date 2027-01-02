@@ -7,6 +7,7 @@
       public: grimoire.isPublic && !ui.finale,
       spectator: session.isSpectator,
       vote: session.nomination,
+      banners: grimoire.hasBanners,
     }"
   >
     <div class="board">

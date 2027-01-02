@@ -359,6 +359,17 @@
                 <span class="switch" :class="{ on: !grimoire.isMuted }" />
               </button>
               <button
+                v-if="!session.isSpectator"
+                class="item"
+                role="switch"
+                :aria-checked="grimoire.hasBanners"
+                @click="toggleBanners"
+              >
+                <font-awesome-icon class="lead" icon="skull" />
+                <span class="text">Kill banners</span>
+                <span class="switch" :class="{ on: grimoire.hasBanners }" />
+              </button>
+              <button
                 class="item"
                 role="switch"
                 :aria-checked="!grimoire.isStatic"
@@ -718,6 +729,7 @@ export default {
       "toggleMenu",
       "toggleImageOptIn",
       "toggleMuted",
+      "toggleBanners",
       "toggleNightOrder",
       "toggleStatic",
       "setZoom",

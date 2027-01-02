@@ -656,7 +656,8 @@ export default {
       pointer-events: none;
     }
 
-    #townsquare.spectator & {
+    #townsquare.spectator &,
+    #townsquare:not(.banners) & {
       pointer-events: none;
     }
 

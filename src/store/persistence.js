@@ -39,6 +39,9 @@ export default (store) => {
     store.commit("toggleMuted", true);
   }
   localStorage.removeItem("silent");
+  if (localStorage.getItem("banners")) {
+    store.commit("toggleBanners", true);
+  }
   if (localStorage.getItem("static")) {
     store.commit("toggleStatic", true);
   }
@@ -177,6 +180,13 @@ export default (store) => {
           localStorage.setItem("muted", 1);
         } else {
           localStorage.removeItem("muted");
+        }
+        break;
+      case "toggleBanners":
+        if (state.grimoire.hasBanners) {
+          localStorage.setItem("banners", 1);
+        } else {
+          localStorage.removeItem("banners");
         }
         break;
       case "toggleStatic":
