@@ -552,6 +552,7 @@ export default {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     &:not(.primary):not(.danger) {
       background: rgba(14, 14, 20, 0.85);
+      border-color: transparent;
       &:hover {
         background: rgba(40, 40, 52, 0.95);
       }
@@ -605,6 +606,9 @@ export default {
     .btn {
       font-size: 0.85em;
       padding: 8px 14px;
+      &:not(.primary):not(.danger) {
+        border-color: rgba(255, 255, 255, 0.15);
+      }
     }
     .actions {
       width: 100%;

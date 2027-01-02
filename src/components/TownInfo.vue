@@ -427,6 +427,7 @@ export default {
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
       &:not(.primary) {
         background: rgba(14, 14, 20, 0.88);
+        border-color: transparent;
       }
       svg {
         margin: 0;
