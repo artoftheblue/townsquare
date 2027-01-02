@@ -1,4 +1,5 @@
 import { needsIdentity } from "../identity.js";
+import { spectatorsOf } from "../spectators.js";
 import { packNotes, unpackNotes } from "./notes.js";
 import { isHosting } from "./hosting.js";
 import { partySession } from "./relay.js";
@@ -151,6 +152,14 @@ export default (store) => {
   store.commit(
     "session/setWatching",
     !isHosting() && !!localStorage.getItem("watching"),
+  );
+  store.commit(
+    "session/setSpectators",
+    spectatorsOf(localStorage.getItem("spectators")),
+  );
+  store.commit(
+    "session/addWitnesses",
+    JSON.parse(localStorage.getItem("witnesses") || "[]"),
   );
   const [wasPlayer] = JSON.parse(localStorage.getItem("session") || "[]");
   store.commit("session/setSpectator", !isHosting());
@@ -315,7 +324,17 @@ export default (store) => {
           localStorage.setItem("grimoireSent", 1);
         } else {
           localStorage.removeItem("grimoireSent");
+          localStorage.removeItem("witnesses");
         }
+        break;
+      case "session/setSpectators":
+        localStorage.setItem("spectators", payload);
+        break;
+      case "session/addWitnesses":
+        localStorage.setItem(
+          "witnesses",
+          JSON.stringify(state.session.witnesses),
+        );
         break;
       case "session/setPhase":
         if (payload) {

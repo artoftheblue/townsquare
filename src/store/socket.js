@@ -8,7 +8,7 @@ import { seatName } from "../seats.js";
 import { receiveFinale, stopFinale } from "../finale.js";
 import { changedSide } from "../alignment.js";
 import { isUnaware } from "../characters.js";
-import { readGrimoire, showGrimoire } from "../spectators.js";
+import { readGrimoire, showGrimoire, spectatorsOf } from "../spectators.js";
 import { needsIdentity, newIdentity } from "../identity.js";
 
 const HOST_SETTLED = 5000;
@@ -494,6 +494,15 @@ class LiveSession {
         if (!this._store.state.session.isWatching) return;
         showGrimoire(this._store, params);
         break;
+      case "spectators":
+        this._updateSpectators(params);
+        break;
+      case "noSeat":
+        if (!this._isSpectator) return;
+        toast("Spectators can't take a seat until the next game", {
+          kind: "warn",
+        });
+        break;
     }
   }
 
@@ -614,6 +623,7 @@ class LiveSession {
         timer: toWire(session.timer),
         phase: session.phase,
         counts: session.counts,
+        spectators: session.spectators,
         finale: session.finale,
         game: session.game,
         npcs: npcs.map((f) => (f.isCustom ? f : { id: f.id })),
@@ -644,6 +654,7 @@ class LiveSession {
       timer,
       phase,
       counts,
+      spectators,
       finale,
       game,
       npcs,
@@ -703,6 +714,7 @@ class LiveSession {
     });
     arrangeNotes(this._store, { noteSeats, noteTabs });
     if (!isLightweight) {
+      this._updateSpectators(spectators);
       if (this._store.state.session.isWatching) this.watch();
       this._store.commit("toggleNight", !!isNight);
       this._store.commit("session/setVoteHistoryAllowed", isVoteHistoryAllowed);
@@ -1095,6 +1107,11 @@ class LiveSession {
     const player = players[index];
     // a seat that is occupied or reserved stays with its player
     if (index >= 0 && (!player || (player.id && player.id !== value))) return;
+    const { witnesses, spectators } = this._store.state.session;
+    if (index >= 0 && spectators !== "play" && witnesses.includes(value)) {
+      this._sendDirect(value, "noSeat", true);
+      return;
+    }
     if (!player || !player.id) this._vacate(value);
     if (player) {
       this._store.commit("players/update", { player, property: "id", value });
@@ -1114,8 +1131,29 @@ class LiveSession {
     this._sendDirect("host", isWatching ? "watch" : "unwatch", playerId);
   }
 
+  sendSpectators() {
+    if (this._isSpectator) return;
+    const { spectators } = this._store.state.session;
+    if (spectators === "blocked") this._watchers.clear();
+    this._send("spectators", spectators);
+  }
+
+  _updateSpectators(spectators) {
+    if (!this._isSpectator) return;
+    this._store.commit("session/setSpectators", spectatorsOf(spectators));
+    const { isWatching } = this._store.state.session;
+    if (spectators !== "blocked" || !isWatching) return;
+    this._store.commit("session/setWatching", false);
+    this._store.dispatch("players/clearRoles");
+    toast("The Storyteller has blocked spectators", { kind: "warn" });
+  }
+
   _handleWatch(playerId) {
     if (this._isSpectator || !playerId) return;
+    if (this._store.state.session.spectators === "blocked") {
+      this._sendDirect(playerId, "spectators", "blocked");
+      return;
+    }
     const { players } = this._store.state.players;
     const index = players.findIndex(({ id }) => id === playerId);
     if (
@@ -1133,6 +1171,7 @@ class LiveSession {
   sendGrimoire(playerIds = [...this._watchers]) {
     if (this._isSpectator || !playerIds.length) return;
     const { isGrimoireSent } = this._store.state.session;
+    if (isGrimoireSent) this._store.commit("session/addWitnesses", playerIds);
     const message = [
       "grimoire",
       isGrimoireSent ? readGrimoire(this._store) : null,
@@ -1481,6 +1520,9 @@ export default (store) => {
         break;
       case "session/setGrimoireSent":
         if (payload) session.sendGrimoire();
+        break;
+      case "session/setSpectators":
+        session.sendSpectators();
         break;
       case "session/setSessionId":
         if (state.session.sessionId) {

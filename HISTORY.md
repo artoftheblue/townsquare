@@ -6,6 +6,7 @@
 
 - Join as a spectator
 - Spectators get the entire grimoire when all roles are sent
+- Option to block spectators
 
 ### Changed
 

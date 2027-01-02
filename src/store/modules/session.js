@@ -20,6 +20,8 @@ const state = () => ({
   isSpectator: true,
   isWatching: false,
   isGrimoireSent: false,
+  spectators: "watch",
+  witnesses: [],
   isReconnecting: false,
   isWaitingForHost: false,
   playerCount: 0,
@@ -64,7 +66,14 @@ const mutations = {
   setPlayerSecret: set("playerSecret"),
   setSpectator: set("isSpectator"),
   setWatching: set("isWatching"),
-  setGrimoireSent: set("isGrimoireSent"),
+  setGrimoireSent(state, isSent) {
+    state.isGrimoireSent = isSent;
+    if (!isSent) state.witnesses = [];
+  },
+  setSpectators: set("spectators"),
+  addWitnesses(state, ids) {
+    state.witnesses = [...new Set([...state.witnesses, ...ids])];
+  },
   setHostHere: set("isHostHere"),
   askToHost() {},
   setReconnecting: set("isReconnecting"),

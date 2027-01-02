@@ -75,6 +75,7 @@
 </template>
 
 <script>
+import { canSpectate } from "../spectators.js";
 import CountsPanel from "./CountsPanel.vue";
 import { countLabel, countsOf } from "../counts.js";
 import { mapState } from "vuex";
@@ -202,7 +203,7 @@ export default {
         ];
       }
       if (isWatching) return [];
-      if (!own) return [spectate];
+      if (!own) return canSpectate(this.session) ? [spectate] : [];
       return [
         {
           id: "hand",

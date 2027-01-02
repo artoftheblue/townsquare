@@ -1,5 +1,20 @@
 import { findRole } from "./messages.js";
 
+export const SPECTATORS = [
+  { id: "play", label: "Can play" },
+  { id: "watch", label: "Watch only" },
+  { id: "blocked", label: "Blocked" },
+];
+
+export const spectatorsOf = (id) =>
+  SPECTATORS.some((mode) => mode.id === id) ? id : "watch";
+
+export const canSpectate = ({ sessionId, spectators }) =>
+  !sessionId || spectators !== "blocked";
+
+export const isStuck = ({ isWatching, isGrimoireSent, spectators }) =>
+  isWatching && isGrimoireSent && spectators !== "play";
+
 export const readGrimoire = ({ state }) => ({
   players: state.players.players.map(({ role, alignment, reminders }) => ({
     role: role.id || "",

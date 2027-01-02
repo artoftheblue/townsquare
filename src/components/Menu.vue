@@ -205,8 +205,13 @@
                 >
               </button>
               <button
-                v-if="session.sessionId && session.isSpectator"
+                v-if="
+                  session.sessionId &&
+                  session.isSpectator &&
+                  (session.isWatching || canSpectate(session))
+                "
                 class="item"
+                :disabled="isStuck(session)"
                 @click="session.isWatching ? play() : spectate()"
               >
                 <font-awesome-icon
@@ -307,6 +312,27 @@
                   :class="{ on: session.isTwoVotesEnabled }"
                 />
               </button>
+              <div class="item static roomy">
+                <font-awesome-icon class="lead" icon="binoculars" />
+                <span class="text">Spectators</span>
+                <div
+                  class="segments choice"
+                  role="radiogroup"
+                  aria-label="Spectators"
+                >
+                  <button
+                    v-for="{ id, label } in SPECTATORS"
+                    :key="id"
+                    type="button"
+                    role="radio"
+                    :aria-checked="session.spectators === id"
+                    :class="{ active: session.spectators === id }"
+                    @click="$store.commit('session/setSpectators', id)"
+                  >
+                    {{ label }}
+                  </button>
+                </div>
+              </div>
               <hr />
               <button
                 class="item danger"
@@ -487,6 +513,7 @@ import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
 import { newGame, nextPhase, previousPhase } from "../phase.js";
 import { ZOOM } from "../layout.js";
+import { SPECTATORS, canSpectate, isStuck } from "../spectators.js";
 import { isHistoryShown } from "../history.js";
 import { seatName } from "../seats.js";
 import { handOut, isUnaware } from "../characters.js";
@@ -506,6 +533,7 @@ export default {
   data() {
     return {
       ZOOM,
+      SPECTATORS,
       isHistoryShown,
       version,
       tab: "game",
@@ -556,6 +584,8 @@ export default {
     },
   },
   methods: {
+    canSpectate,
+    isStuck,
     openTab(tab) {
       this.tab = tab;
       if (!this.grimoire.isMenuOpen) this.toggleMenu();
@@ -663,6 +693,7 @@ export default {
     async spectate() {
       const { sessionId, playerId, isSpectator, isWatching } = this.session;
       if (sessionId && (!isSpectator || isWatching)) return;
+      if (!canSpectate(this.session)) return;
       this.closeMenu();
       const isSeated =
         sessionId && this.players.some(({ id }) => id && id === playerId);
@@ -1027,6 +1058,16 @@ export default {
   &:disabled {
     opacity: 0.4;
     cursor: default;
+  }
+  &.roomy {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .choice {
+    flex: 1 0 auto;
+    button {
+      padding: 4px 8px;
+    }
   }
   &.static {
     cursor: default;
