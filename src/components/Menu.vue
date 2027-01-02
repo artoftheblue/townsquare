@@ -389,10 +389,6 @@
                 <kbd>?</kbd>
               </button>
               <hr />
-              <button class="item" @click="openModal('gameState')">
-                <font-awesome-icon class="lead" icon="file-code" />
-                <span class="text">Game state JSON</span>
-              </button>
               <a
                 class="item"
                 href="https://github.com/artoftheblue/townsquare"
@@ -400,14 +396,6 @@
               >
                 <font-awesome-icon class="lead" :icon="['fab', 'github']" />
                 <span class="text">Source code</span>
-              </a>
-              <a
-                class="item"
-                href="https://discord.gg/Gd7ybwWbFk"
-                target="_blank"
-              >
-                <font-awesome-icon class="lead" :icon="['fab', 'discord']" />
-                <span class="text">Town Square Discord</span>
               </a>
             </section>
           </div>

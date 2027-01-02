@@ -114,7 +114,6 @@ export default createStore({
     modals: {
       edition: false,
       fabled: false,
-      gameState: false,
       nightOrder: false,
       reference: false,
       reminder: false,

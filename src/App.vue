@@ -52,7 +52,6 @@
     <ReferenceModal />
     <NightOrderModal />
     <VoteHistoryModal />
-    <GameStateModal />
     <ShortcutsModal />
     <MessageComposer />
     <FinaleOverlay />
@@ -80,7 +79,6 @@ import Gradients from "./components/Gradients.vue";
 import NightOrderModal from "./components/modals/NightOrderModal.vue";
 import FabledModal from "@/components/modals/FabledModal.vue";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
-import GameStateModal from "@/components/modals/GameStateModal.vue";
 import ShortcutsModal from "@/components/modals/ShortcutsModal.vue";
 import AppDialog from "./components/AppDialog.vue";
 import Toasts from "./components/Toasts.vue";
@@ -110,7 +108,6 @@ export default {
     RevealOverlay,
     AppDialog,
     Toasts,
-    GameStateModal,
     ShortcutsModal,
     VoteHistoryModal,
     FabledModal,
