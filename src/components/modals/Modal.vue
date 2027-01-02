@@ -98,23 +98,32 @@ export default {
   .editions &,
   .shortcuts &,
   .chooser &,
-  .night-reference & {
+  .night-reference &,
+  .characters & {
     max-height: calc(100% - 24px);
   }
 
   .chooser &,
-  .roles &,
-  .night-reference & {
+  .roles & {
     max-width: min(92%, 1700px);
+  }
+
+  .night-reference &:not(.maximized),
+  .characters &:not(.maximized) {
+    width: min(95%, 1900px);
+    max-width: none;
+    height: calc(100% - 24px);
+  }
+
+  .night-reference &,
+  .characters & {
+    > .slot {
+      flex: 1;
+    }
   }
 
   .roles & {
     max-height: 100%;
-  }
-
-  .characters & {
-    max-height: 100%;
-    max-width: 60%;
   }
 
   ul {
@@ -138,6 +147,7 @@ export default {
     display: flex;
     pointer-events: none;
     > .tools {
+      position: static;
       margin-right: auto;
       display: flex;
     }
@@ -245,6 +255,13 @@ export default {
       .resize {
         display: none;
       }
+    }
+  }
+  .night-reference,
+  .characters {
+    .modal:not(.maximized) {
+      width: calc(100vw - 16px);
+      height: calc(100dvh - 16px);
     }
   }
   .maximized {

@@ -2,8 +2,17 @@
   <Modal
     v-if="modals.nightOrder && roles.size"
     class="night-reference"
-    :class="{ wide: isWide, beside }"
-    :style="{ '--row': `${rowHeight}px`, ...beside }"
+    :class="[
+      { wide: isWide, split: grid.isSplit, stacked: grid.isStacked },
+      hint.place,
+    ]"
+    :style="{
+      '--zoom': zoom,
+      '--row': `${grid.row}px`,
+      '--text': `${grid.text}px`,
+      '--columns': grid.columns,
+      ...hint.style,
+    }"
     @close="toggleModal('nightOrder')"
   >
     <template #tools>
@@ -16,6 +25,7 @@
       >
         <font-awesome-icon icon="address-card" />
       </button>
+      <ListZoom />
     </template>
     <h3>
       Night Order
@@ -23,7 +33,10 @@
       <span class="script">{{ edition.name || "Custom Script" }}</span>
     </h3>
     <div class="night">
-      <ul class="first">
+      <ul
+        class="first"
+        :style="{ '--rows': Math.ceil(rolesFirstNight.length / grid.columns) }"
+      >
         <li class="headline">First Night</li>
         <li
           v-for="role in rolesFirstNight"
@@ -66,16 +79,17 @@
           <span
             v-if="role.id"
             class="icon"
-            :style="{
-              backgroundImage: `url(${role.icon || getImage(role)})`,
-            }"
+            :style="symbol(role.icon || getImage(role))"
           ></span>
           <span v-if="role.firstNightReminder" class="reminder">
             <NightText :text="role.firstNightReminder" />
           </span>
         </li>
       </ul>
-      <ul class="other">
+      <ul
+        class="other"
+        :style="{ '--rows': Math.ceil(rolesOtherNight.length / grid.columns) }"
+      >
         <li class="headline">Other Nights</li>
         <li
           v-for="role in rolesOtherNight"
@@ -86,9 +100,7 @@
           <span
             v-if="role.id"
             class="icon"
-            :style="{
-              backgroundImage: `url(${role.icon || getImage(role)})`,
-            }"
+            :style="symbol(role.icon || getImage(role))"
           ></span>
           <span class="name">
             {{ role.name }}
@@ -133,10 +145,12 @@
 
 <script>
 import Modal from "./Modal.vue";
+import ListZoom from "../ListZoom.vue";
 import NightText from "../NightText.js";
 import { mapGetters, mapMutations, mapState } from "vuex";
-import { town } from "../../layout.js";
+import { clamp, listWidth, town } from "../../layout.js";
 import { seatName } from "../../seats.js";
+import { symbol } from "../../trim.js";
 import dusk from "../../assets/dusk.webp";
 import dawn from "../../assets/dawn.webp";
 import minionInfo from "../../assets/minioninfo.webp";
@@ -149,6 +163,7 @@ const DEMON_INFO =
 
 export default {
   components: {
+    ListZoom,
     Modal,
     NightText,
   },
@@ -156,12 +171,41 @@ export default {
     isWide() {
       return town.width >= 1000 && town.height >= 500;
     },
-    rowHeight() {
-      const rows = Math.max(
+    zoom() {
+      return this.grimoire.listZoom / 100;
+    },
+    grid() {
+      const { width, height } = town;
+      const { zoom } = this;
+      const room = listWidth() - 76;
+      const longest = Math.max(
         this.rolesFirstNight.length,
         this.rolesOtherNight.length,
       );
-      return Math.min(Math.max(Math.floor((town.height - 136) / rows), 46), 84);
+      const fit = (columns) => {
+        const isSplit = columns > 1;
+        const space = Math.floor((height - 136) / Math.ceil(longest / columns));
+        const row = clamp(space, 56, isSplit ? 120 : 88);
+        const column = room / (2 * columns) - 12;
+        const text = isSplit
+          ? clamp(Math.min(row * 0.27, column * 0.072), 17, 30)
+          : clamp(row * 0.38, 18, 30);
+        return { columns, isSplit, row, text };
+      };
+      const one = fit(1);
+      const best = one.row < 84 && width >= 1200 ? fit(2) : one;
+      const need = (best.row * 1.1 + best.text * 8) * zoom;
+      const isPhone = width < 768 || height < 500;
+      const count = this.isWide
+        ? room / need
+        : width / ((isPhone ? 280 : 480) * zoom);
+      return {
+        columns: clamp(Math.floor(count / 2), 1, best.columns),
+        isSplit: best.isSplit,
+        isStacked: count < (this.isWide ? 2 : 1),
+        row: Math.round(best.row * zoom),
+        text: best.text * zoom,
+      };
     },
     rolesFirstNight() {
       return this.orderOf("firstNight");
@@ -171,6 +215,7 @@ export default {
     },
     ...mapGetters(["getImage", "nightMark", "nightPosition"]),
     ...mapState([
+      "grimoire",
       "roles",
       "npcs",
       "otherTravellers",
@@ -181,19 +226,39 @@ export default {
     ...mapState("players", ["players"]),
   },
   data() {
-    return { beside: null };
+    return { hint: {} };
   },
   methods: {
+    symbol,
     point({ currentTarget }) {
-      const { left, width } = currentTarget
-        .closest(".modal")
-        .getBoundingClientRect();
-      const { top, height } = currentTarget.getBoundingClientRect();
-      const y = Math.min(Math.max(top + height / 2, 140), town.height - 140);
-      this.beside = left >= 180 && {
-        "--gap": `${Math.round(left + width + 10)}px`,
-        "--room": `${Math.min(Math.round(left - 24), 420)}px`,
-        "--y": `${Math.round(y)}px`,
+      if (!this.isWide) {
+        this.hint = {};
+        return;
+      }
+      const list = currentTarget.closest(".modal").getBoundingClientRect();
+      const row = currentTarget.getBoundingClientRect();
+      const { width, height } = town;
+      const px = (value) => `${Math.round(value)}px`;
+      if (list.left >= 180) {
+        const y = row.top + row.height / 2;
+        this.hint = {
+          place: "beside",
+          style: {
+            "--gap": px(list.right + 10),
+            "--room": px(Math.min(list.left - 24, 420)),
+            "--y": px(Math.min(Math.max(y, 140), height - 140)),
+          },
+        };
+        return;
+      }
+      const isLow = row.bottom + 190 * this.zoom > height;
+      this.hint = {
+        place: "near",
+        style: {
+          "--x": px(Math.max(8, Math.min(row.left, width - 460 * this.zoom))),
+          "--top": isLow ? "auto" : px(row.bottom + 4),
+          "--bottom": isLow ? px(height - row.top + 4) : "auto",
+        },
       };
     },
     orderOf(night) {
@@ -305,50 +370,32 @@ h4 {
 
 .fabled {
   .name {
-    background: linear-gradient(90deg, $fabled, transparent 35%);
-    .night .other & {
-      background: linear-gradient(-90deg, $fabled, transparent 35%);
-    }
+    background: linear-gradient(var(--from), $fabled, transparent 35%);
   }
 }
 .loric {
   .name {
-    background: linear-gradient(90deg, $loric, transparent 35%);
-    .night .other & {
-      background: linear-gradient(-90deg, $loric, transparent 35%);
-    }
+    background: linear-gradient(var(--from), $loric, transparent 35%);
   }
 }
 .townsfolk {
   .name {
-    background: linear-gradient(90deg, $townsfolk, transparent 35%);
-    .night .other & {
-      background: linear-gradient(-90deg, $townsfolk, transparent 35%);
-    }
+    background: linear-gradient(var(--from), $townsfolk, transparent 35%);
   }
 }
 .outsider {
   .name {
-    background: linear-gradient(90deg, $outsider, transparent 35%);
-    .night .other & {
-      background: linear-gradient(-90deg, $outsider, transparent 35%);
-    }
+    background: linear-gradient(var(--from), $outsider, transparent 35%);
   }
 }
 .minion {
   .name {
-    background: linear-gradient(90deg, $minion, transparent 35%);
-    .night .other & {
-      background: linear-gradient(-90deg, $minion, transparent 35%);
-    }
+    background: linear-gradient(var(--from), $minion, transparent 35%);
   }
 }
 .demon {
   .name {
-    background: linear-gradient(90deg, $demon, transparent 35%);
-    .night .other & {
-      background: linear-gradient(-90deg, $demon, transparent 35%);
-    }
+    background: linear-gradient(var(--from), $demon, transparent 35%);
   }
 }
 ul {
@@ -357,9 +404,10 @@ ul {
     width: 100%;
     margin-bottom: 3px;
     .icon {
-      width: 6vh;
-      background-size: cover;
-      background-position: 0 0;
+      width: calc(6vh * var(--zoom));
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
       flex-grow: 0;
       flex-shrink: 0;
       text-align: center;
@@ -367,13 +415,8 @@ ul {
       &:after {
         content: " ";
         display: block;
-        padding-top: 66%;
+        padding-top: 88%;
       }
-    }
-    &.mark .icon {
-      background-size: contain;
-      background-position: center;
-      background-repeat: no-repeat;
     }
     .name {
       flex-grow: 0;
@@ -464,8 +507,8 @@ ul {
   }
   svg {
     flex: none;
-    width: 14px;
-    height: 14px;
+    width: calc(14px * var(--zoom));
+    height: calc(14px * var(--zoom));
   }
 }
 
@@ -473,6 +516,7 @@ ul {
   display: flex;
   align-items: flex-start;
   justify-content: center;
+  font-size: calc(1em * var(--zoom));
   > *:first-child {
     margin-right: 2vh;
   }
@@ -505,38 +549,66 @@ ul {
   }
 }
 
+.night {
+  --from: 90deg;
+  .other {
+    --from: -90deg;
+  }
+}
+
 .wide {
   .night {
-    gap: 2vw;
+    gap: 24px;
     > *:first-child {
       margin-right: 0;
     }
   }
+  .night ul {
+    display: grid;
+    grid-auto-flow: column;
+    flex: 1 1 0;
+    min-width: 0;
+    grid-template-rows:
+      auto
+      repeat(var(--rows), minmax(calc(var(--row) - 3px), auto));
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 3px 12px;
+    align-items: stretch;
+    .headline {
+      grid-column: 1 / -1;
+    }
+  }
   ul li:not(.headline) {
-    height: calc(var(--row) - 3px);
+    margin: 0;
+    min-width: 0;
     .icon {
-      width: calc(var(--row) * 1.3);
-      background-position: center;
+      width: calc(var(--row) - 3px);
+      margin: 0 8px;
+      background-size: 92%;
       &:after {
-        padding-top: 0;
+        display: none;
       }
     }
     &.mark .icon {
-      background-size: auto 62%;
+      background-size: 66%;
     }
     .name {
       display: flex;
       align-items: center;
-      gap: 18px;
-      width: auto;
-      min-width: 300px;
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 2px 18px;
+      flex: 1 1 0;
+      width: 0;
       padding: 0 12px;
-      font-size: clamp(18px, calc(var(--row) * 0.4), 30px);
-      white-space: nowrap;
+      font-size: var(--text);
+      line-height: 1.15;
     }
     .player {
       display: flex;
-      gap: 2px 10px;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      white-space: nowrap;
       br {
         display: none;
       }
@@ -548,8 +620,51 @@ ul {
   .acted {
     width: auto;
     margin: 0;
-    font-size: 0.85em;
+    font-size: max(0.8em, calc(16px * var(--zoom)));
   }
+}
+
+.split {
+  .night {
+    --from: -90deg;
+  }
+  .first li:not(.headline) {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    .acted {
+      flex-direction: row;
+      text-align: left;
+    }
+  }
+  ul li:not(.headline) .name {
+    flex-flow: column;
+    align-items: flex-start;
+    justify-content: center;
+    text-align: left;
+    border-left: 1px solid rgba(255, 255, 255, 0.4);
+    border-right: 0;
+  }
+}
+
+.stacked .night {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  ul {
+    flex: none;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+.near ul li .reminder {
+  left: var(--x);
+  top: var(--top);
+  bottom: var(--bottom);
+  width: max-content;
+  max-width: min(calc(440px * var(--zoom)), calc(100vw - 16px));
+  transform: none;
+  background: rgba(10, 10, 14, 0.96);
 }
 
 .beside ul li .reminder {
@@ -603,7 +718,7 @@ ul {
   }
   ul li {
     .icon {
-      width: 36px;
+      width: calc(36px * var(--zoom));
     }
     .name {
       font-size: 0.92em;
@@ -613,6 +728,12 @@ ul {
       width: calc(100vw - 32px);
       background: rgb(20, 20, 28);
     }
+  }
+}
+
+@media screen and (max-width: 999.98px) and (min-height: 500px) {
+  h3 {
+    padding-bottom: 40px !important;
   }
 }
 </style>

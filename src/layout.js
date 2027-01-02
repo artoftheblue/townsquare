@@ -6,6 +6,9 @@ const SHORT_SCREEN = 500;
 const NAME_SIZE = 27.6;
 
 export const ZOOM = { min: -5, max: 5, step: 0.5 };
+export const LIST_ZOOM = { min: 60, max: 200, step: 5 };
+
+export const listWidth = () => Math.min(town.width * 0.95, 1900);
 
 export const town = reactive({
   width: window.innerWidth,

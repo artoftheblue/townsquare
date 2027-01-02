@@ -4,7 +4,7 @@ import persistence from "./persistence";
 import socket from "./socket";
 import players from "./modules/players";
 import session from "./modules/session";
-import { clamp, ZOOM } from "../layout.js";
+import { clamp, LIST_ZOOM, ZOOM } from "../layout.js";
 import { iconUrl } from "../assets.js";
 import editionJSON from "../editions.json";
 import rolesJSON from "../roles.json";
@@ -131,6 +131,7 @@ export default createStore({
       hasBanners: false,
       isImageOptIn: false,
       zoom: 0,
+      listZoom: 100,
       background: "",
     },
     modals: {
@@ -227,6 +228,10 @@ export default createStore({
   mutations: {
     setZoom({ grimoire }, zoom) {
       grimoire.zoom = clamp(Number(zoom) || 0, ZOOM.min, ZOOM.max);
+    },
+    setListZoom({ grimoire }, zoom) {
+      const { min, max } = LIST_ZOOM;
+      grimoire.listZoom = clamp(Number(zoom) || 100, min, max);
     },
     setBackground: set("background"),
     toggleMuted: toggle("isMuted"),

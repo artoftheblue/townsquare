@@ -52,6 +52,9 @@ export default (store) => {
   if (localStorage.getItem("zoom")) {
     store.commit("setZoom", parseFloat(localStorage.getItem("zoom")));
   }
+  if (localStorage.getItem("listZoom")) {
+    store.commit("setListZoom", localStorage.getItem("listZoom"));
+  }
   const isPublic = localStorage.getItem("isGrimoire") === "0";
   store.commit("toggleGrimoire", isPublic);
   updatePagetitle(isPublic);
@@ -207,6 +210,9 @@ export default (store) => {
         } else {
           localStorage.removeItem("imageOptIn");
         }
+        break;
+      case "setListZoom":
+        localStorage.setItem("listZoom", state.grimoire.listZoom);
         break;
       case "setZoom":
         if (state.grimoire.zoom) {
