@@ -16,10 +16,10 @@
         :class="[side, { active: form.winner === side }]"
         role="radio"
         :aria-checked="form.winner === side"
-        :aria-label="faces[side].name"
+        :aria-label="FACES[side].name"
         @click="form.winner = side"
       >
-        <Token :role="faces[side]" />
+        <Token :role="FACES[side]" />
       </button>
     </div>
     <label class="pace">
@@ -96,32 +96,23 @@ import RangeSlider from "./RangeSlider.vue";
 import SeatFace from "./SeatFace.vue";
 import Token from "./Token.vue";
 
+const FACES = {
+  good: { id: "pacifist", name: "Good" },
+  evil: { id: "imp", name: "Evil" },
+};
+
 export default {
   components: { RangeSlider, SeatFace, Token },
   data() {
-    return { PACE, SORTS, form: ui.dialog.form, faces: {}, drag: null };
+    return { PACE, SORTS, FACES, form: ui.dialog.form, drag: null };
   },
   computed: {
-    ...mapState(["roles"]),
     ...mapState("players", ["players"]),
-  },
-  created() {
-    this.faces = {
-      good: this.faceOf("townsfolk", "Good"),
-      evil: this.faceOf("demon", "Evil"),
-    };
   },
   mounted() {
     this.$refs.sides.querySelector(".active").focus();
   },
   methods: {
-    faceOf(team, name) {
-      const choices = [...this.roles.values()].filter(
-        (role) => role.team === team,
-      );
-      const role = choices[Math.floor(Math.random() * choices.length)] || {};
-      return { id: role.id, image: role.image, imageAlt: role.imageAlt, name };
-    },
     nameOf(index) {
       return seatName(this.players[index], index);
     },
