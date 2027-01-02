@@ -41,7 +41,18 @@
           class="icon"
           :style="{ backgroundImage: `url(${imageOf(item.reminder)})` }"
         ></span>
-        <span class="text">{{ item.reminder.name }}</span>
+        <span
+          v-if="item.reminder.role === 'custom'"
+          class="text"
+          :style="{ '--size': fitCircle(item.reminder.name).size }"
+        >
+          <span
+            v-for="(line, index) in fitCircle(item.reminder.name).lines"
+            :key="index"
+            >{{ line }}</span
+          >
+        </span>
+        <span v-else class="text">{{ item.reminder.name }}</span>
         <button
           class="remove"
           :aria-label="`Remove ${item.reminder.name}`"
@@ -57,6 +68,7 @@
 
 <script>
 import { mapState } from "vuex";
+import { fitCircle } from "../fit.js";
 import { fanOut, nearestSeat, pileUp, reminderId, town } from "../layout.js";
 
 const THRESHOLD = 6;
@@ -141,6 +153,7 @@ export default {
     document.removeEventListener("pointerdown", this.closeOnOutside, true);
   },
   methods: {
+    fitCircle,
     placeOf(item) {
       const { drag } = this;
       const { x, y } =
@@ -382,13 +395,14 @@ export default {
     display: none;
   }
   .text {
-    inset: 4%;
+    inset: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    word-break: break-word;
-    overflow: hidden;
-    border-radius: 50%;
+    font-size: calc(var(--reminder) * var(--size));
+    line-height: 1;
+    white-space: nowrap;
   }
 }
 
