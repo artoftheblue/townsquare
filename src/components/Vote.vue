@@ -89,7 +89,10 @@
       <p v-else-if="canRaise && !session.isVoteInProgress" class="hint">
         {{ speedLabel }} seconds between votes
       </p>
-      <p v-else-if="session.isSpectator && !player" class="hint">
+      <p
+        v-else-if="session.isSpectator && !session.isWatching && !player"
+        class="hint"
+      >
         Claim a seat to vote.
       </p>
     </div>

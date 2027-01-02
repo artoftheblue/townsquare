@@ -1,5 +1,12 @@
 # Version history
 
+## 3.20.0 | 2027-01-02 | Spectators
+
+### New
+
+- Join as a spectator
+- Spectators get the entire grimoire when all roles are sent
+
 ## 3.19.1 | 2027-01-02 | Take your seat
 
 ### New

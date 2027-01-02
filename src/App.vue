@@ -154,6 +154,7 @@ export default {
         sleep: () => menu.toggleNight(),
         hand: () => this.raiseHand(),
         join: () => menu.joinSession(),
+        spectate: () => menu.spectate(),
       };
       run[action]();
     },

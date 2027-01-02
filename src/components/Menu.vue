@@ -70,6 +70,10 @@
                   <span class="text">Join the game</span>
                   <kbd>J</kbd>
                 </button>
+                <button class="item" @click="spectate">
+                  <font-awesome-icon class="lead" icon="binoculars" />
+                  <span class="text">Join as a spectator</span>
+                </button>
                 <button class="item" @click="hostSession">
                   <font-awesome-icon class="lead" icon="hat-wizard" />
                   <span class="text">Be the Storyteller</span>
@@ -126,7 +130,7 @@
                   <kbd>G</kbd>
                 </button>
                 <button
-                  v-if="players.length"
+                  v-if="players.length && !session.isWatching"
                   class="item danger"
                   @click="clearRoles"
                 >
@@ -199,6 +203,21 @@
                     playerLink
                   }}</small></span
                 >
+              </button>
+              <button
+                v-if="session.sessionId && session.isSpectator"
+                class="item"
+                @click="session.isWatching ? play() : spectate()"
+              >
+                <font-awesome-icon
+                  class="lead"
+                  :icon="session.isWatching ? 'chair' : 'binoculars'"
+                />
+                <span class="text">{{
+                  session.isWatching
+                    ? "Join as a player"
+                    : "Join as a spectator"
+                }}</span>
               </button>
               <button
                 v-if="session.sessionId && session.isSpectator"
@@ -514,7 +533,7 @@ export default {
       return {
         waiting: "Waiting for the Storyteller",
         reconnecting: "Reconnecting…",
-        playing: "Playing",
+        playing: this.session.isWatching ? "Spectating" : "Playing",
         hosting: "Hosting",
       }[this.sessionState];
     },
@@ -567,6 +586,7 @@ export default {
         return;
       }
       this.$store.commit("session/clearVoteHistory");
+      this.$store.commit("session/setWatching", false);
       this.$store.commit("session/setSpectator", false);
       this.$store.commit("session/setSessionId", partySession());
     },
@@ -634,6 +654,29 @@ export default {
         this.toggleImageOptIn();
       }
     },
+    async spectate() {
+      const { sessionId, playerId, isSpectator, isWatching } = this.session;
+      if (sessionId && (!isSpectator || isWatching)) return;
+      this.closeMenu();
+      const isSeated =
+        sessionId && this.players.some(({ id }) => id && id === playerId);
+      if (
+        isSeated &&
+        !(await askConfirm("Leave your seat and spectate?", {
+          confirm: "Join as a spectator",
+        }))
+      ) {
+        return;
+      }
+      this.$store.commit("session/setWatching", true);
+      this.$store.commit("toggleGrimoire", false);
+      if (!sessionId) this.joinSession();
+    },
+    play() {
+      this.closeMenu();
+      this.$store.commit("session/setWatching", false);
+      this.$store.dispatch("players/clearRoles");
+    },
     joinSession() {
       if (this.session.sessionId) return;
       this.closeMenu();
@@ -653,6 +696,7 @@ export default {
       });
       if (leave) {
         if (this.session.isSpectator) clearTimer(this.$store);
+        if (this.session.isWatching) this.play();
         this.$store.commit("session/setSpectator", true);
         this.$store.commit("session/setSessionId", "");
       }
@@ -730,6 +774,7 @@ export default {
         this.$store.commit("session/nomination");
       }
       this.$store.commit("players/clear");
+      this.$store.commit("session/setGrimoireSent", false);
       this.$store.commit("setBluff");
     },
     async clearRoles() {

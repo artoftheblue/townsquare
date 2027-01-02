@@ -144,6 +144,14 @@ export default (store) => {
       localStorage.getItem("playerSecret"),
     );
   }
+  store.commit(
+    "session/setGrimoireSent",
+    !!localStorage.getItem("grimoireSent"),
+  );
+  store.commit(
+    "session/setWatching",
+    !isHosting() && !!localStorage.getItem("watching"),
+  );
   const [wasPlayer] = JSON.parse(localStorage.getItem("session") || "[]");
   store.commit("session/setSpectator", !isHosting());
   if (isHosting() || wasPlayer) {
@@ -294,6 +302,20 @@ export default (store) => {
           localStorage.removeItem("session");
         }
         syncInbox();
+        break;
+      case "session/setWatching":
+        if (payload) {
+          localStorage.setItem("watching", 1);
+        } else {
+          localStorage.removeItem("watching");
+        }
+        break;
+      case "session/setGrimoireSent":
+        if (payload) {
+          localStorage.setItem("grimoireSent", 1);
+        } else {
+          localStorage.removeItem("grimoireSent");
+        }
         break;
       case "session/setPhase":
         if (payload) {

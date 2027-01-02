@@ -79,6 +79,7 @@ const actions = {
         connected,
       }));
     }
+    commit("session/setGrimoireSent", false, { root: true });
     commit("set", players);
     commit("setBluff", undefined, { root: true });
   },

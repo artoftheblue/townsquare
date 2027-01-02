@@ -54,6 +54,7 @@
         </span>
         <span v-else class="text">{{ item.reminder.name }}</span>
         <button
+          v-if="!session.isWatching"
           class="remove"
           :aria-label="`Remove ${item.reminder.name}`"
           @pointerdown.stop
@@ -85,7 +86,7 @@ export default {
     return { drag: null, open: null, opened: -1, leaving: null };
   },
   computed: {
-    ...mapState(["grimoire"]),
+    ...mapState(["grimoire", "session"]),
     ...mapState("players", ["players"]),
     items() {
       return this.players
@@ -213,6 +214,7 @@ export default {
     move({ pointerId, clientX, clientY }) {
       const { drag, layout } = this;
       if (!drag || drag.pointer !== pointerId) return;
+      if (this.session.isWatching) return;
       if (!drag.moved) {
         const away = Math.hypot(clientX - drag.start.x, clientY - drag.start.y);
         if (away < THRESHOLD) return;

@@ -8,7 +8,10 @@ import { seatName } from "../seats.js";
 import { receiveFinale, stopFinale } from "../finale.js";
 import { changedSide } from "../alignment.js";
 import { isUnaware } from "../characters.js";
+import { readGrimoire, showGrimoire } from "../spectators.js";
 import { needsIdentity, newIdentity } from "../identity.js";
+
+const HOST_SETTLED = 5000;
 
 class LiveSession {
   constructor(store) {
@@ -32,6 +35,8 @@ class LiveSession {
     this._asks = new Set();
     this._lastAsks = {};
     this._met = new Set();
+    this._watchers = new Set();
+    this._grimoireTimer = null;
     this._isHosting = false;
     // reconnect to previous session
     if (this._store.state.session.sessionId) {
@@ -156,6 +161,7 @@ class LiveSession {
   _becomeHost(isApproved = false) {
     this._hosted = isApproved;
     this._hostRejections = 0;
+    this._store.commit("session/setWatching", false);
     this._store.commit("session/setSpectator", false);
     this._store.commit(
       "session/setSessionId",
@@ -478,6 +484,16 @@ class LiveSession {
       case "seen":
         this._handleSeen(params);
         break;
+      case "watch":
+        this._handleWatch(params);
+        break;
+      case "unwatch":
+        this._watchers.delete(params);
+        break;
+      case "grimoire":
+        if (!this._store.state.session.isWatching) return;
+        showGrimoire(this._store, params);
+        break;
     }
   }
 
@@ -510,6 +526,7 @@ class LiveSession {
     this._met = new Set(
       isOngoing ? this._store.state.players.players.map(({ id }) => id) : [],
     );
+    this._watchers = new Set();
     keepHosting();
   }
 
@@ -686,6 +703,7 @@ class LiveSession {
     });
     arrangeNotes(this._store, { noteSeats, noteTabs });
     if (!isLightweight) {
+      if (this._store.state.session.isWatching) this.watch();
       this._store.commit("toggleNight", !!isNight);
       this._store.commit("session/setVoteHistoryAllowed", isVoteHistoryAllowed);
       this._store.commit(
@@ -1037,6 +1055,7 @@ class LiveSession {
   _handleBye(playerId) {
     if (this._isSpectator) return;
     delete this._players[playerId];
+    this._watchers.delete(playerId);
     this._vacate(playerId);
     this._store.commit(
       "session/setPlayerCount",
@@ -1089,12 +1108,56 @@ class LiveSession {
     this._handlePing([value, 0]);
   }
 
+  watch() {
+    if (!this._isSpectator) return;
+    const { isWatching, playerId } = this._store.state.session;
+    this._sendDirect("host", isWatching ? "watch" : "unwatch", playerId);
+  }
+
+  _handleWatch(playerId) {
+    if (this._isSpectator || !playerId) return;
+    const { players } = this._store.state.players;
+    const index = players.findIndex(({ id }) => id === playerId);
+    if (
+      !this._watchers.has(playerId) &&
+      Date.now() - this._hostSince > HOST_SETTLED
+    ) {
+      const name = index < 0 ? "Someone" : seatName(players[index], index);
+      toast(`${name} is spectating`);
+    }
+    this._vacate(playerId);
+    this._watchers.add(playerId);
+    this.sendGrimoire([playerId]);
+  }
+
+  sendGrimoire(playerIds = [...this._watchers]) {
+    if (this._isSpectator || !playerIds.length) return;
+    const { isGrimoireSent } = this._store.state.session;
+    const message = [
+      "grimoire",
+      isGrimoireSent ? readGrimoire(this._store) : null,
+    ];
+    this._send(
+      "direct",
+      Object.fromEntries(playerIds.map((id) => [id, message])),
+    );
+  }
+
+  updateGrimoire() {
+    if (this._isSpectator || !this._watchers.size) return;
+    clearTimeout(this._grimoireTimer);
+    this._grimoireTimer = setTimeout(() => {
+      if (this._store.state.session.isGrimoireSent) this.sendGrimoire();
+    }, 300);
+  }
+
   /**
    * Distribute player roles to all seated players in a direct message.
    * This will be split server side so that each player only receives their own (sub)message.
    */
   distributeRoles() {
     if (this._isSpectator) return;
+    this._store.commit("session/setGrimoireSent", true);
     const message = {};
     const cards = {};
     this._store.state.players.players.forEach((player, index) => {
@@ -1409,7 +1472,16 @@ export default (store) => {
 
   // listen to mutations
   store.subscribe(({ type, payload }, state) => {
+    if (type.startsWith("players/") || type === "setBluff") {
+      session.updateGrimoire();
+    }
     switch (type) {
+      case "session/setWatching":
+        session.watch();
+        break;
+      case "session/setGrimoireSent":
+        if (payload) session.sendGrimoire();
+        break;
       case "session/setSessionId":
         if (state.session.sessionId) {
           session.connect(state.session.sessionId);

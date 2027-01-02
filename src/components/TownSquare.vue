@@ -51,7 +51,9 @@
       :class="{ closed: !isBluffsOpen }"
     >
       <h3>
-        <span v-if="session.isSpectator">Other characters</span>
+        <span v-if="session.isSpectator && !session.isWatching"
+          >Other characters</span
+        >
         <span v-else>Demon bluffs</span>
         <button
           class="bare fold-button"
@@ -310,10 +312,12 @@ export default {
       }
     },
     openReminderModal(playerIndex) {
+      if (this.session.isWatching) return;
       this.selectedPlayer = playerIndex;
       this.$store.commit("toggleModal", "reminder");
     },
     openRoleModal(playerIndex) {
+      if (this.session.isWatching) return;
       const player = this.players[playerIndex];
       if (
         this.session.isSpectator &&

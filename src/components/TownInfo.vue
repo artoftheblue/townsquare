@@ -39,9 +39,10 @@
       v-if="actions.length"
       ref="actions"
       class="actions"
-      :class="{ icons: isTight }"
+      :class="{ icons: isTight, asking: isSeatless }"
       :style="{ maxWidth: `${room}px`, '--fit': `${buttonText}px` }"
     >
+      <p v-if="isSeatless">Please take a seat!</p>
       <button
         v-for="action in actions"
         :key="action.id"
@@ -54,14 +55,6 @@
       >
         <font-awesome-icon :icon="action.icon" /><span>{{ action.label }}</span>
       </button>
-    </li>
-    <li
-      v-else-if="isSeatless"
-      ref="actions"
-      class="request"
-      :style="{ maxWidth: `${room}px` }"
-    >
-      Please take a seat!
     </li>
     <Teleport to="#app" defer>
       <Transition name="hint">
@@ -178,9 +171,11 @@ export default {
       return this.players.find(({ id }) => id && id === playerId);
     },
     isSeatless() {
-      const { isSpectator, isHostHere } = this.session;
+      const { sessionId, isSpectator, isWatching, isHostHere } = this.session;
       return (
+        !!sessionId &&
         isSpectator &&
+        !isWatching &&
         isHostHere &&
         !this.ownSeat &&
         this.players.some(({ id }) => !id)
@@ -188,7 +183,14 @@ export default {
     },
     playerActions() {
       const own = this.ownSeat;
-      if (!this.session.sessionId) {
+      const { sessionId, isWatching } = this.session;
+      const spectate = {
+        id: "spectate",
+        label: "Join as a spectator",
+        icon: "binoculars",
+        kind: "",
+      };
+      if (!sessionId) {
         return [
           {
             id: "join",
@@ -196,9 +198,11 @@ export default {
             icon: "right-to-bracket",
             kind: "primary",
           },
+          spectate,
         ];
       }
-      if (!own) return [];
+      if (isWatching) return [];
+      if (!own) return [spectate];
       return [
         {
           id: "hand",
@@ -258,7 +262,6 @@ export default {
   watch: {
     centreStyle: { flush: "post", handler: "measure" },
     actions: { flush: "post", handler: "observe" },
-    isSeatless: { flush: "post", handler: "observe" },
   },
   mounted() {
     this.observer = new ResizeObserver(this.measure);
@@ -438,23 +441,27 @@ export default {
     }
   }
 
-  li.actions,
-  li.request {
+  li.actions {
     position: absolute;
     top: calc(100% - 10px);
     left: 50%;
     width: max-content;
     transform: translateX(-50%);
-  }
-
-  li.actions {
     flex-wrap: nowrap;
     gap: 6px;
     pointer-events: auto;
     filter: none;
-    font-weight: normal;
-    text-shadow: none;
+    &.asking {
+      flex-direction: column;
+      align-items: center;
+    }
+    p {
+      margin: 0;
+      text-align: center;
+    }
     .btn {
+      font-weight: normal;
+      text-shadow: none;
       flex: none;
       font-size: min(0.82em, var(--fit));
       line-height: 1.2;
@@ -471,8 +478,7 @@ export default {
   }
 
   @media (max-height: 499.98px) {
-    li.actions,
-    li.request {
+    li.actions {
       top: 50%;
       left: calc(100% + 1px);
       transform: translateY(-50%);

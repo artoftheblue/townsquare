@@ -54,6 +54,7 @@
       />
 
       <button
+        v-if="!session.isWatching"
         class="add-reminder"
         aria-label="Add a reminder"
         title="Add a reminder"
@@ -161,13 +162,21 @@
       <div
         ref="name"
         class="name"
-        :class="{ active: isMenuOpen, empty: !player.name }"
-        role="button"
+        :class="{
+          active: isMenuOpen,
+          empty: !player.name,
+          still: session.isWatching,
+        }"
+        :role="session.isWatching ? null : 'button'"
         :aria-expanded="isMenuOpen"
         @click="toggleMenu"
       >
         <span>{{ displayName }}</span>
-        <font-awesome-icon icon="chevron-down" class="caret" />
+        <font-awesome-icon
+          v-if="!session.isWatching"
+          icon="chevron-down"
+          class="caret"
+        />
         <small v-if="player.pronouns" class="pronouns">{{
           player.pronouns
         }}</small>
@@ -482,6 +491,7 @@ export default {
       this.$emit("trigger", ["openRoleModal"]);
     },
     toggleMenu() {
+      if (this.session.isWatching) return;
       if (!this.isMenuOpen) {
         this.menuSide = this.pickSide(
           this.$refs.name.getBoundingClientRect(),
@@ -1144,6 +1154,9 @@ li.move:not(.from) .player .overlay svg.move {
   font-size: var(--name-size);
   line-height: 120%;
   cursor: pointer;
+  &.still {
+    cursor: default;
+  }
   white-space: nowrap;
   width: 120%;
   background: rgba(0, 0, 0, 0.5);
