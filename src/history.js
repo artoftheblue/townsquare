@@ -1,5 +1,7 @@
 import text from "../HISTORY.md?raw";
 
+export const isHistoryShown = false;
+
 function releaseOf(heading) {
   const [version, date, title] = heading.split(" | ");
   return { version, date, title, sections: [] };

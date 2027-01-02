@@ -55,7 +55,7 @@
     <NightOrderModal />
     <VoteHistoryModal />
     <ShortcutsModal />
-    <VersionsModal />
+    <VersionsModal v-if="isHistoryShown" />
     <MessageComposer />
     <FinaleOverlay />
     <RevealOverlay />
@@ -63,6 +63,7 @@
     <Toasts />
     <Gradients />
     <button
+      v-if="isHistoryShown"
       id="version"
       type="button"
       title="Version history"
@@ -70,6 +71,7 @@
     >
       v{{ version }}
     </button>
+    <span v-else id="version">v{{ version }}</span>
   </div>
 </template>
 
@@ -102,6 +104,7 @@ import FinaleOverlay from "./components/FinaleOverlay.vue";
 import { ui } from "./ui.js";
 import { toggleCentre } from "./timer.js";
 import { keyOf } from "./shortcuts.js";
+import { isHistoryShown } from "./history.js";
 
 const isTyping = ({ tagName, type, isContentEditable }) =>
   isContentEditable ||
@@ -140,6 +143,7 @@ export default {
   },
   data() {
     return {
+      isHistoryShown,
       version,
     };
   },
@@ -422,8 +426,11 @@ ul {
   border: 0;
   border-radius: var(--corner);
   opacity: 0.6;
-  cursor: pointer;
   transition: opacity 150ms;
+}
+
+button#version {
+  cursor: pointer;
   &:hover,
   &:focus-visible {
     opacity: 1;

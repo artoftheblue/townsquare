@@ -7,6 +7,10 @@
 - Join as a spectator
 - Spectators get the entire grimoire when all roles are sent
 
+### Changed
+
+- Version history inaccessible for now
+
 ## 3.19.1 | 2027-01-02 | Take your seat
 
 ### New

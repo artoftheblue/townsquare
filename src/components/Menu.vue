@@ -454,7 +454,11 @@
                 <kbd>?</kbd>
               </button>
               <hr />
-              <button class="item" @click="openModal('versions')">
+              <button
+                v-if="isHistoryShown"
+                class="item"
+                @click="openModal('versions')"
+              >
                 <font-awesome-icon class="lead" icon="clock-rotate-left" />
                 <span class="text">Version history</span>
                 <output>v{{ version }}</output>
@@ -483,6 +487,7 @@ import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
 import { newGame, nextPhase, previousPhase } from "../phase.js";
 import { ZOOM } from "../layout.js";
+import { isHistoryShown } from "../history.js";
 import { seatName } from "../seats.js";
 import { handOut, isUnaware } from "../characters.js";
 import CloseButton from "./CloseButton.vue";
@@ -501,6 +506,7 @@ export default {
   data() {
     return {
       ZOOM,
+      isHistoryShown,
       version,
       tab: "game",
       seats: null,
