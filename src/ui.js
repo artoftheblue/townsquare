@@ -1,4 +1,4 @@
-import { reactive, watch } from "vue";
+import { markRaw, reactive, watch } from "vue";
 
 export const ui = reactive({
   dialog: null,
@@ -61,11 +61,18 @@ export const askText = (title, options = {}) =>
     ...options,
   });
 
+export const askForm = (title, body, form, options = {}) =>
+  open({
+    title,
+    body: markRaw(body),
+    form,
+    confirm: "OK",
+    cancel: "Cancel",
+    ...options,
+  });
+
 export const askConfirm = (title, options = {}) =>
   open({ title, confirm: "Yes", cancel: "Cancel", ...options });
-
-export const askChoice = (title, options = {}) =>
-  open({ title, cancel: "Cancel", ...options });
 
 export const tell = (title, options = {}) =>
   open({ title, confirm: "OK", ...options });

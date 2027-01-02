@@ -418,7 +418,7 @@
 
 <script>
 import { mapMutations, mapState } from "vuex";
-import { askChoice, askConfirm, askText, toast, ui } from "../ui.js";
+import { askConfirm, askForm, askText, toast, ui } from "../ui.js";
 import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
 import { newGame, nextPhase, previousPhase } from "../phase.js";
@@ -427,7 +427,14 @@ import { seatName } from "../seats.js";
 import { handOut, isUnaware } from "../characters.js";
 import CloseButton from "./CloseButton.vue";
 import RangeSlider from "./RangeSlider.vue";
-import { announceWinner, ORDERS, PACE, paceOf } from "../finale.js";
+import WinnerForm from "./WinnerForm.vue";
+import {
+  announceWinner,
+  likelyWinner,
+  paceOf,
+  readSort,
+  sortSeats,
+} from "../finale.js";
 
 export default {
   components: { CloseButton, RangeSlider },
@@ -685,32 +692,23 @@ export default {
     },
     async chooseWinner() {
       if (!this.players.length) return;
-      const speed = {
-        ...PACE,
-        label: "Time per character",
-        unit: "s",
-        value: paceOf({ pace: localStorage.getItem("revealPace") }),
-      };
-      const order = {
-        options: ORDERS,
-        value: localStorage.getItem("revealOrder") || ORDERS[0].value,
-      };
-      const winner = await askChoice("Who won?", {
-        slider: speed,
-        segments: order,
-        choices: [
-          { value: "good", label: "Good", kind: "primary" },
-          { value: "evil", label: "Evil", kind: "danger" },
-        ],
-      });
-      if (!winner) return;
-      localStorage.setItem("revealPace", speed.value);
+      const sort = readSort(localStorage.getItem("revealSort"));
+      const form = await askForm(
+        "Who won?",
+        WinnerForm,
+        {
+          winner: likelyWinner(this.players),
+          pace: paceOf({ pace: localStorage.getItem("revealPace") }),
+          sort,
+          order: sortSeats(this.players, sort),
+        },
+        { confirm: "Announce" },
+      );
+      if (!form) return;
+      localStorage.setItem("revealPace", form.pace);
+      localStorage.setItem("revealSort", form.sort.join());
       this.closeMenu();
-      localStorage.setItem("revealOrder", order.value);
-      announceWinner(this.$store, winner, {
-        pace: speed.value,
-        demonIs: order.value,
-      });
+      announceWinner(this.$store, form);
     },
     async startNewGame() {
       const start = await askConfirm("Start a new game?", {

@@ -20,44 +20,48 @@ function shuffle(list) {
 
 const isDemon = ({ role }) => role.team === "demon";
 
-export const ORDERS = [
-  { value: "last", label: "Demon last" },
-  { value: "first", label: "Demon first" },
-];
+const byLife = (player) => (player.isDead ? 0 : 1);
+const bySide = (player) =>
+  isDemon(player) ? 2 : sideOf(player) === "evil" ? 1 : 0;
 
-function revealOrder(players, demonIs) {
-  const inGroup = {
-    good: (player) => !isDemon(player) && sideOf(player) !== "evil",
-    evil: (player) => !isDemon(player) && sideOf(player) === "evil",
-    demon: isDemon,
-  };
-  const seats = players
-    .map((player, index) => ({ player, index }))
-    .filter(({ player }) => player.role.id);
-  const pick = (group, dead) =>
-    shuffle(
-      seats
-        .filter(({ player }) => !!player.isDead === dead)
-        .filter(({ player }) => inGroup[group](player))
-        .map(({ index }) => index),
-    );
-  return demonIs === "first"
-    ? ["demon", "evil", "good"].flatMap((group) => [
-        ...pick(group, true),
-        ...pick(group, false),
-      ])
-    : [true, false].flatMap((dead) =>
-        ["good", "evil", "demon"].flatMap((group) => pick(group, dead)),
-      );
+export const SORTS = {
+  dead: { label: "Dead > Alive", opposite: "alive", rank: byLife },
+  alive: { label: "Alive > Dead", opposite: "dead", rank: (p) => -byLife(p) },
+  good: { label: "Good > Evil", opposite: "evil", rank: bySide },
+  evil: { label: "Evil > Good", opposite: "good", rank: (p) => -bySide(p) },
+};
+
+export function readSort(saved) {
+  const sort = (saved || "").split(",");
+  const isValid =
+    sort.length === 2 &&
+    sort.every((key) => SORTS[key]) &&
+    !sort.includes(SORTS[sort[0]].opposite) &&
+    sort[0] !== sort[1];
+  return isValid ? sort : ["dead", "good"];
 }
 
-export function announceWinner(store, winner, { pace, demonIs }) {
+export function sortSeats(players, sort) {
+  const seats = players
+    .map((player, index) => (player.role.id ? index : -1))
+    .filter((index) => index >= 0);
+  const compare = (a, b) =>
+    sort
+      .map((key) => SORTS[key].rank(players[a]) - SORTS[key].rank(players[b]))
+      .find(Boolean) || 0;
+  return shuffle(seats).sort(compare);
+}
+
+export const likelyWinner = (players) =>
+  players.some((player) => isDemon(player) && !player.isDead) ? "evil" : "good";
+
+export function announceWinner(store, { winner, pace, order }) {
   const { players } = store.state.players;
   store.commit("session/setFinale", {
     winner,
     roles: players.map((player) => player.role.id || ""),
     sides: players.map(changedSide),
-    order: revealOrder(players, demonIs),
+    order: [...order],
     pace,
     at: Date.now(),
   });

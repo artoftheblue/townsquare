@@ -8,7 +8,7 @@
     >
       <form
         class="dialog panel"
-        :class="{ danger: ui.dialog.danger }"
+        :class="{ danger: ui.dialog.danger, large: ui.dialog.body }"
         role="dialog"
         aria-modal="true"
         @submit.prevent="submit"
@@ -32,31 +32,7 @@
           type="text"
           :placeholder="ui.dialog.placeholder"
         />
-        <div v-if="ui.dialog.slider" class="setting">
-          <span>{{ ui.dialog.slider.label }}</span>
-          <RangeSlider
-            v-model="ui.dialog.slider.value"
-            :min="ui.dialog.slider.min"
-            :max="ui.dialog.slider.max"
-            :step="ui.dialog.slider.step"
-            :label="ui.dialog.slider.label"
-          />
-          <output>
-            {{ ui.dialog.slider.value }} {{ ui.dialog.slider.unit }}
-          </output>
-        </div>
-        <div v-if="ui.dialog.segments" class="segments">
-          <button
-            v-for="option in ui.dialog.segments.options"
-            :key="option.value"
-            type="button"
-            :class="{ active: ui.dialog.segments.value === option.value }"
-            :aria-pressed="ui.dialog.segments.value === option.value"
-            @click="ui.dialog.segments.value = option.value"
-          >
-            {{ option.label }}
-          </button>
-        </div>
+        <component :is="ui.dialog.body" v-if="ui.dialog.body" />
         <div class="actions">
           <button
             v-if="ui.dialog.cancel"
@@ -67,21 +43,7 @@
           >
             {{ ui.dialog.cancel }}
           </button>
-          <span v-if="ui.dialog.choices" ref="choices" class="choices">
-            <button
-              v-for="choice in ui.dialog.choices"
-              :key="choice.value"
-              type="button"
-              class="btn"
-              :class="choice.kind || 'primary'"
-              @click="choose(choice.value)"
-            >
-              <font-awesome-icon v-if="choice.icon" :icon="choice.icon" />
-              {{ choice.label }}
-            </button>
-          </span>
           <button
-            v-else
             ref="confirm"
             type="submit"
             class="btn"
@@ -98,38 +60,31 @@
 <script>
 import { ui, closeDialog } from "../ui.js";
 import CloseButton from "./CloseButton.vue";
-import RangeSlider from "./RangeSlider.vue";
 
 export default {
-  components: { CloseButton, RangeSlider },
+  components: { CloseButton },
   data() {
     return { ui, value: "" };
   },
   watch: {
     "ui.dialog"(dialog) {
-      if (!dialog) return;
+      if (!dialog || dialog.body) return;
       this.value = dialog.value || "";
       this.$nextTick(() => {
         const target =
           (dialog.isCareful && this.$refs.cancel) ||
           this.$refs.field ||
-          this.$refs.confirm ||
-          (this.$refs.choices && this.$refs.choices.querySelector("button"));
+          this.$refs.confirm;
         if (!target) return;
         target.focus();
-        if (this.$refs.field && this.$refs.field.select) {
-          this.$refs.field.select();
-        }
+        if (target.select) target.select();
       });
     },
   },
   methods: {
     submit() {
-      if (this.ui.dialog.choices) return;
-      closeDialog(this.ui.dialog.input ? this.value : true);
-    },
-    choose(value) {
-      closeDialog(value);
+      const { form, input } = this.ui.dialog;
+      closeDialog(form || (input ? this.value : true));
     },
     cancel() {
       closeDialog(this.ui.dialog.input ? null : false);
@@ -153,10 +108,16 @@ export default {
 
 .dialog {
   width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
   padding: 18px 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  &.large {
+    width: min(520px, 100%);
+  }
 
   > .close {
     position: absolute;
@@ -198,29 +159,10 @@ export default {
     }
   }
 
-  .setting {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    span {
-      flex: none;
-    }
-    output {
-      flex: none;
-      min-width: 3em;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-  }
-
   .actions {
     display: flex;
     justify-content: center;
     gap: 8px;
-  }
-
-  .choices {
-    display: contents;
   }
 }
 
@@ -228,12 +170,20 @@ export default {
   .dialog-backdrop:not(.composer-backdrop) {
     align-items: flex-start;
     padding-top: 14dvh;
+    &:has(.large) {
+      align-items: center;
+      padding: 8px;
+    }
+  }
+  .dialog.large {
+    padding: 12px 14px;
   }
 }
 
-@media (hover: none) {
-  .segments button {
-    min-height: 40px;
+@media (max-height: 499.98px) {
+  .dialog.large {
+    width: min(780px, 100%);
+    gap: 8px;
   }
 }
 
