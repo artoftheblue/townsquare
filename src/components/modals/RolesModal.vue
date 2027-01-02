@@ -2,6 +2,8 @@
   <Modal
     v-if="modals.roles && nonTravellers >= 5"
     class="roles"
+    :class="{ packed: size === '56px' }"
+    :style="{ '--size': size }"
     @close="toggleModal('roles')"
   >
     <h3>Select the characters for {{ nonTravellers }} players:</h3>
@@ -68,6 +70,7 @@ import {
   TEAMS,
   usualCounts,
 } from "../../counts.js";
+import { fitTokens } from "../../layout.js";
 import Token from "./../Token.vue";
 import { mapGetters, mapMutations, mapState } from "vuex";
 
@@ -85,6 +88,17 @@ export default {
     };
   },
   computed: {
+    size() {
+      const counts = Object.values(this.roleSelection).map(
+        ({ length }) => length,
+      );
+      return fitTokens(counts, {
+        chrome: 190,
+        share: 0.13,
+        margin: 10,
+        side: 130,
+      });
+    },
     counts() {
       return countsOf(this.nonTravellers, this.session.counts);
     },
@@ -186,7 +200,7 @@ ul.tokens {
   padding-left: max(5%, 52px);
   li {
     border-radius: 50%;
-    width: max(5vw, 44px);
+    width: var(--size);
     margin: 5px;
     opacity: 0.5;
     transition: all 250ms;

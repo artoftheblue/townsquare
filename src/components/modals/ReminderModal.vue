@@ -1,6 +1,8 @@
 <template>
   <Modal
     v-if="modals.reminder && availableReminders.length && players[playerIndex]"
+    class="chooser"
+    :style="{ '--size': size }"
     @close="toggleModal('reminder')"
   >
     <h3>Choose a reminder token:</h3>
@@ -27,7 +29,7 @@
 
 <script>
 import { askText } from "../../ui.js";
-import { reminderId } from "../../layout.js";
+import { fitTokens, reminderId } from "../../layout.js";
 import Modal from "./Modal.vue";
 import SearchField from "../SearchField.vue";
 import { matches } from "../../search.js";
@@ -72,6 +74,10 @@ export default {
       ];
       const keys = all.map(({ role, name }) => `${role} ${name}`);
       return all.filter((_, index) => keys.indexOf(keys[index]) === index);
+    },
+    size() {
+      const counts = [this.availableReminders.length];
+      return fitTokens(counts, { chrome: 140, share: 0.14, margin: 18 });
     },
     shown() {
       return this.availableReminders.filter(({ role, name }) => {
@@ -122,14 +128,12 @@ export default {
 ul.reminders .reminder {
   background: url("../../assets/reminder.webp") center center;
   background-size: 100%;
-  width: 14vh;
-  height: 14vh;
-  max-width: 100px;
-  max-height: 100px;
+  width: var(--size);
+  height: var(--size);
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: 1%;
+  margin: 9px;
 
   border-radius: 50%;
   border: 3px solid black;
@@ -150,7 +154,7 @@ ul.reminders .reminder {
 
   .text {
     color: black;
-    font-size: 65%;
+    font-size: calc(var(--size) * 0.13);
     font-weight: bold;
     text-align: center;
     top: 28%;

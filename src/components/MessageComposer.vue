@@ -289,7 +289,7 @@ export default {
 }
 
 .composer {
-  width: min(900px, calc(100vw - 16px));
+  width: min(1240px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   display: flex;
   flex-direction: column;
@@ -329,7 +329,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: min(68vh, 640px);
+  max-height: 72vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -475,8 +475,8 @@ export default {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, clamp(68px, min(7vw, 11vh), 118px));
+  gap: 8px;
   li {
     position: relative;
     border-radius: 50%;
@@ -494,7 +494,7 @@ export default {
         0 0 14px var(--accent);
     }
     :deep(.token) {
-      font-size: 0.6em;
+      font-size: clamp(0.6em, 1.1vw, 1em);
     }
     :deep(.ability) {
       display: none !important;

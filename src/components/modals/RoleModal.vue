@@ -1,5 +1,11 @@
 <template>
-  <Modal v-if="modals.role && availableRoles.length" @close="close">
+  <Modal
+    v-if="modals.role && availableRoles.length"
+    class="chooser"
+    :class="{ packed: size === '56px' }"
+    :style="{ '--size': size }"
+    @close="close"
+  >
     <h3>Choose a new character for {{ target }}</h3>
     <SearchField v-model="query" @pick="pick" />
     <nav v-if="hasTravellers" class="folder-tabs above">
@@ -37,6 +43,7 @@ import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
 import SearchField from "../SearchField.vue";
 import Token from "../Token.vue";
+import { fitTokens } from "../../layout.js";
 import { matches } from "../../search.js";
 import { seatName } from "../../seats.js";
 
@@ -74,13 +81,18 @@ export default {
         this.travellers.length > 0
       );
     },
+    all() {
+      return this.hasTravellers && this.tab === "Travellers"
+        ? this.travellers
+        : [this.availableRoles];
+    },
+    size() {
+      const counts = this.all.map(({ length }) => length);
+      return fitTokens(counts, { chrome: 190, share: 0.15, margin: 18 });
+    },
     groups() {
-      const groups =
-        this.hasTravellers && this.tab === "Travellers"
-          ? this.travellers
-          : [this.availableRoles];
-      if (!this.query) return groups;
-      return groups
+      if (!this.query) return this.all;
+      return this.all
         .map((group) => group.filter(({ name }) => matches(name, this.query)))
         .filter(({ length }) => length);
     },
@@ -137,8 +149,8 @@ export default {
 
 ul.tokens li {
   border-radius: 50%;
-  width: 6vw;
-  margin: 1%;
+  width: var(--size);
+  margin: 9px;
   transition: transform 500ms ease;
 
   &.townsfolk {

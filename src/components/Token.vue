@@ -1,8 +1,9 @@
 <template>
   <div
     class="token"
-    :class="[role.id, alignment && `turned-${alignment}`]"
+    :class="[role.id, alignment && `turned-${alignment}`, { flipped }]"
     @click="setRole"
+    @mouseenter="turn"
   >
     <span
       v-if="role.id"
@@ -70,13 +71,17 @@ export default {
   },
   emits: ["set-role"],
   data() {
-    return {};
+    return { flipped: false };
   },
   methods: {
     imageIndex,
     nameToFontSize: (name) => (name && name.length > 10 ? "90%" : "110%"),
     setRole() {
       this.$emit("set-role");
+    },
+    turn() {
+      const { left, width } = this.$el.getBoundingClientRect();
+      this.flipped = left + width * 1.3 + 290 > window.innerWidth;
     },
   },
 };
@@ -250,6 +255,17 @@ export default {
       position: absolute;
       margin-right: 2px;
       right: 100%;
+    }
+  }
+
+  &.flipped .ability {
+    left: auto;
+    right: 120%;
+    &:before {
+      right: auto;
+      left: 100%;
+      border-right-color: transparent;
+      border-left-color: black;
     }
   }
 

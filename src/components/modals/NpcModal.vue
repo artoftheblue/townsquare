@@ -1,5 +1,10 @@
 <template>
-  <Modal v-if="modals.npc" @close="toggleModal('npc')">
+  <Modal
+    v-if="modals.npc"
+    class="chooser"
+    :style="{ '--size': size }"
+    @close="toggleModal('npc')"
+  >
     <h3>Add a Fabled or Loric character</h3>
     <nav class="folder-tabs above">
       <button
@@ -30,6 +35,7 @@
 import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
 import Token from "../Token.vue";
+import { fitTokens } from "../../layout.js";
 
 export default {
   components: { Token, Modal },
@@ -38,6 +44,12 @@ export default {
   },
   computed: {
     ...mapState(["modals", "npcs", "otherNpcs"]),
+    size() {
+      const count = [...this.otherNpcs.values()].filter(
+        ({ team }) => team === this.type,
+      ).length;
+      return fitTokens([count], { chrome: 140, share: 0.15, margin: 18 });
+    },
     available() {
       return [...this.otherNpcs.values()].filter(
         ({ id, team }) =>
@@ -60,8 +72,8 @@ export default {
 
 ul.tokens li {
   border-radius: 50%;
-  width: 8vw;
-  margin: 0.5%;
+  width: var(--size);
+  margin: 9px;
   transition: transform 500ms ease;
 
   &:hover {

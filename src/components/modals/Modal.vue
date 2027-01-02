@@ -83,6 +83,7 @@ export default {
   .characters &,
   .editions &,
   .shortcuts &,
+  .packed &,
   &.maximized {
     overflow: hidden;
     > .slot {
@@ -95,11 +96,22 @@ export default {
   }
 
   .editions &,
-  .shortcuts & {
+  .shortcuts &,
+  .chooser &,
+  .night-reference & {
     max-height: calc(100% - 24px);
   }
 
+  .chooser &,
   .roles &,
+  .night-reference & {
+    max-width: min(92%, 1700px);
+  }
+
+  .roles & {
+    max-height: 100%;
+  }
+
   .characters & {
     max-height: 100%;
     max-width: 60%;

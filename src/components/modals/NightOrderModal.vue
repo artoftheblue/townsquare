@@ -2,6 +2,8 @@
   <Modal
     v-if="modals.nightOrder && roles.size"
     class="night-reference"
+    :class="{ wide: isWide, beside }"
+    :style="{ '--row': `${rowHeight}px`, ...beside }"
     @close="toggleModal('nightOrder')"
   >
     <template #tools>
@@ -27,6 +29,7 @@
           v-for="role in rolesFirstNight"
           :key="role.name"
           :class="[role.team || 'mark']"
+          @mouseenter="point"
         >
           <span class="name">
             {{ role.name }}
@@ -78,6 +81,7 @@
           v-for="role in rolesOtherNight"
           :key="role.name"
           :class="[role.team || 'mark']"
+          @mouseenter="point"
         >
           <span
             v-if="role.id"
@@ -131,6 +135,7 @@
 import Modal from "./Modal.vue";
 import NightText from "../NightText.js";
 import { mapGetters, mapMutations, mapState } from "vuex";
+import { town } from "../../layout.js";
 import { seatName } from "../../seats.js";
 import dusk from "../../assets/dusk.webp";
 import dawn from "../../assets/dawn.webp";
@@ -148,6 +153,16 @@ export default {
     NightText,
   },
   computed: {
+    isWide() {
+      return town.width >= 1000 && town.height >= 500;
+    },
+    rowHeight() {
+      const rows = Math.max(
+        this.rolesFirstNight.length,
+        this.rolesOtherNight.length,
+      );
+      return Math.min(Math.max(Math.floor((town.height - 136) / rows), 46), 84);
+    },
     rolesFirstNight() {
       return this.orderOf("firstNight");
     },
@@ -165,7 +180,22 @@ export default {
     ]),
     ...mapState("players", ["players"]),
   },
+  data() {
+    return { beside: null };
+  },
   methods: {
+    point({ currentTarget }) {
+      const { left, width } = currentTarget
+        .closest(".modal")
+        .getBoundingClientRect();
+      const { top, height } = currentTarget.getBoundingClientRect();
+      const y = Math.min(Math.max(top + height / 2, 140), town.height - 140);
+      this.beside = left >= 180 && {
+        "--gap": `${Math.round(left + width + 10)}px`,
+        "--room": `${Math.min(Math.round(left - 24), 420)}px`,
+        "--y": `${Math.round(y)}px`,
+      };
+    },
     orderOf(night) {
       const isFirst = night === "firstNight";
       const ofTeam = (team) =>
@@ -473,6 +503,69 @@ ul {
       border-right: 0;
     }
   }
+}
+
+.wide {
+  .night {
+    gap: 2vw;
+    > *:first-child {
+      margin-right: 0;
+    }
+  }
+  ul li:not(.headline) {
+    height: calc(var(--row) - 3px);
+    .icon {
+      width: calc(var(--row) * 1.3);
+      background-position: center;
+      &:after {
+        padding-top: 0;
+      }
+    }
+    &.mark .icon {
+      background-size: auto 62%;
+    }
+    .name {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      width: auto;
+      min-width: 300px;
+      padding: 0 12px;
+      font-size: clamp(18px, calc(var(--row) * 0.4), 30px);
+      white-space: nowrap;
+    }
+    .player {
+      display: flex;
+      gap: 2px 10px;
+      br {
+        display: none;
+      }
+    }
+  }
+  .first li .name {
+    flex-direction: row-reverse;
+  }
+  .acted {
+    width: auto;
+    margin: 0;
+    font-size: 0.85em;
+  }
+}
+
+.beside ul li .reminder {
+  top: var(--y);
+  bottom: auto;
+  width: max-content;
+  max-width: var(--room);
+  transform: translateY(-50%);
+  background: rgba(10, 10, 14, 0.94);
+}
+.beside .first li .reminder {
+  left: auto;
+  right: var(--gap);
+}
+.beside .other li .reminder {
+  left: var(--gap);
 }
 
 /** hide players when town square is set to "public" **/

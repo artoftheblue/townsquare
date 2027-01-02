@@ -388,6 +388,19 @@ export function clockSpot(layout, blocked, pointing = []) {
 
 export const isShort = ({ height }) => height < SHORT_SCREEN;
 
+export function fitTokens(groups, { chrome, share, margin, side = 40 }) {
+  const { width, height } = town;
+  const room = Math.min(width * 0.92, 1700) - side;
+  const most = Math.min(Math.min(width, height) * share, 170);
+  for (let size = Math.floor(most); size > 56; size--) {
+    const slot = size + margin;
+    const inRow = Math.floor(room / slot);
+    const rows = groups.reduce((sum, n) => sum + Math.ceil(n / inRow), 0);
+    if (rows * slot <= height - chrome) return `${size}px`;
+  }
+  return "56px";
+}
+
 export function roomBelow(layout, top) {
   const { centre, seats, token } = layout;
   const beside = seats.filter(
