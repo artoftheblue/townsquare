@@ -143,6 +143,7 @@ export default createStore({
       role: false,
       roles: false,
       shortcuts: false,
+      versions: false,
       voteHistory: false,
     },
     edition: editionJSONbyId.get("tb"),

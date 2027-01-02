@@ -435,6 +435,11 @@
                 <kbd>?</kbd>
               </button>
               <hr />
+              <button class="item" @click="openModal('versions')">
+                <font-awesome-icon class="lead" icon="clock-rotate-left" />
+                <span class="text">Version history</span>
+                <output>v{{ version }}</output>
+              </button>
               <a
                 class="item"
                 href="https://github.com/artoftheblue/townsquare"
@@ -453,6 +458,7 @@
 
 <script>
 import { mapMutations, mapState } from "vuex";
+import { version } from "../../package.json";
 import { askConfirm, askForm, askText, toast, ui } from "../ui.js";
 import { clearTimer } from "../timer.js";
 import { partySession } from "../store/relay.js";
@@ -476,6 +482,7 @@ export default {
   data() {
     return {
       ZOOM,
+      version,
       tab: "game",
       seats: null,
     };

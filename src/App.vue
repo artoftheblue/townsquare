@@ -55,13 +55,21 @@
     <NightOrderModal />
     <VoteHistoryModal />
     <ShortcutsModal />
+    <VersionsModal />
     <MessageComposer />
     <FinaleOverlay />
     <RevealOverlay />
     <AppDialog />
     <Toasts />
     <Gradients />
-    <span id="version">v{{ version }}</span>
+    <button
+      id="version"
+      type="button"
+      title="Version history"
+      @click="toggleModal('versions')"
+    >
+      v{{ version }}
+    </button>
   </div>
 </template>
 
@@ -82,6 +90,7 @@ import NightOrderModal from "./components/modals/NightOrderModal.vue";
 import NpcModal from "@/components/modals/NpcModal.vue";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
 import ShortcutsModal from "@/components/modals/ShortcutsModal.vue";
+import VersionsModal from "@/components/modals/VersionsModal.vue";
 import AppDialog from "./components/AppDialog.vue";
 import Toasts from "./components/Toasts.vue";
 import TimerChip from "./components/TimerChip.vue";
@@ -111,6 +120,7 @@ export default {
     AppDialog,
     Toasts,
     ShortcutsModal,
+    VersionsModal,
     VoteHistoryModal,
     NpcModal,
     NightOrderModal,
@@ -399,11 +409,23 @@ ul {
 
 #version {
   position: absolute;
-  text-align: right;
-  right: 10px;
-  bottom: 10px;
+  right: 4px;
+  bottom: 4px;
+  padding: 6px;
+  font: inherit;
   font-size: 60%;
-  opacity: 0.5;
+  line-height: 1;
+  color: white;
+  background: none;
+  border: 0;
+  border-radius: var(--corner);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 150ms;
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
 }
 
 .blur-enter-active,
