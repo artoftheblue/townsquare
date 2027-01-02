@@ -4,12 +4,17 @@
     class="characters"
     @close="toggleModal('reference')"
   >
-    <font-awesome-icon
-      icon="cloud-moon"
-      class="toggle"
-      title="Show Night Order"
-      @click="toggleModal('nightOrder')"
-    />
+    <template #tools>
+      <button
+        type="button"
+        class="bare"
+        title="Show Night Order"
+        aria-label="Show Night Order"
+        @click="toggleModal('nightOrder')"
+      >
+        <font-awesome-icon icon="cloud-moon" />
+      </button>
+    </template>
     <h3>
       Character Reference
       <font-awesome-icon icon="address-card" />
@@ -146,18 +151,7 @@ export default {
 <style lang="scss" scoped>
 @use "../../vars.scss" as *;
 
-.toggle {
-  position: absolute;
-  left: 20px;
-  top: 15px;
-  cursor: pointer;
-  &:hover {
-    color: red;
-  }
-}
-
 h3 {
-  margin: 0 40px;
   svg {
     vertical-align: middle;
   }
@@ -327,15 +321,6 @@ ul {
 }
 
 @media screen and (max-width: 767.98px), (max-height: 499.98px) {
-  .toggle {
-    left: auto;
-    right: 56px;
-    top: 8px;
-    z-index: 2;
-    width: 42px;
-    height: 42px;
-    padding: 9px;
-  }
   h3 {
     margin: 0;
     padding: 0 96px 8px 4px;

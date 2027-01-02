@@ -56,6 +56,7 @@
               {{ place }}
             </button>
           </div>
+          <CloseButton @click="close" />
         </header>
 
         <div class="purpose">
@@ -148,6 +149,7 @@
 
 <script>
 import { mapState } from "vuex";
+import CloseButton from "./CloseButton.vue";
 import { isTouch, ui, toast } from "../ui.js";
 import {
   timerLabels,
@@ -187,6 +189,7 @@ const splitLabel = (label) =>
     : { label: "", customLabel: label };
 
 export default {
+  components: { CloseButton },
   data() {
     return {
       ui,
@@ -472,9 +475,10 @@ export default {
   header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 4px;
+    margin: -6px -8px -4px 0;
     h4 {
-      margin: 0;
+      margin: 0 auto 0 0;
       font-size: 1em;
       display: flex;
       align-items: center;

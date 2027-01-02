@@ -145,7 +145,10 @@
             :class="menuSide"
             :style="menuPosition"
           >
-            <li class="heading">{{ displayName }}</li>
+            <li class="heading">
+              <span>{{ displayName }}</span>
+              <CloseButton @click="isMenuOpen = false" />
+            </li>
             <template v-if="canEditSelf">
               <li @click="changeName">
                 <font-awesome-icon icon="user-pen" />Rename
@@ -267,11 +270,13 @@ const HOLD = 450;
 const HOLD_SLIP = 10;
 const MENU_PAD = 8;
 const MENU_GAP = 12;
+import CloseButton from "./CloseButton.vue";
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
 export default {
   components: {
+    CloseButton,
     Token,
   },
   props: {
@@ -1114,14 +1119,29 @@ li.move:not(.from) .player .overlay svg.move {
       color: #ff6b6b;
     }
     &.heading {
-      display: block;
-      max-width: 240px;
-      padding: 2px 10px 4px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-size: 0.8em;
+      justify-content: space-between;
+      width: 0;
+      min-width: 100%;
+      padding: 0 0 0 10px;
       color: rgba(255, 255, 255, 0.55);
-      pointer-events: none;
+      cursor: default;
+      &:hover {
+        background: none;
+      }
+      span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.8em;
+      }
+      .close {
+        width: 32px;
+        height: 32px;
+        font-size: 1em;
+        svg {
+          color: inherit;
+        }
+      }
     }
     &.separator {
       height: 1px;
@@ -1149,15 +1169,11 @@ li.move:not(.from) .player .overlay svg.move {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 4px;
-    .heading,
-    .separator {
+    .heading {
       grid-column: 1 / -1;
     }
-    .heading {
-      display: none !important;
-    }
     .separator {
-      margin: 3px 6px;
+      display: none;
     }
   }
 }

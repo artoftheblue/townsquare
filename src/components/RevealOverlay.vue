@@ -9,6 +9,7 @@
       tabindex="-1"
       @keydown.esc.stop="dismiss"
     >
+      <CloseButton @click="dismiss" />
       <div class="reveal">
         <p class="from">
           <font-awesome-icon icon="hat-wizard" />
@@ -73,13 +74,14 @@
 
 <script>
 import { mapState } from "vuex";
+import CloseButton from "./CloseButton.vue";
 import Token from "./Token.vue";
 import { ui } from "../ui.js";
 import { findRole } from "../messages.js";
 import { cardChime } from "../sound.js";
 
 export default {
-  components: { Token },
+  components: { CloseButton, Token },
   data() {
     return { ui };
   },
@@ -161,6 +163,13 @@ export default {
   backdrop-filter: blur(6px);
   outline: none;
   overflow-y: auto;
+}
+
+.reveal-backdrop > .close {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 1;
 }
 
 .reveal {

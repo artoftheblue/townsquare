@@ -52,7 +52,7 @@
         <span v-if="session.isSpectator">Other characters</span>
         <span v-else>Demon bluffs</span>
         <button
-          class="fold-button"
+          class="bare fold-button"
           aria-label="Fold"
           @click.stop="toggleBluffs"
         >
@@ -80,7 +80,7 @@
       <h3>
         <span>Fabled</span>
         <button
-          class="fold-button"
+          class="bare fold-button"
           aria-label="Fold"
           @click.stop="toggleFabled"
         >
@@ -497,24 +497,8 @@ export default {
       white-space: nowrap;
     }
     .fold-button {
-      flex: none;
-      width: 26px;
-      height: 26px;
-      margin-left: 1vh;
-      padding: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.55em;
-      color: white;
-      cursor: pointer;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(255, 255, 255, 0.08);
-      transition: background 150ms;
-      &:hover {
-        background: rgba(255, 255, 255, 0.2);
-      }
+      margin: -8px -4px -8px 4px;
+      font-size: calc(1em * 1.15 / 1.17);
       .unfold {
         display: none;
       }

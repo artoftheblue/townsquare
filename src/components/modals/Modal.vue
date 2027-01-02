@@ -2,25 +2,32 @@
   <div class="modal-backdrop" @click="close">
     <div
       class="modal"
-      :class="{ maximized: isMaximized }"
+      :class="{
+        maximized: isMaximized,
+        scrolled: isScrolled,
+        equipped: !!$slots.tools,
+      }"
       role="dialog"
       aria-labelledby="modalTitle"
       aria-describedby="modalDescription"
       @click.stop=""
     >
-      <div class="top-right-buttons">
+      <div class="bar">
+        <div class="tools">
+          <slot name="tools"></slot>
+        </div>
         <button
-          class="top-right-button resize"
+          type="button"
+          class="bare resize"
+          :title="isMaximized ? 'Smaller' : 'Full screen'"
           :aria-label="isMaximized ? 'Smaller' : 'Full screen'"
           @click="isMaximized = !isMaximized"
         >
           <font-awesome-icon :icon="isMaximized ? 'compress' : 'expand'" />
         </button>
-        <button class="top-right-button" aria-label="Close" @click="close">
-          <font-awesome-icon icon="xmark" />
-        </button>
+        <CloseButton @click="close" />
       </div>
-      <div class="slot">
+      <div class="slot" @scroll="isScrolled = $event.target.scrollTop > 2">
         <slot></slot>
       </div>
     </div>
@@ -28,11 +35,15 @@
 </template>
 
 <script>
+import CloseButton from "../CloseButton.vue";
+
 export default {
+  components: { CloseButton },
   emits: ["close"],
   data: function () {
     return {
       isMaximized: false,
+      isScrolled: false,
     };
   },
   methods: {
@@ -60,7 +71,6 @@ export default {
 
 .modal {
   background: rgba(0, 0, 0, 0.8);
-  padding: 10px 20px;
   border-radius: 10px;
   box-shadow: 2px 2px 20px 1px #000;
   display: flex;
@@ -72,15 +82,21 @@ export default {
   .night-reference &,
   .characters &,
   .editions &,
-  .shortcuts & {
-    overflow-y: auto;
+  .shortcuts &,
+  &.maximized {
+    overflow: hidden;
+    > .slot {
+      min-height: 0;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+    }
   }
 
   .editions &,
   .shortcuts & {
     max-height: calc(100% - 24px);
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
   }
 
   .roles &,
@@ -101,49 +117,56 @@ export default {
     line-height: 100%;
   }
 
-  > .top-right-buttons {
+  > .bar {
     position: absolute;
     z-index: 100;
-    top: 10px;
-    right: 12px;
+    top: 5px;
+    left: 8px;
+    right: 8px;
     display: flex;
-    gap: 6px;
-    > .top-right-button {
-      width: 32px;
-      height: 32px;
-      padding: 0;
+    pointer-events: none;
+    > .tools {
+      margin-right: auto;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.8em;
-      color: white;
-      cursor: pointer;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(255, 255, 255, 0.08);
-      transition: background 150ms;
-      &:hover {
-        background: rgba(255, 255, 255, 0.2);
-      }
+    }
+    button {
+      pointer-events: auto;
     }
   }
 
   > .slot {
     max-height: 100%;
-    position: initial;
-    > h3:first-child {
-      padding: 0 72px;
-      @media (max-width: 600px) {
-        padding: 0 76px 0 4px;
-        text-align: left;
+    padding: 10px 20px;
+    > h3:first-child,
+    > div > h3:first-child {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      margin: 0;
+      padding: 0 76px;
+      &:before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: -10px -20px -6px;
+        background: rgb(12, 12, 16);
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
+        opacity: 0;
+        transition: opacity 150ms;
       }
+    }
+  }
+
+  &.scrolled > .slot {
+    > h3:first-child:before,
+    > div > h3:first-child:before {
+      opacity: 1;
     }
   }
 }
 
 .maximized {
   background: rgba(0, 0, 0, 0.95);
-  padding: 0;
   border-radius: 0;
   height: 100%;
   width: 100%;
@@ -155,7 +178,6 @@ export default {
   .roles &,
   .characters & {
     max-width: 100%;
-    padding: 10px;
   }
 }
 
@@ -174,7 +196,6 @@ export default {
     width: auto;
     max-width: calc(100vw - 16px);
     max-height: calc(100dvh - 16px);
-    padding: 0;
     overflow: hidden;
     background: rgba(10, 10, 14, 0.94);
     > .slot {
@@ -185,21 +206,29 @@ export default {
       > h3:first-child,
       > div > h3:first-child {
         min-height: 40px;
-        padding: 0 48px 6px 4px;
+        padding: 0 44px 6px 4px;
         display: flex;
-        align-items: center;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
         text-align: left;
         line-height: 1.15;
+        &:before {
+          inset: -12px -12px 0;
+        }
       }
     }
-    > .top-right-buttons {
+    &.equipped > .slot {
+      > h3:first-child,
+      > div > h3:first-child {
+        padding-right: 88px;
+      }
+    }
+    > .bar {
       top: 8px;
-      right: 8px;
-      .top-right-button {
-        width: 42px;
-        height: 42px;
-        font-size: 1em;
-        background: rgb(44, 44, 52);
+      right: 6px;
+      > .tools {
+        margin: 0 0 0 auto;
       }
       .resize {
         display: none;

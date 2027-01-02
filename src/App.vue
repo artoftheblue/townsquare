@@ -412,7 +412,7 @@ ul {
   gap: 8px;
   padding: 6px 16px;
   margin: 5px auto;
-  border-radius: 999px;
+  border-radius: var(--corner);
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(14, 14, 20, 0.85);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);

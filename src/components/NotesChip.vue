@@ -24,6 +24,7 @@
             <font-awesome-icon icon="pen-to-square" />
             Notes
           </h4>
+          <CloseButton @click="close" />
         </header>
         <div class="book">
           <div class="side">
@@ -137,6 +138,7 @@ import { isTouch, ui, askConfirm } from "../ui.js";
 import { seatName } from "../seats.js";
 import { newTab } from "../store/notes.js";
 import { phaseLabel } from "../phase.js";
+import CloseButton from "./CloseButton.vue";
 import NoteList from "./NoteList.vue";
 
 const isSame = (a, b) =>
@@ -147,7 +149,7 @@ const isPhaseNote = ({ phase }) => Number.isInteger(phase);
 const textOf = (tab) => (tab ? tab.text : "");
 
 export default {
-  components: { NoteList },
+  components: { CloseButton, NoteList },
   data() {
     return {
       ui,
@@ -411,6 +413,10 @@ export default {
   transform-origin: top right;
   z-index: 95;
   header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -6px -6px -4px 0;
     h4 {
       margin: 0;
       font-size: 1em;
@@ -678,12 +684,20 @@ export default {
     right: calc(56px + env(safe-area-inset-right));
     max-height: calc(100dvh - 16px);
     width: min(560px, calc(100vw - 72px));
-    padding: 10px 14px;
+    padding: 10px 6px 10px 14px;
+    flex-direction: row-reverse;
+    gap: 4px;
   }
   .notes-panel header {
-    display: none;
+    align-items: flex-start;
+    margin: -4px 0 0;
+    h4 {
+      display: none;
+    }
   }
   .book {
+    flex: 1;
+    min-width: 0;
     height: 100dvh;
   }
 }

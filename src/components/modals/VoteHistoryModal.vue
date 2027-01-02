@@ -4,14 +4,17 @@
     class="vote-history"
     @close="toggleModal('voteHistory')"
   >
-    <font-awesome-icon
-      v-if="session.isSpectator"
-      icon="trash-alt"
-      class="clear"
-      title="Clear vote history"
-      @click="clearVoteHistory"
-    />
-
+    <template v-if="session.isSpectator" #tools>
+      <button
+        type="button"
+        class="bare"
+        title="Clear vote history"
+        aria-label="Clear vote history"
+        @click="clearVoteHistory"
+      >
+        <font-awesome-icon icon="trash-alt" />
+      </button>
+    </template>
     <h3>Vote history</h3>
 
     <template v-if="!session.isSpectator">
@@ -107,16 +110,6 @@ export default {
 <style lang="scss" scoped>
 @use "../../vars.scss" as *;
 
-.clear {
-  position: absolute;
-  left: 20px;
-  top: 15px;
-  cursor: pointer;
-  &:hover {
-    color: red;
-  }
-}
-
 .options {
   display: flex;
   justify-content: center;
@@ -136,7 +129,6 @@ export default {
 }
 
 h3 {
-  margin: 0 40px 0 10px;
   svg {
     vertical-align: middle;
   }
@@ -171,15 +163,6 @@ tbody {
 }
 
 @media screen and (max-width: 767.98px) {
-  .clear {
-    left: auto;
-    right: 56px;
-    top: 8px;
-    z-index: 2;
-    width: 42px;
-    height: 42px;
-    padding: 10px;
-  }
   .options {
     flex-wrap: wrap;
     justify-content: flex-start;

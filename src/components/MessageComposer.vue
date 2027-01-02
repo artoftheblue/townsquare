@@ -14,6 +14,7 @@
       >
         <header>
           <h3>{{ connected ? "Send to" : "Show to" }} {{ playerName }}</h3>
+          <CloseButton @click="close" />
         </header>
 
         <div class="body">
@@ -126,6 +127,7 @@
 
 <script>
 import { mapState } from "vuex";
+import CloseButton from "./CloseButton.vue";
 import Token from "./Token.vue";
 import { isTouch, ui } from "../ui.js";
 import { seatName } from "../seats.js";
@@ -140,7 +142,7 @@ import {
 } from "../messages.js";
 
 export default {
-  components: { Token },
+  components: { CloseButton, Token },
   data() {
     return {
       ui,
@@ -294,8 +296,14 @@ export default {
   overflow: hidden;
   header {
     padding: 16px 18px 10px;
+    .close {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+    }
     h3 {
       margin: 0;
+      padding: 0 34px;
       font-family: PiratesBay, sans-serif;
       font-weight: normal;
       font-size: 1.4em;

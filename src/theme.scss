@@ -6,7 +6,7 @@
   input {
     border-color: var(--edge);
     border-bottom-color: transparent;
-    border-radius: 8px 8px 0 0;
+    border-radius: var(--corner) var(--corner) 0 0;
   }
 }
 
@@ -18,6 +18,7 @@
   --panel-bg: rgba(14, 14, 20, 0.9);
   --panel-border: rgba(255, 255, 255, 0.1);
   --radius: 12px;
+  --corner: 8px;
 }
 
 .panel {
@@ -38,7 +39,7 @@
   justify-content: center;
   gap: 8px;
   padding: 6px 16px;
-  border-radius: 999px;
+  border-radius: var(--corner);
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.08);
   transition:
@@ -74,6 +75,37 @@
     padding: 0;
     width: 36px;
     height: 36px;
+  }
+}
+
+.bare {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font: inherit;
+  color: rgba(255, 255, 255, 0.75);
+  background: none;
+  border: 0;
+  border-radius: var(--corner);
+  outline: none;
+  cursor: pointer;
+  transition: color 150ms;
+  &:hover {
+    color: white;
+  }
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+  }
+  &.close {
+    font-size: 1.15em;
+  }
+  @media (hover: none) {
+    width: 42px;
+    height: 42px;
   }
 }
 
@@ -199,7 +231,7 @@
     background: rgba(14, 14, 20, 0.82);
     border: 1px solid var(--edge);
     border-right-color: transparent;
-    border-radius: 8px 0 0 8px;
+    border-radius: var(--corner) 0 0 var(--corner);
     cursor: pointer;
     transition: color 150ms;
     &:hover {

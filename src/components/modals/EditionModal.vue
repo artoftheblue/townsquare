@@ -1,5 +1,16 @@
 <template>
   <Modal v-if="modals.edition" class="editions" @close="toggleModal('edition')">
+    <template v-if="isCustom" #tools>
+      <button
+        type="button"
+        class="bare back"
+        title="Back"
+        aria-label="Back"
+        @click="isCustom = false"
+      >
+        <font-awesome-icon icon="arrow-left" />
+      </button>
+    </template>
     <div v-if="!isCustom">
       <h3>Select an edition:</h3>
       <ul class="editions">
@@ -27,14 +38,6 @@
       </ul>
     </div>
     <div v-else class="custom">
-      <button
-        class="back"
-        aria-label="Back"
-        title="Back"
-        @click="isCustom = false"
-      >
-        <font-awesome-icon icon="arrow-left" />
-      </button>
       <h3>Load a custom script</h3>
       <input
         ref="upload"
@@ -231,25 +234,6 @@ ul.editions .edition {
   margin: 0 auto;
   input[type="file"] {
     display: none;
-  }
-}
-
-.back {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  font: inherit;
-  color: white;
-  background: none;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  z-index: 1;
-  &:hover {
-    background: rgba(255, 255, 255, 0.14);
   }
 }
 

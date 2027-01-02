@@ -33,7 +33,7 @@
         aria-label="Menu"
         @click="toggleMenu"
       >
-        <font-awesome-icon :icon="grimoire.isMenuOpen ? 'xmark' : 'bars'" />
+        <font-awesome-icon icon="bars" />
       </button>
     </div>
 
@@ -44,6 +44,7 @@
         @click.self="closeMenu"
       >
         <aside class="drawer">
+          <CloseButton class="corner" @click="closeMenu" />
           <nav class="folder-tabs icons">
             <button
               v-for="item in tabs"
@@ -58,6 +59,10 @@
           </nav>
 
           <div class="drawer-body panel">
+            <header>
+              <h4>{{ tabs.find(({ id }) => id === activeTab).label }}</h4>
+              <CloseButton @click="closeMenu" />
+            </header>
             <section v-if="activeTab === 'game'">
               <template v-if="!session.sessionId">
                 <button class="item" @click="joinSession">
@@ -421,11 +426,12 @@ import { newGame, nextPhase, previousPhase } from "../phase.js";
 import { ZOOM } from "../layout.js";
 import { seatName } from "../seats.js";
 import { handOut, isUnaware } from "../characters.js";
+import CloseButton from "./CloseButton.vue";
 import RangeSlider from "./RangeSlider.vue";
 import { announceWinner, ORDERS, PACE, paceOf } from "../finale.js";
 
 export default {
-  components: { RangeSlider },
+  components: { CloseButton, RangeSlider },
   data() {
     return {
       ZOOM,
@@ -808,6 +814,10 @@ export default {
   }
 }
 
+.corner {
+  display: none;
+}
+
 .folder-tabs {
   padding-top: 14px;
   button {
@@ -870,6 +880,16 @@ export default {
   padding: 6px;
   background: var(--sheet);
   backdrop-filter: none;
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 10px;
+    h4 {
+      margin: 0;
+      font-size: 0.95em;
+    }
+  }
   hr {
     height: 1px;
     margin: 6px 10px;
@@ -988,6 +1008,18 @@ kbd {
   }
   .folder-tabs {
     padding: 0 0 0 14px;
+  }
+  .corner {
+    display: inline-flex;
+    position: absolute;
+    top: -4px;
+    right: 6px;
+    z-index: 1;
+    color: white;
+    filter: drop-shadow(0 0 4px black);
+  }
+  .drawer-body header {
+    display: none;
   }
   .drawer-body {
     width: 100%;

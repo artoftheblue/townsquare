@@ -16,6 +16,7 @@
             <font-awesome-icon icon="rotate-left" />
             Reset
           </button>
+          <CloseButton @click="close" />
         </header>
         <div v-for="row in rows" :key="row.team" class="row" :class="row.team">
           <span>{{ row.title }}</span>
@@ -33,6 +34,7 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
+import CloseButton from "./CloseButton.vue";
 import NumberStrip from "./NumberStrip.vue";
 import { ui } from "../ui.js";
 import { clamp } from "../layout.js";
@@ -47,7 +49,7 @@ const TITLES = {
 const EDGE = 8;
 
 export default {
-  components: { NumberStrip },
+  components: { CloseButton, NumberStrip },
   props: {
     anchor: { type: Object, default: null },
   },
@@ -139,10 +141,11 @@ export default {
 header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 4px;
   height: 30px;
+  margin-right: -6px;
   h4 {
-    margin: 0;
+    margin: 0 auto 0 0;
     font-size: 1em;
   }
   .btn {

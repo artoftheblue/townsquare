@@ -14,6 +14,7 @@
         @submit.prevent="submit"
         @keydown.esc.stop.prevent="cancel"
       >
+        <CloseButton @click="cancel" />
         <h3>{{ ui.dialog.title }}</h3>
         <p v-if="ui.dialog.message">{{ ui.dialog.message }}</p>
         <textarea
@@ -96,10 +97,11 @@
 
 <script>
 import { ui, closeDialog } from "../ui.js";
+import CloseButton from "./CloseButton.vue";
 import RangeSlider from "./RangeSlider.vue";
 
 export default {
-  components: { RangeSlider },
+  components: { CloseButton, RangeSlider },
   data() {
     return { ui, value: "" };
   },
@@ -156,8 +158,16 @@ export default {
   flex-direction: column;
   gap: 12px;
 
+  > .close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+  }
+
   h3 {
     margin: 0;
+    padding: 0 30px;
     font-family: PiratesBay, sans-serif;
     font-weight: normal;
     font-size: 1.3em;
