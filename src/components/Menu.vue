@@ -615,16 +615,10 @@ export default {
         this.$store.commit("session/setSessionId", "");
       }
     },
-    async addPlayer() {
+    addPlayer() {
       if (this.session.isSpectator) return;
       if (this.players.length >= 20) return;
-      const name = await askText("Add a player", {
-        placeholder: "Name",
-        confirm: "Add",
-      });
-      if (name !== null) {
-        this.$store.commit("players/add", name.trim());
-      }
+      this.$store.commit("players/add", "");
     },
     async setSeats(count) {
       const { players } = this;
