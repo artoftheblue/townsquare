@@ -4,7 +4,7 @@
       <span class="nominee" :style="nomineeStyle"></span>
       <span class="nominator" :style="nominatorStyle"></span>
     </div>
-    <div ref="overlay" class="overlay">
+    <div ref="overlay" class="overlay" :class="{ raising: canRaise }">
       <audio :src="countdownSound" preload="auto"></audio>
       <p class="headline">
         <em class="blue">{{ nominatorName }}</em> nominated
@@ -13,8 +13,22 @@
       <p class="tally">
         <strong>{{ voters.length }}</strong>
         vote{{ voters.length !== 1 ? "s" : "" }} in favour
-        <span class="majority">majority {{ majority }}</span>
       </p>
+      <button
+        v-if="canRaise"
+        type="button"
+        class="hand"
+        :class="{ up: currentVote }"
+        :aria-label="handLabel"
+        :aria-pressed="currentVote"
+        @click="vote(!currentVote)"
+      >
+        <span class="palm">
+          <font-awesome-icon :icon="currentVote ? 'hand' : 'hand-fist'" />
+        </span>
+        <span class="word">{{ handLabel }}</span>
+      </button>
+      <span class="majority">majority {{ majority }}</span>
 
       <template v-if="!session.isSpectator">
         <div
@@ -70,28 +84,12 @@
           </button>
         </div>
       </template>
-      <template v-else-if="canVote">
-        <p v-if="!session.isVoteInProgress" class="hint">
-          {{ speedLabel }} seconds between votes
-        </p>
-        <div class="actions hands">
-          <button
-            class="btn"
-            :class="{ on: currentVote === false }"
-            @click="vote(false)"
-          >
-            <font-awesome-icon icon="hand-fist" />Hand down
-          </button>
-          <button
-            class="btn up"
-            :class="{ on: currentVote }"
-            @click="vote(true)"
-          >
-            <font-awesome-icon icon="hand" />Hand up
-          </button>
-        </div>
-      </template>
-      <p v-else-if="!player" class="hint">Claim a seat to vote.</p>
+      <p v-else-if="canRaise && !session.isVoteInProgress" class="hint">
+        {{ speedLabel }} seconds between votes
+      </p>
+      <p v-else-if="session.isSpectator && !player" class="hint">
+        Claim a seat to vote.
+      </p>
     </div>
     <transition name="blur">
       <div
@@ -202,6 +200,12 @@ export default {
       const indexAdjusted =
         (index - 1 + players - session.nomination[1]) % players;
       return indexAdjusted >= session.lockedVote - 1;
+    },
+    handLabel() {
+      return this.currentVote ? "Hand raised" : "Hand down";
+    },
+    canRaise() {
+      return this.session.isSpectator && this.canVote;
     },
     voters: function () {
       const nomination = this.session.nomination[1];
@@ -432,10 +436,63 @@ export default {
       color: $townsfolk;
       font-size: 1.3em;
     }
-    .majority {
-      display: block;
-      font-size: 0.75em;
-      color: rgba(255, 255, 255, 0.75);
+  }
+
+  .majority {
+    margin-top: -6px;
+    font-size: 0.75em;
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  .hand {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    font: inherit;
+    color: white;
+    text-shadow: inherit;
+    background: none;
+    border: 0;
+    outline: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .palm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    font-size: 30px;
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(14, 14, 20, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    transition:
+      background 150ms,
+      transform 100ms;
+  }
+
+  .hand {
+    @media (hover: hover) {
+      &:hover .palm {
+        background: rgba(40, 40, 52, 0.95);
+      }
+    }
+    &.up .palm {
+      color: white;
+      background: var(--danger);
+      border-color: transparent;
+    }
+    &:active .palm {
+      transform: scale(0.94);
+    }
+    &:focus-visible .palm {
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
     }
   }
 
@@ -488,18 +545,6 @@ export default {
       color: #ff8a8a;
     }
   }
-
-  .hands .btn {
-    font-size: 0.95em;
-    padding: 8px 16px;
-    &.on {
-      border-color: transparent;
-      background: var(--accent);
-    }
-    &.up.on {
-      background: var(--danger);
-    }
-  }
 }
 
 @media (max-width: 600px) {
@@ -526,9 +571,9 @@ export default {
     justify-content: center;
     gap: 8px 14px;
 
-    .tally .majority {
-      display: inline;
-      margin-left: 4px;
+    .majority {
+      align-self: center;
+      margin: 0;
     }
     .hint {
       flex: 1 0 100%;
@@ -550,11 +595,57 @@ export default {
   }
 }
 
+@media (max-width: 600px), (max-height: 499.98px) {
+  .overlay .hand .word {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .overlay.raising {
+    display: grid;
+    grid-template:
+      "headline hand" auto
+      "tally hand" auto
+      "hint majority" auto / 1fr auto;
+    align-items: center;
+    gap: 4px 14px;
+    text-align: left;
+    .headline {
+      grid-area: headline;
+      align-self: end;
+    }
+    .tally {
+      grid-area: tally;
+      align-self: start;
+    }
+    .hint {
+      grid-area: hint;
+    }
+    .hand {
+      grid-area: hand;
+      justify-self: center;
+    }
+    .majority {
+      grid-area: majority;
+      justify-self: center;
+    }
+  }
+}
+
 @media (max-height: 499.98px) {
   .overlay {
     gap: 4px;
     font-size: 0.9em;
     max-width: 300px;
+  }
+  .overlay .palm {
+    width: 52px;
+    height: 52px;
+    font-size: 24px;
+  }
+  .overlay .majority {
+    margin-top: -2px;
   }
 }
 
