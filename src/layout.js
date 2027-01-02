@@ -391,9 +391,9 @@ export const isShort = ({ height }) => height < SHORT_SCREEN;
 export function roomBelow(layout, top) {
   const { centre, seats, token } = layout;
   const beside = seats.filter(
-    (seat) => seat.top < top + 92 && seat.name.bottom > top,
+    (seat) => seat.top < top + 46 && seat.name.bottom > top,
   );
-  const room = beside.map(({ x }) => Math.abs(x - centre.x) - token * 0.5 - 6);
+  const room = beside.map(({ x }) => Math.abs(x - centre.x) - token * 0.6 - 6);
   return 2 * Math.max(67, Math.min(layout.width / 2 - 8, ...room));
 }
 

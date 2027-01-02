@@ -39,7 +39,8 @@
       v-if="actions.length"
       ref="actions"
       class="actions"
-      :style="{ maxWidth: `${room}px` }"
+      :class="{ icons: isTight }"
+      :style="{ maxWidth: `${room}px`, '--fit': `${buttonText}px` }"
     >
       <button
         v-for="action in actions"
@@ -97,6 +98,15 @@ export default {
           ? roomBeside(layout, this.right)
           : roomBelow(layout, this.bottom),
       );
+    },
+    isTight() {
+      const { width, height } = town;
+      const count = this.actions.length;
+      return width <= 600 || isShort({ height }) || this.room < 130 * count;
+    },
+    buttonText() {
+      const count = this.actions.length || 1;
+      return Math.max(11, (this.room - 40 * count) / (8.4 * count));
     },
     general() {
       const { teams } = this;
@@ -402,6 +412,7 @@ export default {
     top: calc(100% - 10px);
     left: 50%;
     width: max-content;
+    flex-wrap: nowrap;
     gap: 6px;
     transform: translateX(-50%);
     pointer-events: auto;
@@ -409,7 +420,8 @@ export default {
     font-weight: normal;
     text-shadow: none;
     .btn {
-      font-size: 0.82em;
+      flex: none;
+      font-size: min(0.82em, var(--fit));
       line-height: 1.2;
       padding: 7px 14px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
@@ -430,18 +442,16 @@ export default {
     }
   }
 
-  @media (max-width: 600px), (max-height: 499.98px) {
-    li.actions {
-      gap: 10px;
-      .btn {
-        width: 46px;
-        height: 46px;
-        padding: 0;
-        font-size: 1.15rem;
-        border-radius: 50%;
-        span {
-          display: none;
-        }
+  li.actions.icons {
+    gap: 10px;
+    .btn {
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      font-size: 1.15rem;
+      border-radius: 50%;
+      span {
+        display: none;
       }
     }
   }
