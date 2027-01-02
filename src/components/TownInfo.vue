@@ -37,7 +37,6 @@
       v-if="actions.length"
       ref="actions"
       class="actions"
-      :class="{ tight: room < 96 }"
       :style="{ maxWidth: `${room}px` }"
     >
       <button
@@ -46,9 +45,11 @@
         class="btn"
         :class="action.kind"
         :data-action="action.id"
+        :title="action.label"
+        :aria-label="action.label"
         @click="$emit('action', action.id)"
       >
-        <font-awesome-icon :icon="action.icon" />{{ action.label }}
+        <font-awesome-icon :icon="action.icon" /><span>{{ action.label }}</span>
       </button>
     </li>
     <Teleport to="#app" defer>
@@ -410,13 +411,19 @@ export default {
       top: 50%;
       left: calc(100% + 1px);
       transform: translateY(-50%);
+    }
+  }
+
+  @media (max-width: 600px), (max-height: 499.98px) {
+    li.actions {
+      gap: 10px;
       .btn {
-        gap: 7px;
-        padding: 6px 9px;
-      }
-      &.tight .btn {
-        padding: 6px;
-        svg {
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        font-size: 1.15rem;
+        border-radius: 50%;
+        span {
           display: none;
         }
       }
