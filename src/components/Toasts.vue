@@ -28,16 +28,15 @@ export default {
 <style lang="scss">
 .toasts {
   position: fixed;
-  left: 50%;
+  right: max(16px, env(safe-area-inset-right));
   bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: 280;
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
   pointer-events: none;
   width: min(440px, calc(100vw - 24px));
@@ -66,14 +65,6 @@ export default {
   }
 }
 
-.toasts {
-  @media (max-width: 600px) {
-    bottom: auto;
-    top: max(64px, calc(env(safe-area-inset-top) + 56px));
-    flex-direction: column-reverse;
-  }
-}
-
 .toast-enter-active,
 .toast-leave-active {
   transition: all 250ms ease;
@@ -81,6 +72,28 @@ export default {
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateX(24px);
+}
+
+@media (max-width: 600px), (max-height: 499.98px) {
+  .toasts {
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    top: max(64px, calc(env(safe-area-inset-top) + 56px));
+    flex-direction: column-reverse;
+    align-items: center;
+    transform: translateX(-50%);
+  }
+  .toast-enter-from,
+  .toast-leave-to {
+    transform: translateY(-16px);
+  }
+}
+
+@media (max-height: 499.98px) {
+  .toasts {
+    top: max(10px, env(safe-area-inset-top));
+  }
 }
 </style>
