@@ -4,7 +4,14 @@
     <div>
       Welcome to the (unofficial)
       <b>Virtual Town Square and Grimoire</b> for Blood on the Clocktower!
-      <template v-if="session.isSpectator">
+      <template v-if="!session.sessionId">
+        Open the
+        <span class="button" @click="toggleMenu">
+          <font-awesome-icon icon="bars" /> Menu
+        </span>
+        and choose <b>Join the game</b> or <b>Be the Storyteller</b>.
+      </template>
+      <template v-else-if="session.isSpectator">
         You're in the game. The town appears once the Storyteller sets it up. To
         run the game yourself, open the
         <span class="button" @click="toggleMenu">

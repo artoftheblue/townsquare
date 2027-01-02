@@ -12,7 +12,7 @@
         })`,
       }"
     ></li>
-    <li v-if="players.length - teams.traveller < 5">
+    <li v-if="!session.isSpectator && players.length - teams.traveller < 5">
       Please add more players!
     </li>
     <li>
@@ -54,6 +54,14 @@
       >
         <font-awesome-icon :icon="action.icon" /><span>{{ action.label }}</span>
       </button>
+    </li>
+    <li
+      v-else-if="isSeatless"
+      ref="actions"
+      class="request"
+      :style="{ maxWidth: `${room}px` }"
+    >
+      Please take a seat!
     </li>
     <Teleport to="#app" defer>
       <Transition name="hint">
@@ -165,10 +173,32 @@ export default {
           ).length,
       };
     },
-    handActions() {
-      const { sessionId, playerId } = this.session;
-      const own = this.players.find(({ id }) => id && id === playerId);
-      if (!sessionId || !own) return [];
+    ownSeat() {
+      const { playerId } = this.session;
+      return this.players.find(({ id }) => id && id === playerId);
+    },
+    isSeatless() {
+      const { isSpectator, isHostHere } = this.session;
+      return (
+        isSpectator &&
+        isHostHere &&
+        !this.ownSeat &&
+        this.players.some(({ id }) => !id)
+      );
+    },
+    playerActions() {
+      const own = this.ownSeat;
+      if (!this.session.sessionId) {
+        return [
+          {
+            id: "join",
+            label: "Join the game",
+            icon: "right-to-bracket",
+            kind: "primary",
+          },
+        ];
+      }
+      if (!own) return [];
       return [
         {
           id: "hand",
@@ -181,7 +211,7 @@ export default {
     actions() {
       const { isSpectator, sessionId, phase } = this.session;
       const { players } = this;
-      if (isSpectator) return this.handActions;
+      if (isSpectator) return this.playerActions;
       if (phase) return [];
       const inTown = players.filter(({ role }) => role.team !== "traveller");
       if (inTown.length < 5) {
@@ -228,6 +258,7 @@ export default {
   watch: {
     centreStyle: { flush: "post", handler: "measure" },
     actions: { flush: "post", handler: "observe" },
+    isSeatless: { flush: "post", handler: "observe" },
   },
   mounted() {
     this.observer = new ResizeObserver(this.measure);
@@ -407,14 +438,18 @@ export default {
     }
   }
 
-  li.actions {
+  li.actions,
+  li.request {
     position: absolute;
     top: calc(100% - 10px);
     left: 50%;
     width: max-content;
+    transform: translateX(-50%);
+  }
+
+  li.actions {
     flex-wrap: nowrap;
     gap: 6px;
-    transform: translateX(-50%);
     pointer-events: auto;
     filter: none;
     font-weight: normal;
@@ -436,7 +471,8 @@ export default {
   }
 
   @media (max-height: 499.98px) {
-    li.actions {
+    li.actions,
+    li.request {
       top: 50%;
       left: calc(100% + 1px);
       transform: translateY(-50%);

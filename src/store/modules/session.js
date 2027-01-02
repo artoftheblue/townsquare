@@ -17,7 +17,7 @@ const handleVote = (state, [index, vote]) => {
 const state = () => ({
   sessionId: "",
   isHostHere: false,
-  isSpectator: false,
+  isSpectator: true,
   isReconnecting: false,
   isWaitingForHost: false,
   playerCount: 0,

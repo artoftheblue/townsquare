@@ -1,5 +1,15 @@
 # Version history
 
+## 3.19.1 | 2027-01-02 | Take your seat
+
+### New
+
+- Any new joining person is asked to take their seat
+
+### Fixed
+
+- Storyteller controls still shown to people who had not claimed to be the Storyteller
+
 ## 3.19.0 | 2027-01-02 | Version history
 
 ### New

@@ -1,3 +1,4 @@
+import { isInThisTab, keepHosting, stopHosting } from "./hosting.js";
 import { arrangeNotes } from "./notes.js";
 import { hostKey, partySession, resolveRelay, sitePath } from "./relay.js";
 import { answerDialog, askConfirm, noDialog, tell, toast, ui } from "../ui.js";
@@ -114,6 +115,7 @@ class LiveSession {
       } else if (!this._isSpectator && /already has a host/.test(err.reason)) {
         this._handleHostTaken(err.reason);
       } else {
+        this._store.commit("session/setSpectator", true);
         this._store.commit("session/setSessionId", "");
         if (err.reason) tell(err.reason);
       }
@@ -311,6 +313,7 @@ class LiveSession {
     ) {
       this._store.commit("session/setHostHere", false);
     }
+    if (this._isHosting) keepHosting();
     this._handlePing();
     this._send("ping", [
       this._isSpectator
@@ -503,21 +506,22 @@ class LiveSession {
   _startHosting() {
     this._isHosting = true;
     this._vacate(this._store.state.session.playerId);
-    const isOngoing = this._hostHeard || sessionStorage.getItem("hosting");
+    const isOngoing = this._hostHeard || isInThisTab();
     this._met = new Set(
       isOngoing ? this._store.state.players.players.map(({ id }) => id) : [],
     );
-    sessionStorage.setItem("hosting", 1);
+    keepHosting();
   }
 
   _stopHosting() {
     this._isHosting = false;
     this._hosted = false;
     this._hostRejections = 0;
-    sessionStorage.removeItem("hosting");
+    stopHosting();
   }
 
   pause() {
+    if (this._isHosting) keepHosting();
     this._attempt++;
     clearTimeout(this._reconnectTimer);
     clearTimeout(this._pingTimer);

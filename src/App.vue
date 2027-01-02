@@ -153,6 +153,7 @@ export default {
         send: () => menu.sendCharacters(),
         sleep: () => menu.toggleNight(),
         hand: () => this.raiseHand(),
+        join: () => menu.joinSession(),
       };
       run[action]();
     },

@@ -75,6 +75,7 @@
                   <span class="text">Be the Storyteller</span>
                   <kbd>H</kbd>
                 </button>
+                <hr />
               </template>
               <template v-if="session.isSpectator">
                 <button
@@ -134,7 +135,6 @@
                 </button>
               </template>
               <template v-else>
-                <hr v-if="!session.sessionId" />
                 <button class="item" @click="toggleNight">
                   <font-awesome-icon
                     class="lead"
@@ -653,7 +653,7 @@ export default {
       });
       if (leave) {
         if (this.session.isSpectator) clearTimer(this.$store);
-        this.$store.commit("session/setSpectator", false);
+        this.$store.commit("session/setSpectator", true);
         this.$store.commit("session/setSessionId", "");
       }
     },

@@ -1,5 +1,6 @@
 import { needsIdentity } from "../identity.js";
 import { packNotes, unpackNotes } from "./notes.js";
+import { isHosting } from "./hosting.js";
 import { partySession } from "./relay.js";
 import { isNightPhase } from "../phase.js";
 
@@ -143,9 +144,9 @@ export default (store) => {
       localStorage.getItem("playerSecret"),
     );
   }
-  if (localStorage.getItem("session")) {
-    const [spectator] = JSON.parse(localStorage.getItem("session"));
-    store.commit("session/setSpectator", spectator);
+  const [wasPlayer] = JSON.parse(localStorage.getItem("session") || "[]");
+  store.commit("session/setSpectator", !isHosting());
+  if (isHosting() || wasPlayer) {
     store.commit("session/setSessionId", partySession());
   }
   const syncInbox = (starting = false) => {
