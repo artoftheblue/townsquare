@@ -4,3 +4,5 @@ dist
 *.pem
 server/bin
 server/*.log
+tmp
+.DS_Store

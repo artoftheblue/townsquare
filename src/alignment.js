@@ -12,5 +12,10 @@ export const sideOf = ({ role, alignment }) => alignment || naturalSide(role);
 export const changedSide = ({ role, alignment }) =>
   alignment && role.id && alignment !== naturalSide(role) ? alignment : "";
 
+export const imageIndex = (role, alignment) => {
+  if (!alignment || alignment === naturalSide(role)) return 0;
+  return naturalSide(role) || alignment === "good" ? 1 : 2;
+};
+
 export const overrideFor = ({ role }, side) =>
   side === naturalSide(role) ? "" : side;

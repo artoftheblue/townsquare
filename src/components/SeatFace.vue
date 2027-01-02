@@ -47,7 +47,7 @@ export default {
     content: "";
     position: absolute;
     inset: -4% 30% 52%;
-    background: url("../assets/shroud.png") center top / 100% auto no-repeat;
+    background: url("../assets/shroud.webp") center top / 100% auto no-repeat;
     filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.9));
   }
   > span {

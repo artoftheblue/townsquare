@@ -1,4 +1,4 @@
-import gameJSON from "./game.json";
+import gameJSON from "./counts.json";
 import { clamp } from "./layout.js";
 
 export const TEAMS = ["townsfolk", "outsider", "minion", "demon"];

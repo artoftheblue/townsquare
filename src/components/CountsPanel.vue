@@ -58,7 +58,7 @@ export default {
   },
   computed: {
     ...mapState(["session"]),
-    ...mapGetters({ size: "players/nonTravelers" }),
+    ...mapGetters({ size: "players/nonTravellers" }),
     isChanged() {
       return Object.keys(this.session.counts).length > 0;
     },

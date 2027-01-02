@@ -1,9 +1,10 @@
 <template>
   <Modal v-if="modals.role && availableRoles.length" @close="close">
     <h3>Choose a new character for {{ target }}</h3>
-    <nav v-if="hasTravelers" class="folder-tabs above">
+    <SearchField v-model="query" @pick="pick" />
+    <nav v-if="hasTravellers" class="folder-tabs above">
       <button
-        v-for="item in ['Characters', 'Travelers']"
+        v-for="item in ['Characters', 'Travellers']"
         :key="item"
         :class="{ active: tab === item }"
         @click="tab = item"
@@ -11,7 +12,7 @@
         {{ item }}
       </button>
     </nav>
-    <div class="sheet" :class="{ tabbed: hasTravelers }">
+    <div class="sheet" :class="{ tabbed: hasTravellers }">
       <ul
         v-for="(group, index) in groups"
         :key="tab + index"
@@ -34,11 +35,13 @@
 <script>
 import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
+import SearchField from "../SearchField.vue";
 import Token from "../Token.vue";
+import { matches } from "../../search.js";
 import { seatName } from "../../seats.js";
 
 export default {
-  components: { Token, Modal },
+  components: { SearchField, Token, Modal },
   props: { playerIndex: { type: [Number, String], default: undefined } },
   computed: {
     target() {
@@ -51,50 +54,62 @@ export default {
         this.players.some((player) => player.role.id === id);
       return [
         ...[...this.roles.values()].filter(
-          (role) => role.team !== "traveler" && !(isBluff && isTaken(role)),
+          (role) => role.team !== "traveller" && !(isBluff && isTaken(role)),
         ),
         {},
       ];
     },
-    travelers() {
+    travellers() {
       const own = [...this.roles.values()].filter(
-        ({ team }) => team === "traveler",
+        ({ team }) => team === "traveller",
       );
-      return [own, [...this.otherTravelers.values()]].filter(
+      return [own, [...this.otherTravellers.values()]].filter(
         ({ length }) => length,
       );
     },
-    hasTravelers() {
+    hasTravellers() {
       return (
         this.playerIndex >= 0 &&
         !this.session.isSpectator &&
-        this.travelers.length > 0
+        this.travellers.length > 0
       );
     },
     groups() {
-      return this.hasTravelers && this.tab === "Travelers"
-        ? this.travelers
-        : [this.availableRoles];
+      const groups =
+        this.hasTravellers && this.tab === "Travellers"
+          ? this.travellers
+          : [this.availableRoles];
+      if (!this.query) return groups;
+      return groups
+        .map((group) => group.filter(({ name }) => matches(name, this.query)))
+        .filter(({ length }) => length);
     },
     ...mapState(["modals", "roles", "session"]),
     ...mapState("players", ["players"]),
-    ...mapState(["otherTravelers"]),
+    ...mapState(["otherTravellers"]),
   },
   data() {
     return {
       tab: "Characters",
+      query: "",
     };
+  },
+  watch: {
+    "modals.role"() {
+      this.tab = "Characters";
+      this.query = "";
+    },
   },
   methods: {
     setRole(role) {
       if (this.playerIndex < 0) {
         // assign to bluff slot (index < 0)
-        this.$store.commit("players/setBluff", {
+        this.$store.commit("setBluff", {
           index: this.playerIndex * -1 - 1,
           role,
         });
       } else {
-        if (this.session.isSpectator && role.team === "traveler") return;
+        if (this.session.isSpectator && role.team === "traveller") return;
         // assign to player
         const player = this.$store.state.players.players[this.playerIndex];
         this.$store.commit("players/update", {
@@ -103,11 +118,13 @@ export default {
           value: role,
         });
       }
-      this.tab = "Characters";
-      this.$store.commit("toggleModal", "role");
+      this.close();
+    },
+    pick() {
+      const found = this.query ? this.groups.flat() : [];
+      if (found.length === 1) this.setRole(found[0]);
     },
     close() {
-      this.tab = "Characters";
       this.toggleModal("role");
     },
     ...mapMutations(["toggleModal"]),
@@ -144,10 +161,10 @@ ul.tokens li {
       0 0 10px $demon,
       0 0 10px $demon;
   }
-  &.traveler {
+  &.traveller {
     box-shadow:
-      0 0 10px $traveler,
-      0 0 10px $traveler;
+      0 0 10px $traveller,
+      0 0 10px $traveller;
   }
   &:hover {
     transform: scale(1.2);

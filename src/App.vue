@@ -9,7 +9,9 @@
     :style="{
       backgroundImage: grimoire.background
         ? `url('${grimoire.background}')`
-        : '',
+        : edition.background && grimoire.isImageOptIn
+          ? `url('${edition.background}')`
+          : '',
     }"
   >
     <video
@@ -47,7 +49,7 @@
       </template>
     </AppMenu>
     <EditionModal />
-    <FabledModal />
+    <NpcModal />
     <RolesModal />
     <ReferenceModal />
     <NightOrderModal />
@@ -77,7 +79,7 @@ import ReferenceModal from "./components/modals/ReferenceModal.vue";
 import Vote from "./components/Vote.vue";
 import Gradients from "./components/Gradients.vue";
 import NightOrderModal from "./components/modals/NightOrderModal.vue";
-import FabledModal from "@/components/modals/FabledModal.vue";
+import NpcModal from "@/components/modals/NpcModal.vue";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal.vue";
 import ShortcutsModal from "@/components/modals/ShortcutsModal.vue";
 import AppDialog from "./components/AppDialog.vue";
@@ -110,7 +112,7 @@ export default {
     Toasts,
     ShortcutsModal,
     VoteHistoryModal,
-    FabledModal,
+    NpcModal,
     NightOrderModal,
     Vote,
     ReferenceModal,
@@ -123,7 +125,7 @@ export default {
     Gradients,
   },
   computed: {
-    ...mapState(["grimoire", "session"]),
+    ...mapState(["edition", "grimoire", "session"]),
     ...mapState("players", ["players"]),
   },
   data() {
@@ -140,8 +142,19 @@ export default {
         choose: () => menu.chooseCharacters(),
         send: () => menu.sendCharacters(),
         sleep: () => menu.toggleNight(),
+        hand: () => this.raiseHand(),
       };
       run[action]();
+    },
+    raiseHand() {
+      const { playerId, nomination } = this.session;
+      const player = this.players.find(({ id }) => id && id === playerId);
+      if (!player || nomination) return;
+      this.$store.commit("players/update", {
+        player,
+        property: "handRaised",
+        value: !player.handRaised,
+      });
     },
     openInbox() {
       ui.reveal = { index: this.session.inbox.length - 1 };
@@ -204,15 +217,18 @@ export default {
     };
     this.playerKeys = {
       i: () => this.session.inbox.length && this.openInbox(),
-      u: inVote((vote) => vote.vote(true)),
-      d: inVote((vote) => vote.vote(false)),
+      u: inVote((vote) => vote.raise()),
+      d: inVote((vote) => vote.vote(0)),
+      arrowup: inVote((vote) => vote.raise()),
+      arrowdown: inVote((vote) => vote.vote(0)),
+      space: () => this.raiseHand(),
     };
     this.storytellerKeys = {
       a: () => menu().addPlayer(),
       e: modal("edition"),
       c: () => menu().chooseCharacters(),
       d: () => menu().distributeRoles(),
-      f: modal("fabled"),
+      f: modal("npc"),
       o: () => commit("toggleNightOrder"),
       p: () => menu().chooseWinner(),
       s: ({ shiftKey }) =>
@@ -302,7 +318,7 @@ html,
 body {
   font-size: 1.2em;
   line-height: 1.4;
-  background: url("./assets/background.jpg") center center;
+  background: url("./assets/background.webp") center center;
   background-size: cover;
   color: white;
   height: 100%;
@@ -368,6 +384,17 @@ ul {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.reminder-token {
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  margin: 0 2px;
+  vertical-align: middle;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: url("./assets/reminder.webp") center / 100% no-repeat;
 }
 
 #version {
@@ -479,7 +506,7 @@ video#background {
     width: 100%;
     padding-right: 2000px;
     height: 100%;
-    background: url("./assets/clouds.png") repeat;
+    background: url("./assets/clouds.webp") repeat;
     background-size: 2000px auto;
     animation: move-background 120s linear infinite;
     opacity: 0.3;

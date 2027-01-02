@@ -465,8 +465,8 @@ export default {
   &.demon {
     color: $demon;
   }
-  &.traveler {
-    color: $traveler;
+  &.traveller {
+    color: $traveller;
   }
 }
 

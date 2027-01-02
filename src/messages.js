@@ -22,17 +22,18 @@ export const teamOrder = [
   "outsider",
   "minion",
   "demon",
-  "traveler",
+  "traveller",
   "fabled",
+  "loric",
 ];
 
 export function findRole(store, id) {
   const { state, getters } = store;
   return (
     state.roles.get(id) ||
-    state.fabled.get(id) ||
+    state.otherNpcs.get(id) ||
     getters.rolesJSONbyId.get(id) ||
-    state.otherTravelers.get(id) ||
+    state.otherTravellers.get(id) ||
     null
   );
 }

@@ -6,11 +6,13 @@
       :class="[
         {
           dead: player.isDead,
-          marked: session.markedPlayer === index,
+          marked: isMarked && !isMarkHidden,
           'no-vote': player.isVoteless,
           you: session.sessionId && player.id && player.id === session.playerId,
           'drop-target': town.target === index,
-          'vote-yes': session.votes[index],
+          'vote-yes': session.votes[index] && !isVoteHidden,
+          'vote-twice': session.votes[index] > 1 && !isVoteHidden,
+          'vote-hidden': isVoteHidden,
           'vote-lock': voteLocked,
         },
         finaleClass,
@@ -31,18 +33,18 @@
         class="night-order first"
       >
         <em>{{ nightOrder.get(player).first }}</em>
-        <span v-if="player.role.firstNightReminder">{{
-          player.role.firstNightReminder
-        }}</span>
+        <span v-if="player.role.firstNightReminder">
+          <NightText :text="player.role.firstNightReminder" />
+        </span>
       </div>
       <div
         v-if="showNightOrder && nightOrder.get(player).other"
         class="night-order other"
       >
         <em>{{ nightOrder.get(player).other }}</em>
-        <span v-if="player.role.otherNightReminder">{{
-          player.role.otherNightReminder
-        }}</span>
+        <span v-if="player.role.otherNightReminder">
+          <NightText :text="player.role.otherNightReminder" />
+        </span>
       </div>
 
       <Token
@@ -69,11 +71,18 @@
           @click="vote()"
         />
         <font-awesome-icon
+          icon="hand-paper"
+          class="vote second"
+          title="Both hands UP"
+          @click="vote()"
+        />
+        <font-awesome-icon
           icon="times"
           class="vote"
           title="Hand DOWN"
           @click="vote()"
         />
+        <font-awesome-icon icon="question" class="vote" />
         <font-awesome-icon
           icon="times-circle"
           class="cancel"
@@ -105,7 +114,11 @@
         v-if="player.id && session.sessionId"
         icon="chair"
         class="seat"
-        :class="{ highlight: session.isRolesDistributed }"
+        :class="{
+          highlight: session.isRolesDistributed,
+          away: !player.connected,
+        }"
+        :title="player.connected ? 'Seat taken' : 'Lost connection'"
       />
 
       <!-- Ghost vote icon -->
@@ -116,6 +129,30 @@
         title="Ghost vote"
         @click="updatePlayer('isVoteless', true)"
       />
+
+      <!-- Two votes icon -->
+      <font-awesome-icon
+        v-if="player.hasTwoVotes"
+        icon="hands"
+        class="two-votes"
+        title="Two votes"
+        @click="updatePlayer('hasTwoVotes', false)"
+      />
+
+      <!-- Raised hand -->
+      <transition name="wave">
+        <button
+          v-if="player.handRaised && !session.nomination"
+          type="button"
+          class="raised"
+          :class="{ mine: canEditSelf }"
+          title="Hand raised"
+          aria-label="Hand raised"
+          @click="raiseHand(false)"
+        >
+          <font-awesome-icon icon="hand" />
+        </button>
+      </transition>
 
       <!-- On block icon -->
       <div class="marked">
@@ -160,6 +197,13 @@
             <template v-if="canEditSelf">
               <li @click="editName">
                 <font-awesome-icon icon="user-pen" />Name and pronouns
+              </li>
+              <li
+                v-if="isOwnSeat && !session.nomination"
+                @click="raiseHand(!player.handRaised)"
+              >
+                <font-awesome-icon icon="hand" />
+                {{ player.handRaised ? "Lower your hand" : "Raise your hand" }}
               </li>
               <li class="separator"></li>
             </template>
@@ -209,7 +253,15 @@
               </li>
               <li class="separator"></li>
               <li v-if="!session.nomination" @click="nominatePlayer()">
-                <font-awesome-icon icon="hand-point-right" />Nominate
+                <font-awesome-icon icon="hand-point-right" />
+                {{ isNominating ? "Cancel the nomination" : "Nominate" }}
+              </li>
+              <li
+                v-if="session.isTwoVotesEnabled"
+                @click="updatePlayer('hasTwoVotes', !player.hasTwoVotes, true)"
+              >
+                <font-awesome-icon icon="hands" />
+                {{ player.hasTwoVotes ? "Give one vote" : "Give two votes" }}
               </li>
               <li v-if="isMarked" @click="setMarked(false)">
                 <font-awesome-icon icon="eraser" />Remove the execution mark
@@ -268,6 +320,7 @@ import { ui } from "../ui.js";
 import { deliver } from "../messages.js";
 import { seatName } from "../seats.js";
 import { town } from "../layout.js";
+import { isVoteSecret, nextVote } from "../votes.js";
 import { isUnaware } from "../characters.js";
 import { changedSide, overrideFor, sideOf } from "../alignment.js";
 
@@ -277,6 +330,7 @@ const MENU_PAD = 8;
 const MENU_GAP = 12;
 import CloseButton from "./CloseButton.vue";
 import NameEditor from "./NameEditor.vue";
+import NightText from "./NightText.js";
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
@@ -284,6 +338,7 @@ export default {
   components: {
     CloseButton,
     NameEditor,
+    NightText,
     Token,
   },
   props: {
@@ -291,6 +346,7 @@ export default {
       type: Object,
       required: true,
     },
+    isNominating: Boolean,
   },
   emits: ["trigger"],
   computed: {
@@ -322,6 +378,12 @@ export default {
     },
     isMarked() {
       return this.session.markedPlayer === this.index;
+    },
+    isMarkHidden() {
+      return this.session.isSpectator && !this.session.isVoteWatchingAllowed;
+    },
+    isVoteHidden() {
+      return isVoteSecret(this.session) && !this.isOwnSeat;
     },
     isOwnSeat() {
       return !!this.player.id && this.player.id === this.session.playerId;
@@ -532,6 +594,15 @@ export default {
         value: overrideFor(this.player, side),
       });
     },
+    raiseHand(value) {
+      this.isMenuOpen = false;
+      if (!this.canEditSelf) return;
+      this.$store.commit("players/update", {
+        player: this.player,
+        property: "handRaised",
+        value,
+      });
+    },
     addReminder() {
       this.isMenuOpen = false;
       this.$emit("trigger", ["openReminderModal"]);
@@ -584,7 +655,7 @@ export default {
       if (!this.voteLocked) return;
       this.$store.commit("session/voteSync", [
         this.index,
-        !this.session.votes[this.index],
+        nextVote(this.session.votes[this.index], this.player),
       ]);
     },
   },
@@ -641,7 +712,7 @@ export default {
 
     &:before {
       content: " ";
-      background: url("../assets/shroud.png") center -10px no-repeat;
+      background: url("../assets/shroud.webp") center -10px no-repeat;
       background-size: auto 110%;
       position: absolute;
       margin-left: -50%;
@@ -657,7 +728,8 @@ export default {
     }
 
     #townsquare.spectator &,
-    #townsquare:not(.banners) & {
+    #townsquare:not(.banners) &,
+    #app.night & {
       pointer-events: none;
     }
 
@@ -685,7 +757,7 @@ export default {
   .life {
     border-radius: 50%;
     width: 100%;
-    background: url("../assets/life.png") center center;
+    background: url("../assets/life.webp") center center;
     background-size: 100%;
     border: 3px solid black;
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
@@ -710,7 +782,7 @@ export default {
     }
 
     .life {
-      background-image: url("../assets/death.png");
+      background-image: url("../assets/death.webp");
 
       &:after {
         content: " ";
@@ -718,7 +790,7 @@ export default {
         left: 0;
         top: 0;
         width: 100%;
-        background: url("../assets/vote.png") center center no-repeat;
+        background: url("../assets/vote.webp") center center no-repeat;
         background-size: 50%;
         height: 100%;
         pointer-events: none;
@@ -726,7 +798,7 @@ export default {
     }
   }
 
-  &.traveler .life {
+  &.traveller .life {
     filter: grayscale(100%);
   }
 }
@@ -741,13 +813,13 @@ export default {
     transform: perspective(400px) rotateY(0deg);
   }
 
-  &.traveler:not(.dead) .token {
+  &.traveller:not(.dead) .token {
     transform: perspective(400px) scale(0.8);
     pointer-events: none;
     transition-delay: 0s;
   }
 
-  &.traveler.dead .token {
+  &.traveller.dead .token {
     transition-delay: 0s;
   }
 }
@@ -822,14 +894,32 @@ export default {
 // you voted yes | a locked vote yes | a locked vote no
 #townsquare.vote .player.you.vote-yes .overlay svg.vote.fa-hand,
 #townsquare.vote .player.vote-lock.vote-yes .overlay svg.vote.fa-hand,
-#townsquare.vote .player.vote-lock:not(.vote-yes) .overlay svg.vote.fa-xmark {
+#townsquare.vote
+  .player.vote-lock:not(.vote-yes, .vote-hidden)
+  .overlay
+  svg.vote.fa-xmark,
+#townsquare.vote .player.vote-lock.vote-hidden .overlay svg.vote.fa-question {
   opacity: 1;
   transform: scale(1);
+}
+
+// two votes from one player
+.player:not(.vote-twice) .overlay svg.vote.second {
+  display: none;
+}
+#townsquare.vote .player.vote-twice .overlay svg.vote.fa-hand {
+  transform: translateX(-34%) scale(0.8);
+  &.second {
+    transform: translateX(34%) scale(0.8);
+  }
 }
 
 // a locked vote can be clicked on by the ST
 #townsquare.vote:not(.spectator) .player.vote-lock .overlay svg.vote {
   pointer-events: all;
+  &.fa-question {
+    pointer-events: none;
+  }
 }
 
 li.from:not(.nominate) .player .overlay svg.cancel {
@@ -865,6 +955,83 @@ li.move:not(.from) .player .overlay svg.move {
   right: 2px;
 }
 
+/****** Two votes icon ********/
+.player .two-votes {
+  position: absolute;
+  top: 2%;
+  right: 0;
+  width: 22%;
+  height: auto;
+  color: #fff;
+  cursor: pointer;
+  filter: drop-shadow(0 0 3px black);
+  transition: opacity 250ms;
+  z-index: 3;
+
+  #townsquare.public & {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/****** Raised hand ********/
+.player .raised {
+  position: absolute;
+  top: -14%;
+  left: 50%;
+  width: clamp(26px, calc(var(--token) * 0.36), 48px);
+  aspect-ratio: 1;
+  margin-left: calc(clamp(26px, calc(var(--token) * 0.36), 48px) / -2);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(14px, calc(var(--token) * 0.2), 26px);
+  color: white;
+  background: var(--danger);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px black,
+    0 2px 8px rgba(0, 0, 0, 0.7);
+  cursor: default;
+  z-index: 4;
+  &.mine {
+    cursor: pointer;
+  }
+  svg {
+    transform-origin: 50% 90%;
+    animation: wave 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15%,
+  45% {
+    transform: rotate(16deg);
+  }
+  30% {
+    transform: rotate(-16deg);
+  }
+}
+
+.wave-enter-active,
+.wave-leave-active {
+  transition:
+    opacity 200ms,
+    scale 200ms;
+}
+.wave-enter-from,
+.wave-leave-to {
+  opacity: 0;
+  scale: 0.3;
+}
+
 /****** Session seat glow *****/
 @mixin glow($name, $color) {
   @keyframes #{$name}-glow {
@@ -890,7 +1057,7 @@ li.move:not(.from) .player .overlay svg.move {
 @include glow("outsider", $outsider);
 @include glow("demon", $demon);
 @include glow("minion", $minion);
-@include glow("traveler", $traveler);
+@include glow("traveller", $traveller);
 
 .player.you .token {
   animation: townsfolk-glow 5s ease-in-out infinite;
@@ -962,6 +1129,10 @@ li.move:not(.from) .player .overlay svg.move {
 
 .player.you .seat {
   --seat-colour: #6ea8ff;
+}
+
+.player .seat.away {
+  --seat-colour: #ff5a52;
 }
 
 /***** Player name *****/

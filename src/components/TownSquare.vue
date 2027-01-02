@@ -19,6 +19,7 @@
           v-for="(player, index) in players"
           :key="index"
           :player="player"
+          :is-nominating="nominate === index"
           :style="seatStyle(index)"
           :class="{
             'tip-left': index <= players.length / 2,
@@ -73,17 +74,21 @@
     </div>
 
     <div
-      v-if="fabled.length"
-      ref="fabled"
-      class="fabled"
-      :class="{ closed: !isFabledOpen }"
+      v-if="npcs.length"
+      ref="npcs"
+      class="npcs"
+      :class="{ closed: !isNpcsOpen, low: isUpright }"
+      :style="{
+        '--npc': `${npcSize}px`,
+        maxWidth: isUpright && boxes.bluffs && `${npcRoom}px`,
+      }"
     >
       <h3>
-        <span>Fabled</span>
+        <span>{{ npcTitle }}</span>
         <button
           class="bare fold-button"
           aria-label="Fold"
-          @click.stop="toggleFabled"
+          @click.stop="toggleNpcs"
         >
           <font-awesome-icon icon="minus" class="fold" />
           <font-awesome-icon icon="plus" class="unfold" />
@@ -91,27 +96,27 @@
       </h3>
       <ul>
         <li
-          v-for="(role, index) in fabled"
+          v-for="(role, index) in npcs"
           :key="index"
-          @click="removeFabled(index)"
+          @click="removeNpc(index)"
         >
           <div
             v-if="showNightOrder && nightOrder.get(role).first"
             class="night-order first"
           >
             <em>{{ nightOrder.get(role).first }}</em>
-            <span v-if="role.firstNightReminder">{{
-              role.firstNightReminder
-            }}</span>
+            <span v-if="role.firstNightReminder">
+              <NightText :text="role.firstNightReminder" />
+            </span>
           </div>
           <div
             v-if="showNightOrder && nightOrder.get(role).other"
             class="night-order other"
           >
             <em>{{ nightOrder.get(role).other }}</em>
-            <span v-if="role.otherNightReminder">{{
-              role.otherNightReminder
-            }}</span>
+            <span v-if="role.otherNightReminder">
+              <NightText :text="role.otherNightReminder" />
+            </span>
           </div>
           <Token :role="role"></Token>
         </li>
@@ -127,7 +132,9 @@
 import { askConfirm, ui } from "../ui.js";
 import { mapGetters, mapState } from "vuex";
 import { arrange, pileCorners, town } from "../layout.js";
+import { seatName } from "../seats.js";
 import Player from "./Player.vue";
+import NightText from "./NightText.js";
 import ReminderLayer from "./ReminderLayer.vue";
 import Token from "./Token.vue";
 import ReminderModal from "./modals/ReminderModal.vue";
@@ -135,6 +142,7 @@ import RoleModal from "./modals/RoleModal.vue";
 
 export default {
   components: {
+    NightText,
     Player,
     ReminderLayer,
     Token,
@@ -144,21 +152,51 @@ export default {
   computed: {
     ...mapGetters({ nightOrder: "players/nightOrder" }),
     ...mapGetters(["showNightOrder"]),
-    ...mapState(["grimoire", "roles", "session"]),
-    ...mapState("players", ["players", "bluffs", "fabled"]),
+    ...mapState(["grimoire", "roles", "session", "bluffs", "npcs"]),
+    ...mapState("players", ["players"]),
+    npcTitle() {
+      const isIn = (team) => this.npcs.some((npc) => npc.team === team);
+      return [isIn("fabled") && "Fabled", isIn("loric") && "Loric"]
+        .filter(Boolean)
+        .join(" & ");
+    },
+    isUpright() {
+      return town.height > town.width;
+    },
+    npcRoom() {
+      const { bluffs } = this.boxes;
+      return town.width - (bluffs ? bluffs.right + 18 : 20);
+    },
+    npcSize() {
+      const { width, height } = town;
+      const { bluffs } = this.boxes;
+      const usual = Math.min(width, height) * 0.14;
+      let room;
+      if (this.isUpright) {
+        room = this.npcRoom - 8;
+      } else if (width / height <= 11 / 7) {
+        const nearby = this.layout.seats.filter(
+          ({ left }) => left < usual + 30,
+        );
+        const tops = nearby.map(({ top }) => top);
+        room = Math.min(bluffs ? bluffs.top : height, ...tops) - 78;
+      } else {
+        const nearby = this.layout.seats.filter(({ top }) => top < usual + 60);
+        room = Math.min(width / 2, ...nearby.map(({ left }) => left)) - 40;
+      }
+      const size = room / this.npcs.length;
+      return Math.floor(Math.min(usual, Math.max(size, 30)));
+    },
     layout() {
       const { width, height, votePanel } = town;
-      const { bluffs } = this.boxes;
-      const narrow = width < 700;
+      const { bluffs, npcs } = this.boxes;
+      const low = this.isUpright ? [bluffs, npcs].filter(Boolean) : [];
       return arrange({
         width,
         height,
         count: this.players.length,
         zoom: this.grimoire.zoom,
-        bottom: Math.max(
-          votePanel,
-          narrow && bluffs ? height - bluffs.top + 8 : 0,
-        ),
+        bottom: Math.max(votePanel, ...low.map(({ top }) => height - top + 8)),
         left: bluffs ? bluffs.right : 0,
       });
     },
@@ -180,7 +218,7 @@ export default {
       move: -1,
       nominate: -1,
       isBluffsOpen: true,
-      isFabledOpen: true,
+      isNpcsOpen: true,
     };
   },
   watch: {
@@ -191,7 +229,7 @@ export default {
       },
     },
     "players.length": { flush: "post", handler: "observe" },
-    "fabled.length": { flush: "post", handler: "observe" },
+    "npcs.length": { flush: "post", handler: "observe" },
   },
   mounted() {
     this.observer = new ResizeObserver(this.measure);
@@ -202,15 +240,15 @@ export default {
   },
   methods: {
     observe() {
-      const { square, bluffs, fabled } = this.$refs;
+      const { square, bluffs, npcs } = this.$refs;
       this.observer.disconnect();
-      [square, bluffs, fabled, document.querySelector(".status-bar")]
+      [square, bluffs, npcs, document.querySelector(".status-bar")]
         .filter(Boolean)
         .forEach((element) => this.observer.observe(element));
       this.measure();
     },
     measure() {
-      const { square, bluffs, fabled } = this.$refs;
+      const { square, bluffs, npcs } = this.$refs;
       if (!square) return;
       const boxOf = (element) =>
         element && {
@@ -226,7 +264,7 @@ export default {
       town.height = square.offsetHeight;
       this.boxes = {
         bluffs: boxOf(bluffs),
-        fabled: boxOf(fabled),
+        npcs: boxOf(npcs),
         bar: box && {
           left: box.left - origin.left,
           top: box.top - origin.top,
@@ -251,12 +289,12 @@ export default {
     toggleBluffs() {
       this.isBluffsOpen = !this.isBluffsOpen;
     },
-    toggleFabled() {
-      this.isFabledOpen = !this.isFabledOpen;
+    toggleNpcs() {
+      this.isNpcsOpen = !this.isNpcsOpen;
     },
-    removeFabled(index) {
+    removeNpc(index) {
       if (this.session.isSpectator) return;
-      this.$store.commit("players/setFabled", { index });
+      this.$store.commit("setNpcs", { index });
     },
     handleTrigger(playerIndex, [method, params]) {
       if (typeof this[method] === "function") {
@@ -277,7 +315,11 @@ export default {
     },
     openRoleModal(playerIndex) {
       const player = this.players[playerIndex];
-      if (this.session.isSpectator && player && player.role.team === "traveler")
+      if (
+        this.session.isSpectator &&
+        player &&
+        player.role.team === "traveller"
+      )
         return;
       this.selectedPlayer = playerIndex;
       this.$store.commit("toggleModal", "role");
@@ -285,10 +327,13 @@ export default {
     async removePlayer(playerIndex) {
       if (this.session.isSpectator || this.session.lockedVote) return;
       if (
-        await askConfirm(`Remove ${this.players[playerIndex].name}?`, {
-          confirm: "Remove",
-          danger: true,
-        })
+        await askConfirm(
+          `Remove ${seatName(this.players[playerIndex], playerIndex)}?`,
+          {
+            confirm: "Remove",
+            danger: true,
+          },
+        )
       ) {
         const { nomination } = this.session;
         if (nomination) {
@@ -369,10 +414,9 @@ export default {
     nominatePlayer(from, to) {
       if (this.session.isSpectator || this.session.lockedVote) return;
       if (to === undefined) {
+        const isCancelled = from === this.nominate;
         this.cancel();
-        if (from !== this.nominate) {
-          this.nominate = from;
-        }
+        if (!isCancelled) this.nominate = from;
       } else {
         const nomination = [this.nominate, this.players.indexOf(to)];
         this.$store.commit("session/nomination", { nomination });
@@ -454,16 +498,41 @@ export default {
   }
 }
 
-/***** Demon bluffs / Fabled *******/
+/***** Demon bluffs / NPCs *******/
 #townsquare > .bluffs,
-#townsquare > .fabled {
+#townsquare > .npcs {
   pointer-events: auto;
   position: absolute;
   &.bluffs {
     bottom: 10px;
   }
-  &.fabled {
+  &.npcs {
     top: 10px;
+    --token: var(--npc);
+    ul li {
+      width: var(--npc);
+      height: var(--npc);
+    }
+    &.low {
+      top: auto;
+      bottom: 10px;
+      left: auto;
+      right: 10px;
+      transform-origin: bottom right;
+      h3 {
+        margin: 5px 8px 0;
+      }
+      h3 span {
+        font-size: clamp(10px, calc(12vw - 32.6px), 0.72em);
+        white-space: nowrap;
+      }
+      ul {
+        flex-wrap: wrap;
+        li {
+          margin: 0;
+        }
+      }
+    }
   }
   left: 10px;
   background: rgba(0, 0, 0, 0.5);
@@ -495,7 +564,7 @@ export default {
       flex-grow: 1;
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: nowrap;
+      line-height: 1.1;
     }
     .fold-button {
       margin: -8px -4px -8px 4px;
@@ -542,11 +611,11 @@ export default {
   transform: scale(0.1);
 }
 
-.fabled ul li .token:before {
+.npcs ul li .token:before {
   content: " ";
   opacity: 0;
   transition: opacity 250ms;
-  background-image: url("../assets/icons/x.png");
+  background-image: url("../assets/x.webp");
   z-index: 2;
 }
 
@@ -676,8 +745,8 @@ export default {
     opacity: 1;
   }
 
-  // adjustment for fabled
-  .fabled &.first {
+  // adjustment for npcs
+  .npcs &.first {
     span {
       right: auto;
       left: 40px;
@@ -693,7 +762,7 @@ export default {
   }
 }
 
-#townsquare:not(.spectator) .fabled ul li:hover .token:before {
+#townsquare:not(.spectator) .npcs ul li:hover .token:before {
   opacity: 1;
 }
 </style>

@@ -556,11 +556,14 @@ export default {
   &.demon {
     --glow: #{$demon};
   }
-  &.traveler {
-    --glow: #{$traveler};
+  &.traveller {
+    --glow: #{$traveller};
   }
   &.fabled {
     --glow: #{$fabled};
+  }
+  &.loric {
+    --glow: #{$loric};
   }
   &.turned-good {
     --glow: #{$townsfolk};

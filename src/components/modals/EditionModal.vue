@@ -22,7 +22,7 @@
           :style="{
             backgroundImage: `url(${$editionUrl(edition.id)})`,
           }"
-          @click="setEdition(edition)"
+          @click="loadOfficial(edition)"
         >
           {{ edition.name }}
         </li>
@@ -70,7 +70,7 @@
           </li>
           <li>
             <a
-              href="https://github.com/bra1n/townsquare#custom-characters"
+              href="https://github.com/artoftheblue/townsquare#custom-character-support"
               target="_blank"
             >
               <font-awesome-icon icon="book" />Custom character guide
@@ -101,9 +101,24 @@
 <script>
 import { askText, tell } from "../../ui.js";
 import editionJSON from "../../editions";
+import customsJSON from "../../customs";
 import scriptsJSON from "../../scripts";
-import { mapMutations, mapState } from "vuex";
+import { mapGetters, mapMutations, mapState } from "vuex";
 import Modal from "./Modal.vue";
+
+const baseName = ({ name }) => name.replace(/ v?[\d.]+$/, "");
+
+const known = scriptsJSON.map(baseName);
+const fromCustoms = (group, list) =>
+  list
+    .map(([meta, ...roles]) => ({ ...meta, group, roles }))
+    .filter((script) => !known.includes(baseName(script)));
+
+const scripts = [
+  ...scriptsJSON,
+  ...fromCustoms("More scripts", customsJSON.standard),
+  ...fromCustoms("Teensyville", customsJSON.teensyville),
+];
 
 export default {
   components: {
@@ -116,12 +131,13 @@ export default {
     };
   },
   computed: {
+    ...mapGetters(["clean"]),
     ...mapState(["modals", "edition"]),
     groups() {
-      const titles = [...new Set(scriptsJSON.map(({ group }) => group))];
+      const titles = [...new Set(scripts.map(({ group }) => group))];
       return titles.map((title) => ({
         title,
-        scripts: scriptsJSON.filter(({ group }) => group === title),
+        scripts: scripts.filter(({ group }) => group === title),
       }));
     },
   },
@@ -170,8 +186,12 @@ export default {
         tell("Could not read the custom script", { message: e.message });
       }
     },
-    loadScript({ name, author, roles }) {
-      this.parseRoles([{ id: "_meta", name, author }, ...roles]);
+    loadOfficial(edition) {
+      this.$store.commit("setNpcs");
+      this.$store.commit("setEdition", edition);
+    },
+    loadScript({ roles, ...meta }) {
+      this.parseRoles([{ ...meta, group: undefined, id: "_meta" }, ...roles]);
     },
     parseRoles(roles) {
       if (!roles || !roles.length) return;
@@ -181,26 +201,20 @@ export default {
       const metaIndex = roles.findIndex(({ id }) => id === "_meta");
       let meta = {};
       if (metaIndex > -1) {
-        meta = roles.splice(metaIndex, 1).pop();
+        meta = { ...roles.splice(metaIndex, 1).pop() };
       }
+      ["firstNight", "otherNight"].forEach((night) => {
+        if (meta[night]) meta[night] = meta[night].map(this.clean);
+      });
+      this.$store.commit("setNpcs");
       this.$store.commit("setCustomRoles", roles);
       this.$store.commit(
         "setEdition",
         Object.assign({}, meta, { id: "custom" }),
       );
-      // check for fabled and set those too, if present
-      if (roles.some((role) => this.$store.state.fabled.has(role.id || role))) {
-        const fabled = [];
-        roles.forEach((role) => {
-          if (this.$store.state.fabled.has(role.id || role)) {
-            fabled.push(this.$store.state.fabled.get(role.id || role));
-          }
-        });
-        this.$store.commit("players/setFabled", { fabled });
-      }
       this.isCustom = false;
     },
-    ...mapMutations(["toggleModal", "setEdition"]),
+    ...mapMutations(["toggleModal"]),
   },
 };
 </script>

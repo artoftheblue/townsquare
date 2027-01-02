@@ -1,10 +1,10 @@
 <template>
   <Modal
-    v-if="modals.roles && nonTravelers >= 5"
+    v-if="modals.roles && nonTravellers >= 5"
     class="roles"
     @close="toggleModal('roles')"
   >
-    <h3>Select the characters for {{ nonTravelers }} players:</h3>
+    <h3>Select the characters for {{ nonTravellers }} players:</h3>
     <ul v-for="(teamRoles, team) in roleSelection" :key="team" class="tokens">
       <li class="count" :class="[team]">
         {{ teamRoles.reduce((a, { selected }) => a + selected, 0) }} /
@@ -44,7 +44,7 @@
       <div
         class="button"
         :class="{
-          disabled: selectedRoles > nonTravelers || !selectedRoles,
+          disabled: selectedRoles > nonTravellers || !selectedRoles,
         }"
         @click="assignRoles"
       >
@@ -86,7 +86,7 @@ export default {
   },
   computed: {
     counts() {
-      return countsOf(this.nonTravelers, this.session.counts);
+      return countsOf(this.nonTravellers, this.session.counts);
     },
     selectedRoles: function () {
       return Object.values(this.roleSelection)
@@ -100,7 +100,7 @@ export default {
     },
     ...mapState(["roles", "modals", "session"]),
     ...mapState("players", ["players"]),
-    ...mapGetters({ nonTravelers: "players/nonTravelers" }),
+    ...mapGetters({ nonTravellers: "players/nonTravellers" }),
   },
   methods: {
     countLabel,
@@ -113,8 +113,8 @@ export default {
         this.roleSelection[role.team].push(role);
         role.selected = 0;
       });
-      delete this.roleSelection["traveler"];
-      const usual = usualCounts(this.nonTravelers);
+      delete this.roleSelection["traveller"];
+      const usual = usualCounts(this.nonTravellers);
       TEAMS.forEach((team) => {
         const count = likelyCount(this.counts[team], usual[team]);
         for (let x = 0; x < count; x++) {
@@ -130,7 +130,7 @@ export default {
       });
     },
     assignRoles() {
-      if (this.selectedRoles <= this.nonTravelers && this.selectedRoles) {
+      if (this.selectedRoles <= this.nonTravellers && this.selectedRoles) {
         // generate list of selected roles and randomize it
         const roles = Object.values(this.roleSelection)
           .map((roles) =>
@@ -144,7 +144,7 @@ export default {
           .sort((a, b) => a[0] - b[0])
           .map((a) => a[1]);
         this.players.forEach((player) => {
-          if (player.role.team !== "traveler" && roles.length) {
+          if (player.role.team !== "traveller" && roles.length) {
             const value = roles.pop();
             this.$store.commit("players/update", {
               player,
@@ -219,10 +219,10 @@ ul.tokens {
         0 0 10px $demon,
         0 0 10px $demon;
     }
-    &.traveler {
+    &.traveller {
       box-shadow:
-        0 0 10px $traveler,
-        0 0 10px $traveler;
+        0 0 10px $traveller,
+        0 0 10px $traveller;
     }
     &:hover {
       transform: scale(1.2);

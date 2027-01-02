@@ -1,3 +1,4 @@
+import { needsIdentity } from "../identity.js";
 import { packNotes, unpackNotes } from "./notes.js";
 import { partySession } from "./relay.js";
 import { isNightPhase } from "../phase.js";
@@ -51,10 +52,9 @@ export default (store) => {
   if (localStorage.getItem("zoom")) {
     store.commit("setZoom", parseFloat(localStorage.getItem("zoom")));
   }
-  if (localStorage.getItem("isGrimoire")) {
-    store.commit("toggleGrimoire", false);
-    updatePagetitle(false);
-  }
+  const isPublic = localStorage.getItem("isGrimoire") === "0";
+  store.commit("toggleGrimoire", isPublic);
+  updatePagetitle(isPublic);
   if (localStorage.roles !== undefined) {
     store.commit("setCustomRoles", JSON.parse(localStorage.roles));
     store.commit("setEdition", { id: "custom" });
@@ -65,35 +65,38 @@ export default (store) => {
   }
   if (localStorage.bluffs !== undefined) {
     JSON.parse(localStorage.bluffs).forEach((role, index) => {
-      store.commit("players/setBluff", {
+      store.commit("setBluff", {
         index,
         role: store.state.roles.get(role) || {},
       });
     });
   }
-  if (localStorage.fabled !== undefined) {
-    store.commit("players/setFabled", {
-      fabled: JSON.parse(localStorage.fabled).map(
-        (fabled) => store.state.fabled.get(fabled.id) || fabled,
+  const npcs = localStorage.npcs ?? localStorage.fabled;
+  if (npcs !== undefined) {
+    store.commit("setNpcs", {
+      npcs: JSON.parse(npcs).map(
+        (npc) => store.state.otherNpcs.get(npc.id) || npc,
       ),
     });
   }
+  if (localStorage.getItem("phase")) {
+    const phase = Number(localStorage.getItem("phase")) || 0;
+    store.commit("session/setPhase", phase);
+    if (phase > 0) store.commit("toggleNight", isNightPhase(phase));
+  }
   if (localStorage.players) {
+    const isOutdated = needsIdentity(localStorage);
     store.commit(
       "players/set",
       JSON.parse(localStorage.players).map((player) => ({
         ...player,
+        id: isOutdated ? "" : player.id,
         role:
           store.state.roles.get(player.role) ||
           store.getters.rolesJSONbyId.get(player.role) ||
           {},
       })),
     );
-  }
-  if (localStorage.getItem("phase")) {
-    const phase = Number(localStorage.getItem("phase")) || 0;
-    store.commit("session/setPhase", phase);
-    if (phase > 0) store.commit("toggleNight", isNightPhase(phase));
   }
   if (localStorage.getItem("counts")) {
     try {
@@ -131,6 +134,12 @@ export default (store) => {
   if (localStorage.getItem("playerId")) {
     store.commit("session/setPlayerId", localStorage.getItem("playerId"));
   }
+  if (localStorage.getItem("playerSecret")) {
+    store.commit(
+      "session/setPlayerSecret",
+      localStorage.getItem("playerSecret"),
+    );
+  }
   if (localStorage.getItem("session")) {
     const [spectator] = JSON.parse(localStorage.getItem("session"));
     store.commit("session/setSpectator", spectator);
@@ -161,11 +170,7 @@ export default (store) => {
   store.subscribe(({ type, payload }, state) => {
     switch (type) {
       case "toggleGrimoire":
-        if (!state.grimoire.isPublic) {
-          localStorage.setItem("isGrimoire", 1);
-        } else {
-          localStorage.removeItem("isGrimoire");
-        }
+        localStorage.setItem("isGrimoire", state.grimoire.isPublic ? 0 : 1);
         updatePagetitle(state.grimoire.isPublic);
         break;
       case "setBackground":
@@ -215,27 +220,37 @@ export default (store) => {
         if (state.edition.isOfficial) {
           localStorage.removeItem("roles");
         }
+        localStorage.setItem(
+          "npcs",
+          JSON.stringify(
+            state.npcs.map((npc) => (npc.isCustom ? npc : { id: npc.id })),
+          ),
+        );
         break;
       case "setCustomRoles":
         if (!payload.length) {
           localStorage.removeItem("roles");
         } else {
           localStorage.setItem("roles", JSON.stringify(payload));
+          localStorage.setItem(
+            "npcs",
+            JSON.stringify(
+              state.npcs.map((npc) => (npc.isCustom ? npc : { id: npc.id })),
+            ),
+          );
         }
         break;
-      case "players/setBluff":
+      case "setBluff":
         localStorage.setItem(
           "bluffs",
-          JSON.stringify(state.players.bluffs.map(({ id }) => id)),
+          JSON.stringify(state.bluffs.map(({ id }) => id)),
         );
         break;
-      case "players/setFabled":
+      case "setNpcs":
         localStorage.setItem(
-          "fabled",
+          "npcs",
           JSON.stringify(
-            state.players.fabled.map((fabled) =>
-              fabled.isCustom ? fabled : { id: fabled.id },
-            ),
+            state.npcs.map((npc) => (npc.isCustom ? npc : { id: npc.id })),
           ),
         );
         break;
@@ -324,6 +339,13 @@ export default (store) => {
           localStorage.setItem("playerId", payload);
         } else {
           localStorage.removeItem("playerId");
+        }
+        break;
+      case "session/setPlayerSecret":
+        if (payload) {
+          localStorage.setItem("playerSecret", payload);
+        } else {
+          localStorage.removeItem("playerSecret");
         }
         break;
     }

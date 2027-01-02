@@ -253,6 +253,41 @@
                 <font-awesome-icon class="lead" icon="shuffle" />
                 <span class="text">Shuffle the seats</span>
               </button>
+              <button
+                class="item"
+                :disabled="!players.some(({ handRaised }) => handRaised)"
+                @click="lowerHands"
+              >
+                <font-awesome-icon class="lead" icon="hand" />
+                <span class="text">Lower all hands</span>
+              </button>
+              <hr />
+              <button
+                class="item"
+                role="switch"
+                :aria-checked="!session.isVoteWatchingAllowed"
+                @click="toggleSecretVote"
+              >
+                <font-awesome-icon class="lead" icon="user-secret" />
+                <span class="text">Secret vote</span>
+                <span
+                  class="switch"
+                  :class="{ on: !session.isVoteWatchingAllowed }"
+                />
+              </button>
+              <button
+                class="item"
+                role="switch"
+                :aria-checked="session.isTwoVotesEnabled"
+                @click="toggleTwoVotes"
+              >
+                <font-awesome-icon class="lead" icon="hands" />
+                <span class="text">Voting twice</span>
+                <span
+                  class="switch"
+                  :class="{ on: session.isTwoVotesEnabled }"
+                />
+              </button>
               <hr />
               <button
                 class="item danger"
@@ -291,9 +326,9 @@
                 <span class="text">Send characters to everyone</span>
                 <kbd>D</kbd>
               </button>
-              <button class="item" @click="openModal('fabled')">
+              <button class="item" @click="openModal('npc')">
                 <font-awesome-icon class="lead" icon="dragon" />
-                <span class="text">Add Fabled</span>
+                <span class="text">Add Fabled or Loric</span>
                 <kbd>F</kbd>
               </button>
               <hr />
@@ -656,6 +691,27 @@ export default {
       if (this.session.isSpectator) return;
       this.$store.dispatch("players/randomize");
     },
+    lowerHands() {
+      this.setForAll("handRaised", false);
+    },
+    toggleSecretVote() {
+      this.$store.commit(
+        "session/setVoteWatchingAllowed",
+        !this.session.isVoteWatchingAllowed,
+      );
+    },
+    toggleTwoVotes() {
+      const isOn = !this.session.isTwoVotesEnabled;
+      this.$store.commit("session/setTwoVotesEnabled", isOn);
+      if (!isOn) this.setForAll("hasTwoVotes", false);
+    },
+    setForAll(property, value) {
+      this.players
+        .filter((player) => player[property] !== value)
+        .forEach((player) =>
+          this.$store.commit("players/update", { player, property, value }),
+        );
+    },
     async clearPlayers() {
       if (this.session.isSpectator) return;
       const remove = await askConfirm("Remove all players?", {
@@ -667,6 +723,7 @@ export default {
         this.$store.commit("session/nomination");
       }
       this.$store.commit("players/clear");
+      this.$store.commit("setBluff");
     },
     async clearRoles() {
       const remove = await askConfirm("Remove all characters?", {

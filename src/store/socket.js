@@ -7,6 +7,7 @@ import { seatName } from "../seats.js";
 import { receiveFinale, stopFinale } from "../finale.js";
 import { changedSide } from "../alignment.js";
 import { isUnaware } from "../characters.js";
+import { needsIdentity, newIdentity } from "../identity.js";
 
 class LiveSession {
   constructor(store) {
@@ -29,6 +30,8 @@ class LiveSession {
     this._isAsking = false;
     this._asks = new Set();
     this._lastAsks = {};
+    this._met = new Set();
+    this._isHosting = false;
     // reconnect to previous session
     if (this._store.state.session.sessionId) {
       this.connect(this._store.state.session.sessionId);
@@ -68,10 +71,11 @@ class LiveSession {
       this._retry(channel);
       return;
     }
+    const { playerId, playerSecret: secret } = this._store.state.session;
     const socket = new WebSocket(
       this._wss +
         (this._isSpectator
-          ? `${channel}/${this._store.state.session.playerId}`
+          ? `${secret ? `${secret}/` : ""}${channel}/${playerId}`
           : `${hostKey()}/${channel}/host`),
     );
     this._socket = socket;
@@ -137,8 +141,7 @@ class LiveSession {
   }
 
   _stepDown() {
-    this._hosted = false;
-    this._hostRejections = 0;
+    this._stopHosting();
     ui.compose = null;
     this._store.commit("session/setSpectator", true);
     this._store.commit("toggleGrimoire", false);
@@ -353,11 +356,15 @@ class LiveSession {
       case "edition":
         this._updateEdition(params);
         break;
-      case "fabled":
-        this._updateFabled(params);
+      case "npcs":
+        this._updateNpcs(params);
         break;
       case "gs":
         this._updateGamestate(params);
+        break;
+      case "clear":
+        if (!this._isSpectator) return;
+        this._store.dispatch("players/clearRoles");
         break;
       case "player":
         this._updatePlayer(params);
@@ -407,6 +414,10 @@ class LiveSession {
         this._store.commit("session/setVoteHistoryAllowed", params);
         this._store.commit("session/clearVoteHistory");
         break;
+      case "isVoteWatchingAllowed":
+        if (!this._isSpectator) return;
+        this._store.commit("session/setVoteWatchingAllowed", params);
+        break;
       case "votingSpeed":
         if (!this._isSpectator) return;
         this._store.commit("session/setVotingSpeed", params);
@@ -427,6 +438,9 @@ class LiveSession {
         break;
       case "bye":
         this._handleBye(params);
+        break;
+      case "handRaised":
+        this._updateHandRaised(params);
         break;
       case "pronouns":
         this._updatePlayerPronouns(params);
@@ -466,22 +480,41 @@ class LiveSession {
 
   /**
    * Connect to a new live session, either as host or spectator.
-   * Set a unique playerId if there isn't one yet.
+   * Set a unique playerId if there isn't one yet (or the previous one is obsolete).
    * @param channel
    */
-  connect(channel) {
-    if (!this._store.state.session.playerId) {
-      this._store.commit(
-        "session/setPlayerId",
-        Math.random().toString(36).substr(2),
-      );
+  async connect(channel) {
+    if (needsIdentity(this._store.state.session)) {
+      const attempt = ++this._attempt;
+      const { id, secret } = await newIdentity();
+      if (attempt !== this._attempt) return;
+      this._store.commit("session/setPlayerId", id);
+      this._store.commit("session/setPlayerSecret", secret);
     }
     this._pings = {};
     this._store.commit("session/setPlayerCount", 0);
     this._store.commit("session/setPing", 0);
     this._store.commit("session/setHostHere", false);
     this._isSpectator = this._store.state.session.isSpectator;
+    if (!this._isSpectator && !this._isHosting) this._startHosting();
     this._open(channel);
+  }
+
+  _startHosting() {
+    this._isHosting = true;
+    this._vacate(this._store.state.session.playerId);
+    const isOngoing = this._hostHeard || sessionStorage.getItem("hosting");
+    this._met = new Set(
+      isOngoing ? this._store.state.players.players.map(({ id }) => id) : [],
+    );
+    sessionStorage.setItem("hosting", 1);
+  }
+
+  _stopHosting() {
+    this._isHosting = false;
+    this._hosted = false;
+    this._hostRejections = 0;
+    sessionStorage.removeItem("hosting");
   }
 
   pause() {
@@ -494,8 +527,7 @@ class LiveSession {
   }
 
   leave() {
-    this._hosted = false;
-    this._hostRejections = 0;
+    this._stopHosting();
     this.disconnect();
   }
 
@@ -530,10 +562,13 @@ class LiveSession {
     this._gamestate = this._store.state.players.players.map((player) => ({
       name: player.name,
       id: player.id,
+      connected: player.connected,
       isDead: player.isDead,
       isVoteless: player.isVoteless,
+      hasTwoVotes: player.hasTwoVotes,
+      handRaised: player.handRaised,
       pronouns: player.pronouns,
-      ...(player.role && player.role.team === "traveler"
+      ...(player.role && player.role.team === "traveller"
         ? { roleId: player.role.id }
         : {}),
     }));
@@ -543,24 +578,24 @@ class LiveSession {
         isLightweight,
       });
     } else {
-      const { session, grimoire } = this._store.state;
-      const { fabled } = this._store.state.players;
+      const { session, grimoire, npcs } = this._store.state;
       this.sendEdition(playerId);
       this._sendDirect(playerId, "gs", {
         gamestate: this._gamestate,
         isNight: grimoire.isNight,
         isVoteHistoryAllowed: session.isVoteHistoryAllowed,
+        isVoteWatchingAllowed: session.isVoteWatchingAllowed,
         nomination: session.nomination,
         votingSpeed: session.votingSpeed,
         lockedVote: session.lockedVote,
         isVoteInProgress: session.isVoteInProgress,
         markedPlayer: session.markedPlayer,
-        fabled: fabled.map((f) => (f.isCustom ? f : { id: f.id })),
         timer: toWire(session.timer),
         phase: session.phase,
         counts: session.counts,
         finale: session.finale,
         game: session.game,
+        npcs: npcs.map((f) => (f.isCustom ? f : { id: f.id })),
         ...(session.nomination ? { votes: session.votes } : {}),
       });
     }
@@ -578,18 +613,19 @@ class LiveSession {
       isLightweight,
       isNight,
       isVoteHistoryAllowed,
+      isVoteWatchingAllowed,
       nomination,
       votingSpeed,
       votes,
       lockedVote,
       isVoteInProgress,
       markedPlayer,
-      fabled,
       timer,
       phase,
       counts,
       finale,
       game,
+      npcs,
     } = data;
     if (game > this._store.state.session.game) this._startNewGame(game);
     const players = this._store.state.players.players;
@@ -609,13 +645,22 @@ class LiveSession {
       const player = players[x];
       const { roleId } = state;
       // update relevant properties
-      ["name", "id", "isDead", "isVoteless", "pronouns"].forEach((property) => {
+      [
+        "name",
+        "id",
+        "connected",
+        "isDead",
+        "isVoteless",
+        "hasTwoVotes",
+        "handRaised",
+        "pronouns",
+      ].forEach((property) => {
         const value = state[property];
         if (player[property] !== value) {
           this._store.commit("players/update", { player, property, value });
         }
       });
-      // roles are special, because of travelers
+      // roles are special, because of travellers
       if (roleId && player.role.id !== roleId) {
         const role =
           this._store.state.roles.get(roleId) ||
@@ -627,7 +672,7 @@ class LiveSession {
             value: role,
           });
         }
-      } else if (!roleId && player.role.team === "traveler") {
+      } else if (!roleId && player.role.team === "traveller") {
         this._store.commit("players/update", {
           player,
           property: "role",
@@ -639,6 +684,10 @@ class LiveSession {
     if (!isLightweight) {
       this._store.commit("toggleNight", !!isNight);
       this._store.commit("session/setVoteHistoryAllowed", isVoteHistoryAllowed);
+      this._store.commit(
+        "session/setVoteWatchingAllowed",
+        isVoteWatchingAllowed !== false,
+      );
       this._store.commit("session/nomination", {
         nomination,
         votes,
@@ -651,10 +700,20 @@ class LiveSession {
       this._store.commit("session/setPhase", phase || 0);
       this._store.commit("session/setCounts", counts);
       receiveFinale(this._store, finale || null);
-      this._store.commit("players/setFabled", {
-        fabled: fabled.map((f) => this._store.state.fabled.get(f.id) || f),
+      this._store.commit("setNpcs", {
+        npcs: (npcs || []).map(
+          (f) => this._store.state.otherNpcs.get(f.id) || f,
+        ),
       });
     }
+  }
+
+  /**
+   * Publish a grimoire clear event. ST only
+   */
+  sendClear() {
+    if (this._isSpectator) return;
+    this._send("clear");
   }
 
   /**
@@ -685,13 +744,15 @@ class LiveSession {
     this._store.commit("setEdition", edition);
     if (roles) {
       this._store.commit("setCustomRoles", roles);
-      if (this._store.state.roles.size !== roles.length) {
-        const missing = [];
-        roles.forEach(({ id }) => {
-          if (!this._store.state.roles.get(id)) {
-            missing.push(id);
-          }
-        });
+      const missing = roles
+        .map(({ id }) => id)
+        .filter(
+          (id) =>
+            id &&
+            !this._store.state.roles.get(id) &&
+            !this._store.state.otherNpcs.get(id),
+        );
+      if (missing.length) {
         tell("Load the custom script first", {
           message: `This session uses characters you don't have: ${missing.join(
             ", ",
@@ -704,26 +765,25 @@ class LiveSession {
   }
 
   /**
-   * Publish a fabled update. ST only
+   * Publish an npc update. ST only
    */
-  sendFabled() {
+  sendNpcs() {
     if (this._isSpectator) return;
-    const { fabled } = this._store.state.players;
     this._send(
-      "fabled",
-      fabled.map((f) => (f.isCustom ? f : { id: f.id })),
+      "npcs",
+      this._store.state.npcs.map((f) => (f.isCustom ? f : { id: f.id })),
     );
   }
 
   /**
-   * Update fabled roles.
-   * @param fabled
+   * Update npc roles.
+   * @param npcs
    * @private
    */
-  _updateFabled(fabled) {
+  _updateNpcs(npcs) {
     if (!this._isSpectator) return;
-    this._store.commit("players/setFabled", {
-      fabled: fabled.map((f) => this._store.state.fabled.get(f.id) || f),
+    this._store.commit("setNpcs", {
+      npcs: npcs.map((f) => this._store.state.otherNpcs.get(f.id) || f),
     });
   }
 
@@ -735,11 +795,11 @@ class LiveSession {
    */
   sendPlayer({ player, property, value }) {
     if (this._isSpectator) return;
-    if (property === "reminders" || property === "alignment") return;
+    if (["reminders", "alignment", "hasResponded"].includes(property)) return;
     const index = this._store.state.players.players.indexOf(player);
     if (property === "role") {
-      if (value.team && value.team === "traveler") {
-        // update local gamestate to remember this player as a traveler
+      if (value.team && value.team === "traveller") {
+        // update local gamestate to remember this player as a traveller
         this._gamestate[index].roleId = value.id;
         this._send("player", {
           index,
@@ -747,7 +807,7 @@ class LiveSession {
           value: value.id,
         });
       } else if (this._gamestate[index].roleId) {
-        // player was previously a traveler
+        // player was previously a traveller
         delete this._gamestate[index].roleId;
         this._send("player", { index, property, value: "" });
       }
@@ -767,9 +827,9 @@ class LiveSession {
     if (!this._isSpectator) return;
     const player = this._store.state.players.players[index];
     if (!player) return;
-    // special case where a player stops being a traveler
+    // special case where a player stops being a traveller
     if (property === "role") {
-      if (!value && player.role.team === "traveler") {
+      if (!value && player.role.team === "traveller") {
         // reset to an unknown role
         this._store.commit("players/update", {
           player,
@@ -831,6 +891,24 @@ class LiveSession {
   }
 
   /**
+   * Send a hand raised update
+   * @param player
+   * @param value
+   * @param isFromSockets
+   */
+  sendHandRaised({ player, value, isFromSockets }) {
+    //send hand raised only for the seated player or storyteller
+    //Do not re-send for an update that was recieved from the sockets layer
+    if (
+      isFromSockets ||
+      (this._isSpectator && this._store.state.session.playerId !== player.id)
+    )
+      return;
+    const index = this._store.state.players.players.indexOf(player);
+    this._send("handRaised", [index, value]);
+  }
+
+  /**
    * Publish a player pronouns update
    * @param player
    * @param value
@@ -846,6 +924,23 @@ class LiveSession {
       return;
     const index = this._store.state.players.players.indexOf(player);
     this._send("pronouns", [index, value]);
+  }
+
+  /**
+   * Update raised hands based on incoming data.
+   * @param index
+   * @param value
+   * @private
+   */
+  _updateHandRaised([index, value]) {
+    const player = this._store.state.players.players[index];
+    if (!player) return;
+    this._store.commit("players/update", {
+      player,
+      property: "handRaised",
+      value: !!value,
+      isFromSockets: true,
+    });
   }
 
   /**
@@ -883,17 +978,28 @@ class LiveSession {
       }
       const settled = now - (this._hostSince || 0) > this._pingInterval * 2;
       this._store.state.players.players.forEach((player) => {
-        if (settled && player.id && !this._players[player.id]) {
+        const { id, connected } = player;
+        if (!id) return;
+        const isHere = id === playerIdOrCount || !!this._players[id];
+        if (!isHere && !settled) return;
+        if (!isHere && !this._met.has(id)) {
           this._store.commit("players/update", {
             player,
             property: "id",
             value: "",
+          });
+        } else if (connected !== isHere) {
+          this._store.commit("players/update", {
+            player,
+            property: "connected",
+            value: isHere,
           });
         }
       });
       // store new player data
       if (playerIdOrCount) {
         this._players[playerIdOrCount] = now;
+        this._met.add(playerIdOrCount);
         const ping = parseInt(latency, 10);
         if (ping && ping > 0 && ping < 30 * 1000) {
           // ping to Players
@@ -926,15 +1032,23 @@ class LiveSession {
   _handleBye(playerId) {
     if (this._isSpectator) return;
     delete this._players[playerId];
+    this._vacate(playerId);
     this._store.commit(
       "session/setPlayerCount",
       Object.keys(this._players).length,
     );
   }
 
+  _vacate(playerId) {
+    const { players } = this._store.state.players;
+    const player = players.find(({ id }) => id === playerId);
+    if (!player) return;
+    this._store.commit("players/update", { player, property: "id", value: "" });
+  }
+
   /**
    * Claim a seat, needs to be confirmed by the Storyteller.
-   * Seats already occupied can't be claimed.
+   * Seats already occupied or reserved can't be claimed.
    * @param seat either -1 to vacate or the index of the seat claimed
    */
   claimSeat(seat) {
@@ -953,25 +1067,21 @@ class LiveSession {
    */
   _updateSeat([index, value]) {
     if (this._isSpectator) return;
-    const property = "id";
-    const players = this._store.state.players.players;
-    // remove previous seat
-    const oldIndex = players.findIndex(({ id }) => id === value);
-    if (oldIndex >= 0 && oldIndex !== index) {
+    const { players } = this._store.state.players;
+    const player = players[index];
+    // a seat that is occupied or reserved stays with its player
+    if (index >= 0 && (!player || (player.id && player.id !== value))) return;
+    if (!player || !player.id) this._vacate(value);
+    if (player) {
+      this._store.commit("players/update", { player, property: "id", value });
       this._store.commit("players/update", {
-        player: players[oldIndex],
-        property,
-        value: "",
+        player,
+        property: "connected",
+        value: true,
       });
     }
-    // add playerId to new seat
-    if (index >= 0) {
-      const player = players[index];
-      if (!player) return;
-      this._store.commit("players/update", { player, property, value });
-    }
     // update player session list as if this was a ping
-    this._handlePing([true, value, 0]);
+    this._handlePing([value, 0]);
   }
 
   /**
@@ -1060,6 +1170,17 @@ class LiveSession {
     this._send(
       "isVoteHistoryAllowed",
       this._store.state.session.isVoteHistoryAllowed,
+    );
+  }
+
+  /**
+   * Send the isVoteWatchingAllowed state. ST only
+   */
+  setVoteWatchingAllowed() {
+    if (this._isSpectator) return;
+    this._send(
+      "isVoteWatchingAllowed",
+      this._store.state.session.isVoteWatchingAllowed,
     );
   }
 
@@ -1274,6 +1395,13 @@ export default (store) => {
   // setup
   const session = new LiveSession(store);
 
+  // listen to actions
+  store.subscribeAction(({ type }) => {
+    if (type === "players/clearRoles") {
+      session.sendClear();
+    }
+  });
+
   // listen to mutations
   store.subscribe(({ type, payload }, state) => {
     switch (type) {
@@ -1317,14 +1445,18 @@ export default (store) => {
       case "session/setVoteHistoryAllowed":
         session.setVoteHistoryAllowed();
         break;
+      case "session/setVoteWatchingAllowed":
+        session.setVoteWatchingAllowed();
+        break;
       case "toggleNight":
         session.setIsNight();
         break;
       case "setEdition":
         session.sendEdition();
+        session.sendNpcs();
         break;
-      case "players/setFabled":
-        session.sendFabled();
+      case "setNpcs":
+        session.sendNpcs();
         break;
       case "session/setMarkedPlayer":
         session.setMarked(payload);
@@ -1368,7 +1500,9 @@ export default (store) => {
         session.sendGamestate("", true);
         break;
       case "players/update":
-        if (payload.property === "pronouns") {
+        if (payload.property === "handRaised") {
+          session.sendHandRaised(payload);
+        } else if (payload.property === "pronouns") {
           session.sendPlayerPronouns(payload);
         } else if (payload.property === "name") {
           session.sendPlayerName(payload);

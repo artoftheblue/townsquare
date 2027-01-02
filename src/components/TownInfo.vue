@@ -12,9 +12,11 @@
         })`,
       }"
     ></li>
-    <li v-if="players.length - teams.traveler < 5">Please add more players!</li>
+    <li v-if="players.length - teams.traveller < 5">
+      Please add more players!
+    </li>
     <li>
-      <span v-if="!edition.isOfficial" class="meta">
+      <span v-if="!edition.isOfficial && !edition.hideTitle" class="meta">
         {{ edition.name }}
         {{ edition.author ? "by " + edition.author : "" }}
       </span>
@@ -23,7 +25,7 @@
         <font-awesome-icon :class="count.id" :icon="count.icon" />
       </span>
     </li>
-    <li v-if="players.length - teams.traveler >= 5" ref="setup" class="setup">
+    <li v-if="players.length - teams.traveller >= 5" ref="setup" class="setup">
       <span v-for="count in setup" :key="count.id" v-bind="hover(count)">
         {{ count.value }}
         <font-awesome-icon :class="count.id" :icon="count.icon" />
@@ -121,22 +123,22 @@ export default {
         ["outsider", "Outsiders"],
         ["minion", "Minions"],
         ["demon", "Demon"],
-        ["traveler", "Travelers"],
+        ["traveller", "Travellers"],
       ]
-        .filter(([id]) => id !== "traveler" || teams.traveler)
+        .filter(([id]) => id !== "traveller" || teams.traveller)
         .map(([id, title]) => ({
           id,
           title,
           value: teams[id],
           icon: teams[id] === "1" ? "user" : "user-friends",
-          canChange: id !== "traveler" && !this.session.isSpectator,
+          canChange: id !== "traveller" && !this.session.isSpectator,
         }));
     },
     teams: function () {
       const { players } = this.$store.state.players;
-      const nonTravelers = this.$store.getters["players/nonTravelers"];
+      const nonTravellers = this.$store.getters["players/nonTravellers"];
       const alive = players.filter((player) => player.isDead !== true).length;
-      const counts = countsOf(nonTravelers, this.session.counts);
+      const counts = countsOf(nonTravellers, this.session.counts);
       return {
         ...Object.fromEntries(
           Object.entries(counts).map(([team, range]) => [
@@ -144,7 +146,7 @@ export default {
             countLabel(range),
           ]),
         ),
-        traveler: players.length - nonTravelers,
+        traveller: players.length - nonTravellers,
         alive,
         votes:
           alive +
@@ -153,11 +155,25 @@ export default {
           ).length,
       };
     },
+    handActions() {
+      const { sessionId, playerId } = this.session;
+      const own = this.players.find(({ id }) => id && id === playerId);
+      if (!sessionId || !own) return [];
+      return [
+        {
+          id: "hand",
+          label: own.handRaised ? "Lower your hand" : "Raise your hand",
+          icon: "hand",
+          kind: own.handRaised ? "danger" : "",
+        },
+      ];
+    },
     actions() {
       const { isSpectator, sessionId, phase } = this.session;
       const { players } = this;
-      if (isSpectator || phase) return [];
-      const inTown = players.filter(({ role }) => role.team !== "traveler");
+      if (isSpectator) return this.handActions;
+      if (phase) return [];
+      const inTown = players.filter(({ role }) => role.team !== "traveller");
       if (inTown.length < 5) {
         return [
           {
@@ -302,7 +318,7 @@ export default {
   align-content: center;
   justify-content: center;
   flex-wrap: wrap;
-  background: url("../assets/demon-head.png") center center no-repeat;
+  background: url("../assets/demon-head.webp") center center no-repeat;
   background-size: auto 100%;
 
   li {
@@ -376,8 +392,8 @@ export default {
     .demon {
       color: $demon;
     }
-    .traveler {
-      color: $traveler;
+    .traveller {
+      color: $traveller;
     }
   }
 
@@ -468,8 +484,8 @@ export default {
   &.minion {
     color: $minion;
   }
-  &.traveler {
-    color: $traveler;
+  &.traveller {
+    color: $traveller;
   }
 }
 

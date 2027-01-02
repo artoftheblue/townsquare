@@ -5,12 +5,13 @@ import { seatName } from "../../seats.js";
  * If the vote is from a seat that is already locked, ignore it.
  * @param state session state
  * @param index seat of the player in the circle
- * @param vote true or false
+ * @param vote number of votes
  */
 const handleVote = (state, [index, vote]) => {
   if (!state.nomination) return;
   state.votes = [...state.votes];
-  state.votes[index] = vote === undefined ? !state.votes[index] : vote;
+  state.votes[index] =
+    vote === undefined ? (state.votes[index] ? 0 : 1) : Number(vote) || 0;
 };
 
 const state = () => ({
@@ -22,6 +23,7 @@ const state = () => ({
   playerCount: 0,
   ping: 0,
   playerId: "",
+  playerSecret: "",
   claimedSeat: -1,
   nomination: false,
   votes: [],
@@ -32,6 +34,8 @@ const state = () => ({
   markedPlayer: -1,
   isVoteHistoryAllowed: true,
   isRolesDistributed: false,
+  isVoteWatchingAllowed: true,
+  isTwoVotesEnabled: false,
   timer: null,
   phase: 0,
   counts: {},
@@ -55,6 +59,7 @@ const set = (key) => (state, val) => {
 
 const mutations = {
   setPlayerId: set("playerId"),
+  setPlayerSecret: set("playerSecret"),
   setSpectator: set("isSpectator"),
   setHostHere: set("isHostHere"),
   askToHost() {},
@@ -67,6 +72,8 @@ const mutations = {
   setMarkedPlayer: set("markedPlayer"),
   setNomination: set("nomination"),
   setVoteHistoryAllowed: set("isVoteHistoryAllowed"),
+  setVoteWatchingAllowed: set("isVoteWatchingAllowed"),
+  setTwoVotesEnabled: set("isTwoVotesEnabled"),
   claimSeat: set("claimedSeat"),
   distributeRoles: set("isRolesDistributed"),
   setTimer: set("timer"),
@@ -128,9 +135,14 @@ const mutations = {
    * @param players
    */
   addHistory(state, players) {
-    if (!state.isVoteHistoryAllowed && state.isSpectator) return;
+    const isHidden =
+      !state.isVoteHistoryAllowed || !state.isVoteWatchingAllowed;
+    if (isHidden && state.isSpectator) return;
     if (!state.nomination || state.lockedVote <= players.length) return;
-    const isExile = players[state.nomination[1]].role.team === "traveler";
+    const isExile = players[state.nomination[1]].role.team === "traveller";
+    const votes = players.flatMap((player, index) =>
+      Array(Number(state.votes[index]) || 0).fill(seatName(player, index)),
+    );
     state.voteHistory.push({
       timestamp: new Date(),
       nominator: seatName(players[state.nomination[0]], state.nomination[0]),
@@ -139,9 +151,7 @@ const mutations = {
       majority: Math.ceil(
         players.filter((player) => !player.isDead || isExile).length / 2,
       ),
-      votes: players
-        .map((player, index) => state.votes[index] && seatName(player, index))
-        .filter(Boolean),
+      votes,
     });
   },
   clearVoteHistory(state) {

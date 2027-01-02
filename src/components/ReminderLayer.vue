@@ -162,10 +162,8 @@ export default {
           : this.places.get(item.key);
       return { left: `${x}px`, top: `${y}px` };
     },
-    imageOf({ image, imageAlt, role }) {
-      return image && this.grimoire.isImageOptIn
-        ? image
-        : this.$iconUrl(imageAlt || role);
+    imageOf(reminder) {
+      return this.$store.getters.getImage({ ...reminder, id: reminder.role });
     },
     closeOnOutside({ target }) {
       if (!target.closest(".reminder-layer .reminder")) this.close();
@@ -304,7 +302,7 @@ export default {
   margin: calc(var(--reminder) / -2) 0 0 calc(var(--reminder) / -2);
   border-radius: 50%;
   border: 2px solid black;
-  background: url("../assets/reminder.png") center center;
+  background: url("../assets/reminder.webp") center center;
   background-size: 100%;
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
   pointer-events: auto;

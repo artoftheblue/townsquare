@@ -1,64 +1,53 @@
 const NEWPLAYER = {
   name: "",
   id: "",
+  connected: false,
   role: {},
   alignment: "",
   reminders: [],
   isVoteless: false,
+  hasTwoVotes: false,
+  hasResponded: {},
   isDead: false,
+  handRaised: false,
   pronouns: "",
 };
 
 const state = () => ({
   players: [],
-  fabled: [],
-  bluffs: [],
 });
 
 const getters = {
   alive({ players }) {
     return players.filter((player) => !player.isDead).length;
   },
-  nonTravelers({ players }) {
-    const nonTravelers = players.filter(
-      (player) => player.role.team !== "traveler",
+  nonTravellers({ players }) {
+    const nonTravellers = players.filter(
+      (player) => player.role.team !== "traveller",
     );
-    return Math.min(nonTravelers.length, 15);
+    return Math.min(nonTravellers.length, 15);
   },
   // calculate a Map of player => night order
-  nightOrder({ players, fabled }) {
-    const firstNight = [0];
-    const otherNight = [0];
-    players.forEach(({ role }) => {
-      if (role.firstNight && !firstNight.includes(role.firstNight)) {
-        firstNight.push(role.firstNight);
-      }
-      if (role.otherNight && !otherNight.includes(role.otherNight)) {
-        otherNight.push(role.otherNight);
-      }
+  nightOrder({ players }, getters, { npcs }, { nightPosition }) {
+    const order = (night) => {
+      const acting = new Map();
+      [...players.map(({ role }) => role), ...npcs].forEach((role) => {
+        const position = nightPosition(role, night);
+        if (position) acting.set(role.id, position);
+      });
+      const ids = [...acting.keys()];
+      return ids.sort((a, b) => acting.get(a) - acting.get(b));
+    };
+    const firstNight = order("firstNight");
+    const otherNight = order("otherNight");
+    const places = ({ id }) => ({
+      first: firstNight.indexOf(id) + 1,
+      other: otherNight.indexOf(id) + 1,
     });
-    fabled.forEach((role) => {
-      if (role.firstNight && !firstNight.includes(role.firstNight)) {
-        firstNight.push(role.firstNight);
-      }
-      if (role.otherNight && !otherNight.includes(role.otherNight)) {
-        otherNight.push(role.otherNight);
-      }
-    });
-    firstNight.sort((a, b) => a - b);
-    otherNight.sort((a, b) => a - b);
-    const nightOrder = new Map();
-    players.forEach((player) => {
-      const first = Math.max(firstNight.indexOf(player.role.firstNight), 0);
-      const other = Math.max(otherNight.indexOf(player.role.otherNight), 0);
-      nightOrder.set(player, { first, other });
-    });
-    fabled.forEach((role) => {
-      const first = Math.max(firstNight.indexOf(role.firstNight), 0);
-      const other = Math.max(otherNight.indexOf(role.otherNight), 0);
-      nightOrder.set(role, { first, other });
-    });
-    return nightOrder;
+    return new Map([
+      ...players.map((player) => [player, places(player.role)]),
+      ...npcs.map((role) => [role, places(role)]),
+    ]);
   },
 };
 
@@ -74,7 +63,7 @@ const actions = {
     let players;
     if (rootState.session.isSpectator) {
       players = state.players.map((player) => {
-        if (player.role.team !== "traveler") {
+        if (player.role.team !== "traveller") {
           player.role = {};
         }
         player.alignment = "";
@@ -82,33 +71,31 @@ const actions = {
         return player;
       });
     } else {
-      players = state.players.map(({ name, id, pronouns }) => ({
+      players = state.players.map(({ name, id, pronouns, connected }) => ({
         ...NEWPLAYER,
         name,
         id,
         pronouns,
+        connected,
       }));
-      commit("setFabled", { fabled: [] });
     }
     commit("set", players);
-    commit("setBluff");
+    commit("setBluff", undefined, { root: true });
   },
 };
 
 const mutations = {
   clear(state) {
     state.players = [];
-    state.bluffs = [];
-    state.fabled = [];
   },
   set(state, players = []) {
     state.players = players;
   },
   /**
   The update mutation also has a property for isFromSockets
-  this property can be addded to payload object for any mutations
+  this property can be added to payload object for any mutations
   then can be used to prevent infinite loops when a property is
-  able to be set from multiple different session on websockets.
+  able to be set from multiple different sessions on websockets.
   An example of this is in the sendPlayerPronouns and _updatePlayerPronouns
   in socket.js.
    */
@@ -116,9 +103,9 @@ const mutations = {
     const index = state.players.indexOf(player);
     if (index >= 0) {
       state.players[index][property] = value;
-      if (property === "role" && !(value && value.id)) {
-        state.players[index].alignment = "";
-      }
+      const player = state.players[index];
+      if (property === "role" && !(value && value.id)) player.alignment = "";
+      if (property === "id" && !value) player.connected = false;
     }
   },
   add(state, name) {
@@ -143,24 +130,6 @@ const mutations = {
   },
   move(state, [from, to]) {
     state.players.splice(to, 0, state.players.splice(from, 1)[0]);
-  },
-  setBluff(state, { index, role } = {}) {
-    if (index !== undefined) {
-      state.bluffs.splice(index, 1, role);
-    } else {
-      state.bluffs = [];
-    }
-  },
-  setFabled(state, { index, fabled } = {}) {
-    if (index !== undefined) {
-      state.fabled.splice(index, 1);
-    } else if (fabled) {
-      if (!Array.isArray(fabled)) {
-        state.fabled.push(fabled);
-      } else {
-        state.fabled = fabled;
-      }
-    }
   },
 };
 

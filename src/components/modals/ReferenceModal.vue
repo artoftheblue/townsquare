@@ -20,6 +20,27 @@
       <font-awesome-icon icon="address-card" />
       <span class="script">{{ edition.name || "Custom Script" }}</span>
     </h3>
+    <div v-if="rules.length" class="team loric">
+      <aside>
+        <h4>Rules</h4>
+      </aside>
+      <ul>
+        <li v-for="(rule, index) in rules" :key="index">
+          <span
+            class="icon"
+            :style="{
+              backgroundImage: `url(${getImage({ id: 'bootlegger' })})`,
+            }"
+          ></span>
+          <div class="role">
+            <span class="ability">{{ rule }}</span>
+          </div>
+        </li>
+        <li></li>
+        <li></li>
+      </ul>
+    </div>
+
     <div
       v-for="(teamRoles, team) in rolesGrouped"
       :key="team"
@@ -34,11 +55,7 @@
             v-if="role.id"
             class="icon"
             :style="{
-              backgroundImage: `url(${
-                role.image && grimoire.isImageOptIn
-                  ? role.image
-                  : $iconUrl(role.imageAlt || role.id)
-              })`,
+              backgroundImage: `url(${getImage(role)})`,
             }"
           ></span>
           <div class="role">
@@ -63,13 +80,13 @@
           <span
             class="icon"
             :style="{
-              backgroundImage: `url(${$iconUrl(jinx.first.id)})`,
+              backgroundImage: `url(${getImage(jinx.first)})`,
             }"
           ></span>
           <span
             class="icon"
             :style="{
-              backgroundImage: `url(${$iconUrl(jinx.second.id)})`,
+              backgroundImage: `url(${getImage(jinx.second)})`,
             }"
           ></span>
           <div class="role">
@@ -88,7 +105,8 @@
 
 <script>
 import Modal from "./Modal.vue";
-import { mapMutations, mapState } from "vuex";
+import { mapGetters, mapMutations, mapState } from "vuex";
+import { seatName } from "../../seats.js";
 
 export default {
   components: {
@@ -102,19 +120,18 @@ export default {
     jinxed: function () {
       const jinxed = [];
       this.roles.forEach((role) => {
-        if (this.jinxes.get(role.id)) {
-          this.jinxes.get(role.id).forEach((reason, second) => {
-            if (this.roles.get(second)) {
-              jinxed.push({
-                first: role,
-                second: this.roles.get(second),
-                reason,
-              });
-            }
-          });
-        }
+        new Map([
+          ...(this.jinxes.get(role.id) || []),
+          ...(role.jinxes || []),
+        ]).forEach((reason, id) => {
+          const second = this.roles.get(id);
+          if (second) jinxed.push({ first: role, second, reason });
+        });
       });
       return jinxed;
+    },
+    rules() {
+      return [this.edition.bootlegger || []].flat();
     },
     rolesGrouped: function () {
       const rolesGrouped = {};
@@ -124,22 +141,24 @@ export default {
         }
         rolesGrouped[role.team].push(role);
       });
-      delete rolesGrouped["traveler"];
+      delete rolesGrouped["traveller"];
       return rolesGrouped;
     },
     playersByRole: function () {
       const players = {};
-      this.players.forEach(({ name, role }) => {
-        if (role && role.id && role.team !== "traveler") {
+      this.players.forEach((player, index) => {
+        const { role } = player;
+        if (role && role.id && role.team !== "traveller") {
           if (!players[role.id]) {
             players[role.id] = [];
           }
-          players[role.id].push(name);
+          players[role.id].push(seatName(player, index));
         }
       });
       return players;
     },
-    ...mapState(["roles", "modals", "edition", "grimoire", "jinxes"]),
+    ...mapGetters(["getImage"]),
+    ...mapState(["roles", "modals", "edition", "jinxes"]),
     ...mapState("players", ["players"]),
   },
   methods: {

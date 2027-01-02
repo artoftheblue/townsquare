@@ -26,14 +26,32 @@
         <li
           v-for="role in rolesFirstNight"
           :key="role.name"
-          :class="[role.team]"
+          :class="[role.team || 'mark']"
         >
           <span class="name">
             {{ role.name }}
             <span v-if="role.players.length" class="player">
               <br />
+              <template v-if="!session.isSpectator">
+                <button
+                  v-for="(player, index) in role.players"
+                  :key="index"
+                  type="button"
+                  class="acted"
+                  :class="{ dead: player.isDead, on: hasActed(player, role) }"
+                  :aria-pressed="hasActed(player, role)"
+                  @click="toggleActed(player, role)"
+                >
+                  <font-awesome-icon
+                    :icon="hasActed(player, role) ? 'square-check' : 'square'"
+                  />
+                  {{ nameOf(player) }}
+                </button>
+              </template>
               <small
-                v-for="(player, index) in role.players"
+                v-for="(player, index) in session.isSpectator
+                  ? role.players
+                  : []"
                 :key="index"
                 :class="{ dead: player.isDead }"
                 >{{
@@ -46,15 +64,11 @@
             v-if="role.id"
             class="icon"
             :style="{
-              backgroundImage: `url(${
-                role.image && grimoire.isImageOptIn
-                  ? role.image
-                  : $iconUrl(role.imageAlt || role.id)
-              })`,
+              backgroundImage: `url(${role.icon || getImage(role)})`,
             }"
           ></span>
           <span v-if="role.firstNightReminder" class="reminder">
-            {{ role.firstNightReminder }}
+            <NightText :text="role.firstNightReminder" />
           </span>
         </li>
       </ul>
@@ -63,25 +77,39 @@
         <li
           v-for="role in rolesOtherNight"
           :key="role.name"
-          :class="[role.team]"
+          :class="[role.team || 'mark']"
         >
           <span
             v-if="role.id"
             class="icon"
             :style="{
-              backgroundImage: `url(${
-                role.image && grimoire.isImageOptIn
-                  ? role.image
-                  : $iconUrl(role.imageAlt || role.id)
-              })`,
+              backgroundImage: `url(${role.icon || getImage(role)})`,
             }"
           ></span>
           <span class="name">
             {{ role.name }}
             <span v-if="role.players.length" class="player">
               <br />
+              <template v-if="!session.isSpectator">
+                <button
+                  v-for="(player, index) in role.players"
+                  :key="index"
+                  type="button"
+                  class="acted"
+                  :class="{ dead: player.isDead, on: hasActed(player, role) }"
+                  :aria-pressed="hasActed(player, role)"
+                  @click="toggleActed(player, role)"
+                >
+                  <font-awesome-icon
+                    :icon="hasActed(player, role) ? 'square-check' : 'square'"
+                  />
+                  {{ nameOf(player) }}
+                </button>
+              </template>
               <small
-                v-for="(player, index) in role.players"
+                v-for="(player, index) in session.isSpectator
+                  ? role.players
+                  : []"
                 :key="index"
                 :class="{ dead: player.isDead }"
                 >{{
@@ -91,7 +119,7 @@
             </span>
           </span>
           <span v-if="role.otherNightReminder" class="reminder">
-            {{ role.otherNightReminder }}
+            <NightText :text="role.otherNightReminder" />
           </span>
         </li>
       </ul>
@@ -101,76 +129,112 @@
 
 <script>
 import Modal from "./Modal.vue";
-import { mapMutations, mapState } from "vuex";
+import NightText from "../NightText.js";
+import { mapGetters, mapMutations, mapState } from "vuex";
 import { seatName } from "../../seats.js";
+import dusk from "../../assets/dusk.webp";
+import dawn from "../../assets/dawn.webp";
+import minionInfo from "../../assets/minioninfo.webp";
+import demonInfo from "../../assets/demoninfo.webp";
+
+const MINION_INFO =
+  "If there are 7 or more players, wake all Minions: Show the *THIS IS THE DEMON* token. Point to the Demon. Show the *THESE ARE YOUR MINIONS* token. Point to the other Minions.";
+const DEMON_INFO =
+  "If there are 7 or more players, wake the Demon: Show the *THESE ARE YOUR MINIONS* token. Point to all Minions. Show the *THESE CHARACTERS ARE NOT IN PLAY* token. Show 3 not-in-play good character tokens.";
 
 export default {
   components: {
     Modal,
+    NightText,
   },
   computed: {
-    rolesFirstNight: function () {
-      const rolesFirstNight = [];
-      // add minion / demon infos to night order sheet
-      if (this.players.length > 6) {
-        rolesFirstNight.push(
-          {
-            id: "evil",
-            name: "Minion info",
-            firstNight: 5,
-            team: "minion",
-            players: this.players.filter((p) => p.role.team === "minion"),
-            firstNightReminder:
-              "• If more than one Minion, they all make eye contact with each other. " +
-              "• Show the “This is the Demon” card. Point to the Demon.",
-          },
-          {
-            id: "evil",
-            name: "Demon info & bluffs",
-            firstNight: 8,
-            team: "demon",
-            players: this.players.filter((p) => p.role.team === "demon"),
-            firstNightReminder:
-              "• Show the “These are your minions” card. Point to each Minion. " +
-              "• Show the “These characters are not in play” card. Show 3 character tokens of good " +
-              "characters not in play.",
-          },
-        );
-      }
-      this.roles.forEach((role) => {
-        const players = this.players.filter((p) => p.role.id === role.id);
-        if (role.firstNight && (role.team !== "traveler" || players.length)) {
-          rolesFirstNight.push(Object.assign({ players }, role));
-        }
-      });
-      this.fabled
-        .filter(({ firstNight }) => firstNight)
-        .forEach((fabled) => {
-          rolesFirstNight.push(Object.assign({ players: [] }, fabled));
-        });
-      rolesFirstNight.sort((a, b) => a.firstNight - b.firstNight);
-      return rolesFirstNight;
+    rolesFirstNight() {
+      return this.orderOf("firstNight");
     },
-    rolesOtherNight: function () {
-      const rolesOtherNight = [];
-      this.roles.forEach((role) => {
-        const players = this.players.filter((p) => p.role.id === role.id);
-        if (role.otherNight && (role.team !== "traveler" || players.length)) {
-          rolesOtherNight.push(Object.assign({ players }, role));
-        }
-      });
-      this.fabled
-        .filter(({ otherNight }) => otherNight)
-        .forEach((fabled) => {
-          rolesOtherNight.push(Object.assign({ players: [] }, fabled));
-        });
-      rolesOtherNight.sort((a, b) => a.otherNight - b.otherNight);
-      return rolesOtherNight;
+    rolesOtherNight() {
+      return this.orderOf("otherNight");
     },
-    ...mapState(["roles", "modals", "edition", "grimoire"]),
-    ...mapState("players", ["players", "fabled"]),
+    ...mapGetters(["getImage", "nightMark", "nightPosition"]),
+    ...mapState([
+      "roles",
+      "npcs",
+      "otherTravellers",
+      "modals",
+      "edition",
+      "session",
+    ]),
+    ...mapState("players", ["players"]),
   },
   methods: {
+    orderOf(night) {
+      const isFirst = night === "firstNight";
+      const ofTeam = (team) =>
+        this.players.filter(({ role }) => role.team === team);
+      const marks = [
+        {
+          id: "dusk",
+          name: "Dusk",
+          icon: dusk,
+          players: [],
+          text: "Start the Night Phase.",
+        },
+        {
+          id: "minioninfo",
+          name: "Minion info",
+          icon: minionInfo,
+          team: "minion",
+          players: ofTeam("minion"),
+          text: MINION_INFO,
+        },
+        {
+          id: "demoninfo",
+          name: "Demon info & bluffs",
+          icon: demonInfo,
+          team: "demon",
+          players: ofTeam("demon"),
+          text: DEMON_INFO,
+        },
+        {
+          id: "dawn",
+          name: "Dawn",
+          icon: dawn,
+          players: [],
+          text: "Wait a few seconds. End the Night Phase.",
+        },
+      ]
+        .filter(({ team }) => !team || (isFirst && this.players.length > 6))
+        .map(({ text, ...mark }) => ({
+          ...mark,
+          [`${night}Reminder`]: text,
+          place: this.nightMark(mark.id, night),
+        }));
+      const acting = [
+        ...this.roles.values(),
+        ...this.otherTravellers.values(),
+        ...this.npcs,
+      ]
+        .map((role) => ({
+          ...role,
+          players: this.players.filter((player) => player.role.id === role.id),
+          place: this.nightPosition(role, night),
+        }))
+        .filter(({ team, players }) => team !== "traveller" || players.length);
+      return [...marks, ...acting]
+        .filter(({ place }) => place)
+        .sort((a, b) => a.place - b.place);
+    },
+    hasActed: ({ hasResponded }, { id }) =>
+      !!(hasResponded && hasResponded[id]),
+    toggleActed(player, role) {
+      this.$store.commit("players/update", {
+        player,
+        property: "hasResponded",
+        value: {
+          ...player.hasResponded,
+          [role.id]: !this.hasActed(player, role),
+        },
+      });
+    },
     nameOf(player) {
       return seatName(player, this.players.indexOf(player));
     },
@@ -184,6 +248,7 @@ export default {
 
 h3 {
   svg {
+    margin: 0 12px 0 4px;
     vertical-align: middle;
   }
 }
@@ -213,6 +278,14 @@ h4 {
     background: linear-gradient(90deg, $fabled, transparent 35%);
     .night .other & {
       background: linear-gradient(-90deg, $fabled, transparent 35%);
+    }
+  }
+}
+.loric {
+  .name {
+    background: linear-gradient(90deg, $loric, transparent 35%);
+    .night .other & {
+      background: linear-gradient(-90deg, $loric, transparent 35%);
     }
   }
 }
@@ -267,6 +340,11 @@ ul {
         padding-top: 66%;
       }
     }
+    &.mark .icon {
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
     .name {
       flex-grow: 0;
       flex-shrink: 0;
@@ -318,6 +396,46 @@ ul {
     .icon:after {
       padding-top: 0;
     }
+  }
+}
+
+.acted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 26px;
+  margin: 2px 0 0;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 0.78em;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.75);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  .first & {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .other & {
+    text-align: left;
+  }
+  &:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.12);
+  }
+  &.dead {
+    text-decoration: line-through;
+  }
+  &.on {
+    opacity: 0.5;
+  }
+  svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
   }
 }
 

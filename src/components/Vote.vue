@@ -10,9 +10,10 @@
         <em class="blue">{{ nominatorName }}</em> nominated
         <em>{{ nomineeName }}</em>
       </p>
-      <p class="tally">
-        <strong>{{ voters.length }}</strong>
-        vote{{ voters.length !== 1 ? "s" : "" }} in favour
+      <p v-if="isSecret" class="tally">The vote is secret</p>
+      <p v-else class="tally">
+        <strong>{{ voteCount }}</strong>
+        vote{{ voteCount !== 1 ? "s" : "" }} in favour
       </p>
       <button
         v-if="canRaise"
@@ -20,21 +21,22 @@
         class="hand"
         :class="{ up: currentVote }"
         :aria-label="handLabel"
-        :aria-pressed="currentVote"
-        @click="vote(!currentVote)"
+        :aria-pressed="currentVote > 0"
+        @click="vote(nextVote(currentVote, player))"
       >
         <span class="palm">
-          <font-awesome-icon :icon="currentVote ? 'hand' : 'hand-fist'" />
+          <font-awesome-icon :icon="handIcon" />
         </span>
         <span class="word">{{ handLabel }}</span>
       </button>
       <span class="majority">majority {{ majority }}</span>
 
       <template v-if="!session.isSpectator">
-        <div
-          v-if="!session.isVoteInProgress && session.lockedVote < 1"
-          class="speed"
-        >
+        <p v-if="emptySeats && !hasStarted" class="hint warn">
+          <font-awesome-icon icon="triangle-exclamation" />
+          {{ emptySeats }} empty seat{{ emptySeats > 1 ? "s" : "" }}
+        </p>
+        <div v-if="!hasStarted" class="speed">
           <span>Time per player</span>
           <RangeSlider
             :model-value="session.votingSpeed / 1000"
@@ -73,7 +75,7 @@
             <font-awesome-icon icon="xmark" />Close
           </button>
         </div>
-        <div v-if="nominee.role.team !== 'traveler'" class="actions">
+        <div v-if="nominee.role.team !== 'traveller'" class="actions">
           <button
             class="btn ghost mark"
             :class="{ on: isMarked }"
@@ -116,6 +118,7 @@ import { mapGetters, mapState } from "vuex";
 import { seatName } from "../seats.js";
 import { offCentre, town } from "../layout.js";
 import { varyPitch } from "../sound.js";
+import { isVoteSecret, mostVotes, nextVote } from "../votes.js";
 import RangeSlider from "./RangeSlider.vue";
 import countdownSound from "../assets/sounds/countdown.mp3";
 
@@ -141,7 +144,7 @@ export default {
     },
     majority() {
       const count =
-        this.nominee.role.team === "traveler"
+        this.nominee.role.team === "traveller"
           ? this.players.length
           : this.alive;
       return Math.ceil(count / 2);
@@ -188,11 +191,11 @@ export default {
       const index = this.players.findIndex(
         (p) => p.id === this.session.playerId,
       );
-      return index >= 0 ? !!this.session.votes[index] : undefined;
+      return Number(this.session.votes[index]) || 0;
     },
     canVote: function () {
       if (!this.player) return false;
-      if (this.player.isVoteless && this.nominee.role.team !== "traveler")
+      if (this.player.isVoteless && this.nominee.role.team !== "traveller")
         return false;
       const session = this.session;
       const players = this.players.length;
@@ -202,27 +205,41 @@ export default {
       return indexAdjusted >= session.lockedVote - 1;
     },
     handLabel() {
-      return this.currentVote ? "Hand raised" : "Hand down";
+      return ["Hand down", "Hand raised", "Both hands raised"][
+        this.currentVote
+      ];
+    },
+    handIcon() {
+      return ["hand-fist", "hand", "hands"][this.currentVote];
+    },
+    isSecret() {
+      return isVoteSecret(this.session);
+    },
+    hasStarted() {
+      return this.session.isVoteInProgress || this.session.lockedVote > 0;
+    },
+    emptySeats() {
+      return this.session.sessionId
+        ? this.players.filter(({ id, connected }) => !id || !connected).length
+        : 0;
     },
     canRaise() {
       return this.session.isSpectator && this.canVote;
     },
-    voters: function () {
+    voteCount: function () {
       const nomination = this.session.nomination[1];
-      const voters = Array(this.players.length)
-        .fill("")
-        .map((x, index) =>
-          this.session.votes[index] ? this.players[index].name : "",
-        );
+      const votes = this.players.map(
+        (_, index) => Number(this.session.votes[index]) || 0,
+      );
       const reorder = [
-        ...voters.slice(nomination + 1),
-        ...voters.slice(0, nomination + 1),
+        ...votes.slice(nomination + 1),
+        ...votes.slice(0, nomination + 1),
       ];
       return (
         this.session.lockedVote
           ? reorder.slice(0, this.session.lockedVote - 1)
           : reorder
-      ).filter((n) => !!n);
+      ).reduce((a, b) => a + b, 0);
     },
   },
   data() {
@@ -238,7 +255,7 @@ export default {
     isTallied(isTallied) {
       const { session, nominee, players } = this;
       if (session.isSpectator || !session.nomination) return;
-      const isExile = nominee.role.team === "traveler";
+      const isExile = nominee.role.team === "traveller";
       this.ghosts =
         isTallied && !isExile ? players.filter(({ isDead }) => isDead) : [];
     },
@@ -269,6 +286,7 @@ export default {
     town.figure = null;
   },
   methods: {
+    nextVote,
     varyPitch,
     remeasure() {
       town.votePanel = 0;
@@ -345,13 +363,12 @@ export default {
       this.$store.commit("session/nomination");
     },
     vote(vote) {
-      if (!this.canVote) return false;
-      const index = this.players.findIndex(
-        (p) => p.id === this.session.playerId,
-      );
-      if (index >= 0 && !!this.session.votes[index] !== vote) {
-        this.$store.commit("session/voteSync", [index, vote]);
-      }
+      if (!this.canVote || this.currentVote === vote) return;
+      const index = this.players.indexOf(this.player);
+      this.$store.commit("session/voteSync", [index, vote]);
+    },
+    raise() {
+      this.vote(Math.min(this.currentVote + 1, mostVotes(this.player)));
     },
     setVotingSpeed(seconds) {
       this.$store.commit(
@@ -367,7 +384,7 @@ export default {
       }
     },
     toggleMarked() {
-      if (this.nominee.role.team === "traveler") return;
+      if (this.nominee.role.team === "traveller") return;
       this.$store.commit(
         "session/setMarkedPlayer",
         this.isMarked ? -1 : this.session.nomination[1],
@@ -388,7 +405,7 @@ export default {
   align-items: center;
   align-content: center;
   justify-content: center;
-  background: url("../assets/demon-head.png") center center no-repeat;
+  background: url("../assets/demon-head.webp") center center no-repeat;
   background-size: auto 75%;
   text-align: center;
   text-shadow:
@@ -499,6 +516,9 @@ export default {
   .hint {
     font-size: 0.8em;
     color: rgba(255, 255, 255, 0.8);
+    &.warn {
+      color: var(--warn);
+    }
   }
 
   .speed {
@@ -695,11 +715,11 @@ export default {
     filter: drop-shadow(0px 0px 3px #000);
   }
   .nominator:before {
-    background-image: url("../assets/clock-small.png");
+    background-image: url("../assets/clock-small.webp");
     animation: arrow-ccw 1s ease-out;
   }
   .nominee:before {
-    background-image: url("../assets/clock-big.png");
+    background-image: url("../assets/clock-big.webp");
     animation: arrow-cw 1s ease-out;
   }
 }

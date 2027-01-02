@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const fs = require("fs");
 const https = require("https");
 const WebSocket = require("ws");
@@ -100,6 +101,10 @@ const metrics = {
     name: "connection_terminated_timeout",
     help: "Terminated connection due to timeout",
   }),
+  connection_terminated_player_validate: new client.Counter({
+    name: "connection_terminated_player_validate",
+    help: "Terminated connection due to player validation failure",
+  }),
 };
 
 // register metrics
@@ -109,10 +114,10 @@ for (let metric in metrics) {
 
 // a new client connects
 wss.on("connection", function connection(ws, req) {
-  // url pattern: clocktower.online/[<host key>/]<channel>/<playerId|host>
-  const url = req.url.toLocaleLowerCase().split("/");
+  // url pattern: clocktower.online/[<host key or player secret>/]<channel>/<playerId|host>
+  const url = req.url.split("?")[0].split("/");
   ws.playerId = url.pop();
-  ws.channel = url.pop();
+  ws.channel = url.pop().toLowerCase();
   if (process.env.TOWNSQUARE_ROOM) ws.channel = process.env.TOWNSQUARE_ROOM;
   ws.hostKey = url.pop() || "";
   // check for another host on this channel
@@ -149,6 +154,16 @@ wss.on("connection", function connection(ws, req) {
       if (code === 1000) delete hostPlaces[ws.channel];
       else mine.until = Date.now() + HOST_PLACE_KEPT;
     });
+  }
+  // Validate the player ID to confirm it's not an impersonation.
+  if (ws.playerId.startsWith("__s_")) {
+    const digest = crypto.createHash("sha256").update(ws.hostKey).digest("hex");
+    if (ws.playerId !== `__s_${digest}`) {
+      console.log(ws.channel, "possible player impersonation rejected");
+      ws.close(1000, "Player secret failed to validate.");
+      metrics.connection_terminated_player_validate.inc();
+      return;
+    }
   }
   ws.isAlive = true;
   ws.pingStart = new Date().getTime();

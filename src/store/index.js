@@ -5,30 +5,58 @@ import socket from "./socket";
 import players from "./modules/players";
 import session from "./modules/session";
 import { clamp, ZOOM } from "../layout.js";
+import { iconUrl } from "../assets.js";
 import editionJSON from "../editions.json";
 import rolesJSON from "../roles.json";
-import fabledJSON from "../fabled.json";
-import jinxesJSON from "../hatred.json";
+import nightJSON from "../nightsheet.json";
+import jinxesJSON from "../jinxes.json";
 
 // helper functions
+const clean = (id) => id.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+
 const getRolesByEdition = (edition = editionJSON[0]) => {
   return new Map(
-    rolesJSON
-      .filter((r) => r.edition === edition.id || edition.roles.includes(r.id))
+    edition.roles
+      .map((id) => rolesJSONbyId.get(id))
+      .filter(Boolean)
       .sort((a, b) => b.team.localeCompare(a.team))
       .map((role) => [role.id, role]),
   );
 };
 
-const getTravelersNotInEdition = (edition = editionJSON[0]) => {
+const isNpc = ({ team }) => team === "fabled" || team === "loric";
+
+const getNpcs = () => {
   return new Map(
-    rolesJSON
-      .filter(
-        (r) =>
-          r.team === "traveler" &&
-          r.edition !== edition.id &&
-          !edition.roles.includes(r.id),
-      )
+    rolesFormatted
+      .filter(isNpc)
+      .sort((a, b) => b.team.localeCompare(a.team))
+      .map((role) => [role.id, role]),
+  );
+};
+
+const firstNightOrder = nightJSON.firstNight;
+const getFirstNightOrder = (id) => {
+  // -1 will be raised to 0, others will be 1 or greater.
+  return firstNightOrder.indexOf(clean(id)) + 1;
+};
+
+const otherNightOrder = nightJSON.otherNight;
+const getOtherNightOrder = (id) => {
+  // -1 will be raised to 0, others will be 1 or greater.
+  return otherNightOrder.indexOf(clean(id)) + 1;
+};
+
+const rolesFormatted = rolesJSON.map((role) => {
+  role.firstNight = getFirstNightOrder(role.id);
+  role.otherNight = getOtherNightOrder(role.id);
+  return role;
+});
+
+const getTravellersNotInEdition = (edition = editionJSON[0]) => {
+  return new Map(
+    rolesFormatted
+      .filter((r) => r.team === "traveller" && !edition.roles.includes(r.id))
       .map((role) => [role.id, role]),
   );
 };
@@ -49,29 +77,21 @@ const toggle =
     }
   };
 
-const clean = (id) => id.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
-
 // global data maps
 const editionJSONbyId = new Map(
   editionJSON.map((edition) => [edition.id, edition]),
 );
-const rolesJSONbyId = new Map(rolesJSON.map((role) => [role.id, role]));
-const fabled = new Map(fabledJSON.map((role) => [role.id, role]));
+const rolesJSONbyId = new Map(rolesFormatted.map((role) => [role.id, role]));
 
 // jinxes
 let jinxes = {};
 try {
-  // Note: can't fetch live list due to lack of CORS headers
-  // fetch("https://bloodontheclocktower.com/script/data/hatred.json")
-  //   .then(res => res.json())
-  //   .then(jinxesJSON => {
   jinxes = new Map(
-    jinxesJSON.map(({ id, hatred }) => [
+    jinxesJSON.map(({ id, jinx }) => [
       clean(id),
-      new Map(hatred.map(({ id, reason }) => [clean(id), reason])),
+      new Map(jinx.map(({ id, reason }) => [clean(id), reason])),
     ]),
   );
-  // });
 } catch (e) {
   console.error("couldn't load jinxes", e);
 }
@@ -92,6 +112,7 @@ const customRole = {
   setup: false,
   team: "townsfolk",
   isCustom: true,
+  jinxes: [],
 };
 
 export default createStore({
@@ -103,7 +124,7 @@ export default createStore({
     grimoire: {
       isNight: false,
       isNightOrder: true,
-      isPublic: true,
+      isPublic: false,
       isMenuOpen: false,
       isStatic: false,
       isMuted: false,
@@ -114,7 +135,7 @@ export default createStore({
     },
     modals: {
       edition: false,
-      fabled: false,
+      npc: false,
       nightOrder: false,
       reference: false,
       reminder: false,
@@ -125,8 +146,10 @@ export default createStore({
     },
     edition: editionJSONbyId.get("tb"),
     roles: getRolesByEdition(),
-    otherTravelers: getTravelersNotInEdition(),
-    fabled,
+    npcs: [],
+    bluffs: [{}, {}, {}],
+    otherTravellers: getTravellersNotInEdition(),
+    otherNpcs: getNpcs(),
     jinxes,
   },
   getters: {
@@ -136,35 +159,69 @@ export default createStore({
      * Return all custom roles, with default values and non-essential data stripped.
      * Role object keys will be replaced with a numerical index to conserve bandwidth.
      * @param roles
+     * @param npcs
      * @returns {[]}
      */
-    customRolesStripped: ({ roles }) => {
+    customRolesStripped: ({ roles, npcs }) => {
       const customRoles = [];
       const customKeys = Object.keys(customRole);
-      const strippedProps = [
-        "firstNightReminder",
-        "otherNightReminder",
-        "isCustom",
-      ];
-      roles.forEach((role) => {
-        if (!role.isCustom) {
-          customRoles.push({ id: role.id });
-        } else {
-          const strippedRole = {};
-          for (let prop in role) {
-            if (strippedProps.includes(prop)) {
-              continue;
+      new Map([...roles, ...npcs.map((npc) => [npc.id, npc])]).forEach(
+        (role) => {
+          if (!role.isCustom) {
+            customRoles.push({ id: role.id });
+          } else {
+            const strippedRole = {};
+            for (let prop in role) {
+              const value =
+                role[prop] instanceof Map
+                  ? [...role[prop]].map(([id, reason]) => ({ id, reason }))
+                  : role[prop];
+              if (customKeys.includes(prop) && value !== customRole[prop]) {
+                strippedRole[customKeys.indexOf(prop)] = value;
+              }
             }
-            const value = role[prop];
-            if (customKeys.includes(prop) && value !== customRole[prop]) {
-              strippedRole[customKeys.indexOf(prop)] = value;
-            }
+            customRoles.push(strippedRole);
           }
-          customRoles.push(strippedRole);
-        }
-      });
+        },
+      );
       return customRoles;
     },
+    getImage:
+      ({ grimoire }) =>
+      (role, alignmentIndex = 0) => {
+        if (role.image && grimoire.isImageOptIn) {
+          return Array.isArray(role.image)
+            ? role.image[alignmentIndex] || role.image[0]
+            : role.image;
+        }
+        return iconUrl(role.imageAlt || role.id);
+      },
+    nightPosition:
+      ({ edition, roles, otherTravellers }) =>
+      (role, night) => {
+        const order = edition[night];
+        const usual = role[night] || 0;
+        if (!order) {
+          const other = night === "firstNight" ? "otherNight" : "firstNight";
+          const isKnown =
+            isNpc(role) || roles.has(role.id) || otherTravellers.has(role.id);
+          return edition[other] && !isKnown ? 0 : usual;
+        }
+        const place = order.indexOf(role.id) + 1;
+        if (place) return place;
+        const dusk = order.indexOf("dusk") + 1;
+        if (isNpc(role)) return usual && dusk + 0.1;
+        return otherTravellers.has(role.id) && usual ? dusk + 0.2 : 0;
+      },
+    nightMark:
+      ({ edition }) =>
+      (id, night) => {
+        const order =
+          edition[night] ||
+          (night === "firstNight" ? firstNightOrder : otherNightOrder);
+        return order.indexOf(id) + 1;
+      },
+    clean: () => (id) => clean(id),
     rolesJSONbyId: () => rolesJSONbyId,
   },
   mutations: {
@@ -177,7 +234,14 @@ export default createStore({
     toggleMenu: toggle("isMenuOpen"),
     toggleNightOrder: toggle("isNightOrder"),
     toggleStatic: toggle("isStatic"),
-    toggleNight: toggle("isNight"),
+    toggleNight({ grimoire, players }, val) {
+      const wasNight = grimoire.isNight;
+      grimoire.isNight = typeof val === "boolean" ? val : !wasNight;
+      if (grimoire.isNight === wasNight) return;
+      players.players.forEach((player) => {
+        player.hasResponded = {};
+      });
+    },
     toggleGrimoire: toggle("isPublic"),
     toggleImageOptIn: toggle("isImageOptIn"),
     toggleModal({ modals }, name) {
@@ -211,9 +275,12 @@ export default createStore({
             return role;
           }
         })
-        // clean up role.id
+        // clean up role.id and role.team
         .map((role) => {
           role.id = clean(role.id);
+          if (role.team === "traveler") {
+            role.team = "traveller";
+          }
           return role;
         })
         // map existing roles to base definition or pre-populate custom roles to ensure all properties
@@ -233,45 +300,105 @@ export default createStore({
               minion: "minion",
               demon: "evil",
               fabled: "fabled",
+              loric: "loric",
             }[role.team] || "custom";
           role.firstNight = Math.abs(role.firstNight);
           role.otherNight = Math.abs(role.otherNight);
+          if (role.jinxes && role.jinxes.length) {
+            role.jinxes = new Map(
+              role.jinxes.map(({ id, reason }) => [clean(id), reason]),
+            );
+          }
           return role;
         })
         // filter out roles that don't match an existing role and also don't have name/ability/team
         .filter((role) => role.name && role.ability && role.team)
         // sort by team
         .sort((a, b) => b.team.localeCompare(a.team));
-      // convert to Map without Fabled
+      // convert to Map without NPCs and set roles
       state.roles = new Map(
         processedRoles
-          .filter((role) => role.team !== "fabled")
+          .filter((role) => !isNpc(role))
           .map((role) => [role.id, role]),
       );
-      // update Fabled to include custom Fabled from this script
-      state.fabled = new Map([
-        ...processedRoles
-          .filter((r) => r.team === "fabled")
-          .map((r) => [r.id, r]),
-        ...fabledJSON.map((role) => [role.id, role]),
+      // update NPCS to include custom NPCs from this script
+      state.otherNpcs = new Map([
+        ...processedRoles.filter(isNpc).map((r) => [r.id, r]),
+        ...state.otherNpcs,
       ]);
-      // update extraTravelers map to only show travelers not in this script
-      state.otherTravelers = new Map(
-        rolesJSON
+      // update extraTravellers map to only show travellers not in this script
+      state.otherTravellers = new Map(
+        rolesFormatted
           .filter(
-            (r) => r.team === "traveler" && !roles.some((i) => i.id === r.id),
+            (r) =>
+              r.team === "traveller" &&
+              !processedRoles.some((i) => i.id === r.id),
           )
           .map((role) => [role.id, role]),
       );
+      // check for NPCs and set those, if present
+      processedRoles.forEach((role) => {
+        if (
+          state.otherNpcs.has(role.id || role) &&
+          !state.npcs.some((npc) => npc.id === role.id)
+        ) {
+          state.npcs.push(state.otherNpcs.get(role.id || role));
+        }
+      });
+      if (
+        processedRoles.some((role) =>
+          [
+            ...(state.jinxes.get(role.id) || new Map()).keys(),
+            ...new Map(role.jinxes).keys(),
+          ].some((second) => processedRoles.some(({ id }) => id === second)),
+        ) &&
+        !state.npcs.some((npc) => npc.id === "djinn")
+      ) {
+        state.npcs.push(state.otherNpcs.get("djinn"));
+      }
+      if (
+        processedRoles.some((role) => role.isCustom) &&
+        !state.npcs.some((npc) => npc.id === "bootlegger")
+      ) {
+        state.npcs.push(state.otherNpcs.get("bootlegger"));
+      }
+    },
+    setBluff(state, { index, role } = {}) {
+      if (index !== undefined) {
+        state.bluffs.splice(index, 1, role);
+      } else {
+        state.bluffs = [{}, {}, {}];
+      }
+    },
+    setNpcs(state, { index, npcs } = {}) {
+      if (index !== undefined) {
+        state.npcs.splice(index, 1);
+      } else if (npcs) {
+        if (!Array.isArray(npcs)) {
+          state.npcs.push(npcs);
+        } else {
+          state.npcs = npcs;
+        }
+      } else {
+        state.npcs = [];
+      }
     },
     setEdition(state, edition) {
       if (editionJSONbyId.has(edition.id)) {
         state.edition = editionJSONbyId.get(edition.id);
         state.roles = getRolesByEdition(state.edition);
-        state.otherTravelers = getTravelersNotInEdition(state.edition);
+        state.otherTravellers = getTravellersNotInEdition(state.edition);
       } else {
         state.edition = edition;
       }
+
+      if (
+        edition.bootlegger &&
+        !state.npcs.some((npc) => npc.id === "bootlegger")
+      ) {
+        state.npcs.push(state.otherNpcs.get("bootlegger"));
+      }
+
       state.modals.edition = false;
     },
   },

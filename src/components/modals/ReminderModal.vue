@@ -4,9 +4,10 @@
     @close="toggleModal('reminder')"
   >
     <h3>Choose a reminder token:</h3>
+    <SearchField v-model="query" @pick="pick" />
     <ul class="reminders">
       <li
-        v-for="reminder in availableReminders"
+        v-for="reminder in shown"
         :key="reminder.role + ' ' + reminder.name"
         class="reminder"
         :class="[reminder.role]"
@@ -15,11 +16,7 @@
         <span
           class="icon"
           :style="{
-            backgroundImage: `url(${
-              reminder.image && grimoire.isImageOptIn
-                ? reminder.image
-                : $iconUrl(reminder.imageAlt || reminder.role)
-            })`,
+            backgroundImage: `url(${getImage({ ...reminder, id: reminder.role })})`,
           }"
         ></span>
         <span class="text">{{ reminder.name }}</span>
@@ -32,7 +29,9 @@
 import { askText } from "../../ui.js";
 import { reminderId } from "../../layout.js";
 import Modal from "./Modal.vue";
-import { mapMutations, mapState } from "vuex";
+import SearchField from "../SearchField.vue";
+import { matches } from "../../search.js";
+import { mapGetters, mapMutations, mapState } from "vuex";
 
 /**
  * Helper function that maps a reminder name with a role-based object that provides necessary visual data.
@@ -49,50 +48,52 @@ const mapReminder =
   });
 
 export default {
-  components: { Modal },
+  components: { Modal, SearchField },
+  data() {
+    return { query: "" };
+  },
   props: { playerIndex: { type: [Number, String], default: undefined } },
   computed: {
     availableReminders() {
-      let reminders = [];
-      const { players, bluffs } = this.$store.state.players;
-      this.$store.state.roles.forEach((role) => {
-        // add reminders from player roles
-        if (players.some((p) => p.role.id === role.id)) {
-          reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
-        }
-        // add reminders from bluff/other roles
-        else if (bluffs.some((bluff) => bluff.id === role.id)) {
-          reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
-        }
-        // add global reminders
-        if (role.remindersGlobal && role.remindersGlobal.length) {
-          reminders = [
-            ...reminders,
-            ...role.remindersGlobal.map(mapReminder(role)),
-          ];
-        }
-      });
-      // add fabled reminders
-      this.$store.state.players.fabled.forEach((role) => {
-        reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
-      });
-
-      // add out of script traveler reminders
-      this.$store.state.otherTravelers.forEach((role) => {
-        if (players.some((p) => p.role.id === role.id)) {
-          reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
-        }
-      });
-
-      reminders.push({ role: "good", name: "Good" });
-      reminders.push({ role: "evil", name: "Evil" });
-      reminders.push({ role: "custom", name: "Custom note" });
-      return reminders;
+      const { roles, npcs, bluffs, otherTravellers } = this.$store.state;
+      const inUse = [...this.players.map(({ role }) => role), ...bluffs];
+      const isInUse = ({ id }) => inUse.some((role) => role.id === id);
+      const own = (role) => role.reminders.map(mapReminder(role));
+      const all = [
+        ...[...roles.values()].flatMap((role) => [
+          ...(isInUse(role) ? own(role) : []),
+          ...(role.remindersGlobal || []).map(mapReminder(role)),
+        ]),
+        ...npcs.flatMap(own),
+        ...[...otherTravellers.values()].filter(isInUse).flatMap(own),
+        { role: "good", name: "Good" },
+        { role: "evil", name: "Evil" },
+        { role: "custom", name: "Custom note" },
+      ];
+      const keys = all.map(({ role, name }) => `${role} ${name}`);
+      return all.filter((_, index) => keys.indexOf(keys[index]) === index);
     },
-    ...mapState(["modals", "grimoire"]),
+    shown() {
+      return this.availableReminders.filter(({ role, name }) => {
+        const { name: owner } = this.$store.getters.rolesJSONbyId.get(role) ||
+          this.$store.state.roles.get(role) || { name: "" };
+        return matches(name, this.query) || matches(owner, this.query);
+      });
+    },
+    ...mapGetters(["getImage"]),
+    ...mapState(["modals"]),
     ...mapState("players", ["players"]),
   },
+  watch: {
+    "modals.reminder"() {
+      this.query = "";
+    },
+  },
   methods: {
+    pick() {
+      if (this.query && this.shown.length === 1)
+        this.addReminder(this.shown[0]);
+    },
     async addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
       let added = reminder;
@@ -119,7 +120,7 @@ export default {
 
 <style scoped lang="scss">
 ul.reminders .reminder {
-  background: url("../../assets/reminder.png") center center;
+  background: url("../../assets/reminder.webp") center center;
   background-size: 100%;
   width: 14vh;
   height: 14vh;
