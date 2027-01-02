@@ -48,7 +48,7 @@
       <Token
         :role="player.role"
         :alignment="finaleClass.includes('finale-pending') ? '' : changedSide"
-        @set-role="$emit('trigger', ['openRoleModal'])"
+        @set-role="changeCharacter"
       />
 
       <button
@@ -136,6 +136,14 @@
         }}</small>
       </div>
 
+      <NameEditor
+        v-if="isNaming && canEditSelf"
+        :player="player"
+        :plate="$refs.name"
+        @save="saveName"
+        @close="isNaming = false"
+      />
+
       <Teleport to="#app" defer>
         <transition name="menu-pop">
           <ul
@@ -150,11 +158,8 @@
               <CloseButton @click="isMenuOpen = false" />
             </li>
             <template v-if="canEditSelf">
-              <li @click="changeName">
-                <font-awesome-icon icon="user-pen" />Rename
-              </li>
-              <li @click="changePronouns">
-                <font-awesome-icon icon="venus-mars" />Pronouns
+              <li @click="editName">
+                <font-awesome-icon icon="user-pen" />Name and pronouns
               </li>
               <li class="separator"></li>
             </template>
@@ -259,7 +264,7 @@
 </template>
 
 <script>
-import { askText, ui } from "../ui.js";
+import { ui } from "../ui.js";
 import { deliver } from "../messages.js";
 import { seatName } from "../seats.js";
 import { town } from "../layout.js";
@@ -271,12 +276,14 @@ const HOLD_SLIP = 10;
 const MENU_PAD = 8;
 const MENU_GAP = 12;
 import CloseButton from "./CloseButton.vue";
+import NameEditor from "./NameEditor.vue";
 import Token from "./Token.vue";
 import { mapGetters, mapState } from "vuex";
 
 export default {
   components: {
     CloseButton,
+    NameEditor,
     Token,
   },
   props: {
@@ -341,6 +348,7 @@ export default {
     return {
       town,
       isMenuOpen: false,
+      isNaming: false,
       isSwap: false,
       menuSide: "right",
       menuPosition: {},
@@ -402,6 +410,15 @@ export default {
     holdMenu(event) {
       if (this.holdTimer || this.wasHeld) event.preventDefault();
     },
+    changeCharacter() {
+      const { isSpectator, sessionId, playerId } = this.session;
+      const isSeated = this.players.some(({ id }) => id === playerId);
+      if (isSpectator && sessionId && !isSeated) {
+        this.toggleMenu();
+        return;
+      }
+      this.$emit("trigger", ["openRoleModal"]);
+    },
     toggleMenu() {
       if (!this.isMenuOpen) {
         this.menuSide = this.pickSide(
@@ -455,19 +472,6 @@ export default {
       }
       this.clearMarkIfDead();
     },
-    async changePronouns() {
-      if (this.session.isSpectator && this.player.id !== this.session.playerId)
-        return;
-      this.isMenuOpen = false;
-      const pronouns = await askText("Pronouns", {
-        value: this.player.pronouns,
-        placeholder: "they/them",
-        confirm: "Save",
-      });
-      if (pronouns !== null) {
-        this.updatePlayer("pronouns", pronouns, true);
-      }
-    },
     toggleStatus() {
       if (this.grimoire.isPublic) {
         if (!this.player.isDead) {
@@ -486,21 +490,23 @@ export default {
       }
       this.clearMarkIfDead();
     },
-    async changeName() {
-      if (!this.canEditSelf) return;
+    editName() {
       this.isMenuOpen = false;
-      const name = await askText(
-        this.session.isSpectator ? "Your name" : "Rename player",
-        { value: this.player.name, placeholder: "Name", confirm: "Save" },
-      );
-      if (name !== null) this.setName(name);
+      this.isNaming = true;
+    },
+    saveName({ name, pronouns }) {
+      this.isNaming = false;
+      this.setName(name);
+      if (pronouns !== this.player.pronouns) {
+        this.updatePlayer("pronouns", pronouns);
+      }
     },
     setName(name) {
-      if (name.trim() === this.player.name) return;
+      if (name === this.player.name) return;
       this.$store.commit("players/update", {
         player: this.player,
         property: "name",
-        value: name.trim(),
+        value: name,
       });
     },
     sendCharacter() {
@@ -564,16 +570,11 @@ export default {
     cancel() {
       this.$emit("trigger", ["cancel"]);
     },
-    async claimSeat() {
+    claimSeat() {
       this.isMenuOpen = false;
       const claiming = !this.player.id;
       this.$emit("trigger", ["claimSeat"]);
-      if (!claiming || this.player.name) return;
-      const name = await askText("Your name", {
-        placeholder: "Name",
-        confirm: "Save",
-      });
-      if (name) this.setName(name);
+      if (claiming && !this.player.name) this.editName();
     },
     /**
      * Allow the ST to override a locked vote.
